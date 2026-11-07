@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/api/errors.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """统一错误体与 API 异常映射。"""
 
 from __future__ import annotations
@@ -7,7 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
-from packages.contracts.schemas import ContractLimitError, ErrorOut
+from ghosttrace._vendor.layertrace.packages.contracts.schemas import ContractLimitError, ErrorOut
 
 
 class ApiError(Exception):

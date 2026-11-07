@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/incidents/recovery.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """恢复门禁（T101）：全部告警 resolved 且持续 60 秒才可恢复；
 stale/unavailable 的采集状态不得视为恢复。
 """
@@ -9,8 +14,8 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.control_plane.config import get_settings
-from apps.control_plane.models import Alert, Incident, SourceStatus
+from ghosttrace._vendor.layertrace.apps.control_plane.config import get_settings
+from ghosttrace._vendor.layertrace.apps.control_plane.models import Alert, Incident, SourceStatus
 
 
 def can_recover(
@@ -57,7 +62,7 @@ async def evaluate_recovery(session: AsyncSession, incident: Incident, *, now: d
     ]
 
     # Only collectors of this incident's VM can block its recovery.
-    from apps.control_plane.models import Resource
+    from ghosttrace._vendor.layertrace.apps.control_plane.models import Resource
 
     resource_ids = [a.resource_id for a in alerts if a.resource_id]
     resources = (

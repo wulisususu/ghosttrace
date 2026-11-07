@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:workloads/demo_agent/tracing.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """标准档三段 Span（T092）：模型调用 / 工具调用 / 汇总。
 
 轻量档不依赖 Collector：未配置 OTLP 端点时为空操作。

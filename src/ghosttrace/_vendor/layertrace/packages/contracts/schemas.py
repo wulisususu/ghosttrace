@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:packages/contracts/schemas.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """共享 Pydantic 契约（OpenAPI / events.schema.json 的运行时形态）。
 
 硬性上限与规格 FR-030 一致：

@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/integrations/protocols.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """提供方与诊断内部契约（specs contracts/provider-contracts.md）。
 
 类型化 Protocol：平台专有字段只允许进入版本化 attributes，

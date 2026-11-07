@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/api/pagination.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """稳定游标分页。
 
 - limit 约束在 1-200（openapi Limit 参数一致）。
@@ -17,7 +22,7 @@ from typing import Any
 from fastapi import Query
 from sqlalchemy import tuple_
 
-from apps.control_plane.api.errors import ApiError
+from ghosttrace._vendor.layertrace.apps.control_plane.api.errors import ApiError
 
 
 def parse_limit(

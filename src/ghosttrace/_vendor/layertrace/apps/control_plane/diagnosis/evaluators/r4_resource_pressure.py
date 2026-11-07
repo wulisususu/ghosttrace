@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/diagnosis/evaluators/r4_resource_pressure.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """R4 evaluator：虚拟机/宿主机资源压力（R4a 邻居争用 / R4b guest steal）。
 
 - R4a：症状容器自身无 throttling + 同 VM 邻居容器高占用 + VM CPU 饱和 + 延迟升高；
@@ -12,9 +17,9 @@ from pathlib import Path
 
 import yaml
 
-from apps.control_plane.diagnosis.association import owning_containers, related_event
-from apps.control_plane.diagnosis.baseline import _percentile
-from apps.control_plane.integrations.protocols import CandidateEvaluation, DiagnosticContext
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.association import owning_containers, related_event
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.baseline import _percentile
+from ghosttrace._vendor.layertrace.apps.control_plane.integrations.protocols import CandidateEvaluation, DiagnosticContext
 
 RULE_ID = "R4"
 EVALUATOR_VERSION = "1.0.0"

@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored (test)
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:tests/unit/diagnosis/test_r1_oom.py
+# Changes: import paths only
 """R1 容器 OOM evaluator 单元测试。
 
 - OOMKilled / cgroup oom_kill 增量正例 → 高支持
@@ -12,7 +16,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from apps.control_plane.integrations.protocols import DiagnosticContext
+from ghosttrace._vendor.layertrace.apps.control_plane.integrations.protocols import DiagnosticContext
 
 pytestmark = [pytest.mark.unit]
 
@@ -95,7 +99,7 @@ def task_failed(client_observed: bool = True) -> dict:
 
 
 def build_evaluator():
-    from apps.control_plane.diagnosis.evaluators.r1_oom import build
+    from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r1_oom import build
 
     return build()
 

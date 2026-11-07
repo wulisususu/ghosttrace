@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored (test)
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:tests/unit/diagnosis/test_r2_phase_attribution.py
+# Changes: import paths only
 """A caller's throttle cannot borrow a dependency's slow model phase.
 
 The runtime path and 174242ms/22747ms figures reproduce the CPU5 evidence
@@ -14,8 +18,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from apps.control_plane.diagnosis.context import build_context
-from apps.control_plane.diagnosis.evaluators.r2_cpu_quota import evaluate_r2
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.context import build_context
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r2_cpu_quota import evaluate_r2
 
 pytestmark = pytest.mark.unit
 
@@ -225,8 +229,8 @@ def test_caller_own_execution_latency_and_throttle_remain_valid(duration_fields)
 async def test_real_context_selects_only_the_bound_phase_baseline(
     monkeypatch, symptom, model_baseline_ready, expected_calls
 ):
-    from apps.control_plane.diagnosis import baseline as service
-    from apps.control_plane.diagnosis import context as context_module
+    from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis import baseline as service
+    from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis import context as context_module
 
     raw = fixture(symptom)
     nodes = [

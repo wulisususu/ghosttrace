@@ -1,6 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored (test)
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:tests/unit/test_identity_redaction.py
+# Changes: import paths only
 """Validated opaque Docker identities must survive incidental PII-like digit runs."""
 
-from apps.control_plane.ingestion.redaction import redact_attributes
+from ghosttrace._vendor.layertrace.apps.control_plane.ingestion.redaction import redact_attributes
 
 
 def test_full_docker_generation_identity_preserves_incidental_phone_digits():

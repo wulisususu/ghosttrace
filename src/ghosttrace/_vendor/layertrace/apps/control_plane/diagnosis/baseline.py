@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/diagnosis/baseline.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """延迟基线服务（T083）。
 
 R2/R4/Agent 共用：最近 15 分钟排除已有事件单时段后的成功任务延迟 P95；
@@ -13,8 +18,8 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.control_plane.config import get_settings
-from apps.control_plane.models import Alert, Diagnosis, Incident, TaskRun
+from ghosttrace._vendor.layertrace.apps.control_plane.config import get_settings
+from ghosttrace._vendor.layertrace.apps.control_plane.models import Alert, Diagnosis, Incident, TaskRun
 
 
 async def alert_exclusion_windows(

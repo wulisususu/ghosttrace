@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/inventory/temporal_graph.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """时态拓扑：按故障时刻读取有效关系（T040）。
 
 - 有效关系：valid_from <= at < valid_to（或 valid_to 为空）；
@@ -13,8 +18,8 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.control_plane.config import get_settings
-from apps.control_plane.models import Relationship, Resource
+from ghosttrace._vendor.layertrace.apps.control_plane.config import get_settings
+from ghosttrace._vendor.layertrace.apps.control_plane.models import Relationship, Resource
 
 
 async def effective_relationships(

@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/diagnosis/context.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """诊断上下文构建（T039）。
 
 症状前 120 秒至后 30 秒窗口内，汇聚拓扑节点上的事件、任务、快照、告警与证据；
@@ -12,9 +17,9 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.control_plane.config import get_settings
-from apps.control_plane.inventory.temporal_graph import effective_topology
-from apps.control_plane.models import (
+from ghosttrace._vendor.layertrace.apps.control_plane.config import get_settings
+from ghosttrace._vendor.layertrace.apps.control_plane.inventory.temporal_graph import effective_topology
+from ghosttrace._vendor.layertrace.apps.control_plane.models import (
     Alert,
     Event,
     Incident,
@@ -91,7 +96,7 @@ def _baseline_episode_start(
 
 
 async def build_context(session: AsyncSession, incident: Incident) -> DiagnosticContextT:
-    from apps.control_plane.integrations.protocols import DiagnosticContext
+    from ghosttrace._vendor.layertrace.apps.control_plane.integrations.protocols import DiagnosticContext
 
     settings = get_settings()
     symptom_time = incident.last_seen
@@ -201,13 +206,13 @@ async def build_context(session: AsyncSession, incident: Incident) -> Diagnostic
     time_confidence = "trusted" if max_skew <= settings.clock_skew_degrade_seconds else "degraded"
 
     # 共享延迟基线（R2/R4/Agent 使用同一服务，禁止复制计算）
-    from apps.control_plane.diagnosis.association import (
+    from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.association import (
         affected_instances,
         baseline_instance_starts,
         owning_containers,
     )
-    from apps.control_plane.diagnosis.baseline import alert_exclusion_windows, compute_baseline
-    from apps.control_plane.diagnosis.evaluators.r2_cpu_quota import model_phase_matches_symptom
+    from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.baseline import alert_exclusion_windows, compute_baseline
+    from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r2_cpu_quota import model_phase_matches_symptom
 
     causal_context = {
         "symptom_resource_id": symptom_resource_id,

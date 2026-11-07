@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/incidents/event_alerts.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """事件告警与最小事件单聚合（T046）。
 
 - 为可告警事件类型（首版：container.oom）生成 Alert，按 (source, source_alert_id) 幂等；
@@ -13,12 +18,12 @@ from datetime import timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.control_plane.diagnosis.evaluators.r0_process_exit import (
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r0_process_exit import (
     OOM_EXIT_WINDOW_SECONDS,
     is_abnormal_exit,
 )
-from apps.control_plane.diagnosis.evaluators.r1_oom import _has_direct_oom
-from apps.control_plane.models import Alert, Event, Incident
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r1_oom import _has_direct_oom
+from ghosttrace._vendor.layertrace.apps.control_plane.models import Alert, Event, Incident
 
 logger = logging.getLogger(__name__)
 

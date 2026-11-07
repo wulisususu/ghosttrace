@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/diagnosis/evaluators/r3_tool_failure.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """R3 evaluator：Agent 工具调用失败。
 
 - 同 task 的工具 deadline/超时或 HTTP 5xx 事件 + 任务失败 → 成立；
@@ -11,13 +16,13 @@ from pathlib import Path
 
 import yaml
 
-from apps.control_plane.diagnosis.association import (
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.association import (
     affected_instances,
     affected_tasks,
     owning_containers,
     related_event,
 )
-from apps.control_plane.integrations.protocols import CandidateEvaluation, DiagnosticContext
+from ghosttrace._vendor.layertrace.apps.control_plane.integrations.protocols import CandidateEvaluation, DiagnosticContext
 
 RULE_ID = "R3"
 EVALUATOR_VERSION = "1.0.0"

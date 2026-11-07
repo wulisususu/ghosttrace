@@ -1,8 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored (test)
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:tests/unit/diagnosis/test_r0_process_exit.py
+# Changes: import paths only
 """Exit-code and object-scope counterexamples for process termination."""
 
-from apps.control_plane.diagnosis.evaluators.r0_process_exit import build
-from apps.control_plane.diagnosis.evaluators.r1_oom import build as r1
-from tests.unit.diagnosis.test_r1_oom import (
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r0_process_exit import build
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r1_oom import build as r1
+from tests.upstream.layertrace.unit.diagnosis.test_r1_oom import (
     ev_exit137_only,
     ev_oomkilled,
     make_context,

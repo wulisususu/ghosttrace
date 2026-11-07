@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:agents/vm_probe/discovery.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """Container reconciliation, dependency identity and restart-safe event cursor."""
 
 from __future__ import annotations
@@ -8,8 +13,8 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from agents.vm_probe.docker_client import DockerProxyClient
-from agents.vm_probe.runtime import container_events_from_docker, convert_container
+from ghosttrace._vendor.layertrace.agents.vm_probe.docker_client import DockerProxyClient
+from ghosttrace._vendor.layertrace.agents.vm_probe.runtime import container_events_from_docker, convert_container
 
 
 def config_hash(inspect: dict) -> str:

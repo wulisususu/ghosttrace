@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/ingestion/repository.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """事件仓储：仅追加、幂等、单批事务。
 
 - 以 `event_id` 去重：库内已存在或批内重复的条目计入 duplicate，不重复写入。
@@ -13,9 +18,9 @@ import uuid
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.control_plane.ingestion.redaction import redact_attributes
-from apps.control_plane.models import Event, Resource, ResourceAlias
-from packages.contracts.schemas import EventBatch, EventInput, IngestionResult
+from ghosttrace._vendor.layertrace.apps.control_plane.ingestion.redaction import redact_attributes
+from ghosttrace._vendor.layertrace.apps.control_plane.models import Event, Resource, ResourceAlias
+from ghosttrace._vendor.layertrace.packages.contracts.schemas import EventBatch, EventInput, IngestionResult
 
 
 async def _resolve_aliases(

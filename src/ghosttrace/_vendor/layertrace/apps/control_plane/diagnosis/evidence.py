@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/diagnosis/evidence.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """证据持久化（T041）。
 
 - 证据保存摘要与查询参数，不复制全部原始数据；
@@ -13,8 +18,8 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.control_plane.config import get_settings
-from apps.control_plane.models import Evidence
+from ghosttrace._vendor.layertrace.apps.control_plane.config import get_settings
+from ghosttrace._vendor.layertrace.apps.control_plane.models import Evidence
 
 # 事件证据允许复制的属性键（摘要）
 _EVENT_SUMMARY_KEYS = (

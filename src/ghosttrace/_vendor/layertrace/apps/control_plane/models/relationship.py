@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/models/relationship.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """时态关系模型（data-model.md 2.3）。
 
 首版允许的 8 类有向关系（from_kind type to_kind）：
@@ -25,7 +30,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from apps.control_plane.models.base import PROVENANCE_CHECK, Base, UUIDPrimaryKey
+# GhostTrace: the ORM class lives in ghosttrace.db.models (portable types); only the
+# relationship vocabulary below is used from this module.
 
 RELATIONSHIP_TYPES = (
     "hosts",
@@ -59,35 +65,6 @@ ALLOWED_RELATION_PAIRS = {
 }
 
 
-class Relationship(UUIDPrimaryKey, Base):
-    __tablename__ = "relationships"
-    __table_args__ = (
-        CheckConstraint("from_id <> to_id", name="ck_relationship_no_self"),
-        CheckConstraint(
-            "valid_to IS NULL OR valid_to > valid_from", name="ck_relationship_validity"
-        ),
-        CheckConstraint(
-            "type IN ('hosts','contains','runs','instance_of','depends_on','attached_to','backed_by','belongs_to')",
-            name="ck_relationship_type",
-        ),
-        CheckConstraint(PROVENANCE_CHECK, name="ck_relationship_provenance"),
-        # 同一关系三元组有效区间不得重叠（btree_gist 排斥约束，迁移中创建）
-        Index("ix_relationship_to", "to_id"),
-        Index("ix_relationship_from", "from_id"),
-        Index("ix_relationship_valid", "from_id", "type", "to_id"),
-    )
-
-    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
-    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
-    from_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("resources.id", ondelete="CASCADE"), nullable=False
-    )
-    type: Mapped[str] = mapped_column(String(64), nullable=False)
-    to_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("resources.id", ondelete="CASCADE"), nullable=False
-    )
-    valid_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    valid_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    source: Mapped[str] = mapped_column(String(256), nullable=False)
-    provenance: Mapped[str] = mapped_column(String(16), nullable=False)
-    confidence_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+# GhostTrace adaptation: the LayerTrace ORM class was removed here to avoid a second
+# mapping of the same table; the adapted model is re-exported instead.
+from ghosttrace.db.models import Relationship  # noqa: E402,F401

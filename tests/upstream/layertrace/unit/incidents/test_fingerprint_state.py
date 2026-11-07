@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored (test)
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:tests/unit/incidents/test_fingerprint_state.py
+# Changes: import paths only
 """US5 单元测试：指纹、派生告警、P1/P2/P3、确认/恢复/重开状态机。"""
 
 from __future__ import annotations
@@ -12,7 +16,7 @@ PROJECT = uuid.UUID("00000000-0000-0000-0000-000000000001")
 
 
 def test_fingerprint_stable_per_project_rule_object() -> None:
-    from apps.control_plane.incidents.service import fingerprint_for
+    from ghosttrace._vendor.layertrace.apps.control_plane.incidents.service import fingerprint_for
 
     fp1 = fingerprint_for(PROJECT, "R1", "container-1")
     fp2 = fingerprint_for(PROJECT, "R1", "container-1")
@@ -24,7 +28,7 @@ def test_fingerprint_stable_per_project_rule_object() -> None:
 
 
 def test_incident_state_machine() -> None:
-    from apps.control_plane.incidents.service import ALLOWED_TRANSITIONS
+    from ghosttrace._vendor.layertrace.apps.control_plane.incidents.service import ALLOWED_TRANSITIONS
 
     assert "acknowledged" in ALLOWED_TRANSITIONS["open"]
     assert "resolved" in ALLOWED_TRANSITIONS["open"]
@@ -34,13 +38,13 @@ def test_incident_state_machine() -> None:
 
 
 def test_severity_ordering() -> None:
-    from apps.control_plane.incidents.service import SEVERITY_RANK
+    from ghosttrace._vendor.layertrace.apps.control_plane.incidents.service import SEVERITY_RANK
 
     assert SEVERITY_RANK["P1"] > SEVERITY_RANK["P2"] > SEVERITY_RANK["P3"]
 
 
 def test_recovery_requires_all_alerts_resolved_and_stable() -> None:
-    from apps.control_plane.incidents.recovery import can_recover
+    from ghosttrace._vendor.layertrace.apps.control_plane.incidents.recovery import can_recover
 
     now_firing = [{"state": "firing", "ends_at": None}]
     assert can_recover(now_firing, stable_since=None, now=None) is False
@@ -53,7 +57,7 @@ def test_recovery_requires_all_alerts_resolved_and_stable() -> None:
 
 
 def test_recovery_rejects_stale_sources() -> None:
-    from apps.control_plane.incidents.recovery import can_recover
+    from ghosttrace._vendor.layertrace.apps.control_plane.incidents.recovery import can_recover
 
     # 采集失联（stale/unavailable）不得视为恢复
     all_resolved = [{"state": "resolved", "ends_at": 100}]

@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/diagnosis/task_interruption.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """任务中断推断（T044）。
 
 实例（服务实例/容器）退出时，同实例上仍在 running 的任务标记为
@@ -12,7 +17,7 @@ import logging
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.control_plane.models import Event, Relationship, TaskRun
+from ghosttrace._vendor.layertrace.apps.control_plane.models import Event, Relationship, TaskRun
 
 logger = logging.getLogger(__name__)
 

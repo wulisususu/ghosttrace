@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/diagnosis/evaluators/r0_process_exit.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """R0 records a process exit; exit code 137 alone never proves OOM."""
 
 from __future__ import annotations
@@ -7,9 +12,9 @@ from pathlib import Path
 
 import yaml
 
-from apps.control_plane.diagnosis.association import affected_tasks, related_event
-from apps.control_plane.diagnosis.evaluators.r1_oom import _has_direct_oom
-from apps.control_plane.integrations.protocols import CandidateEvaluation, DiagnosticContext
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.association import affected_tasks, related_event
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r1_oom import _has_direct_oom
+from ghosttrace._vendor.layertrace.apps.control_plane.integrations.protocols import CandidateEvaluation, DiagnosticContext
 
 RULE_ID = "R0"
 EVALUATOR_VERSION = "1.0.0"

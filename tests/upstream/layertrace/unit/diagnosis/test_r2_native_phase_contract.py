@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored (test)
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:tests/unit/diagnosis/test_r2_native_phase_contract.py
+# Changes: import paths only
 """Native closed model phases remain usable without an in-window task receipt.
 
 The saved CPU12 fixture is a read-only replay of a failed real run, not a
@@ -13,8 +17,8 @@ from pathlib import Path
 
 import pytest
 
-from apps.control_plane.diagnosis.evaluators.r2_cpu_quota import evaluate_r2
-from tests.unit.diagnosis.test_r2_phase_attribution import (
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r2_cpu_quota import evaluate_r2
+from tests.upstream.layertrace.unit.diagnosis.test_r2_phase_attribution import (
     FIRST,
     IDS,
     MODEL_GENERATION,
@@ -224,8 +228,8 @@ def test_callers_quota_cannot_borrow_a_native_dependency_phase():
 
 
 def test_r2_rule_metadata_matches_phase_contract_evaluator():
-    from apps.control_plane.diagnosis.evaluators.r2_cpu_quota import RULE_FILE
-    from apps.control_plane.diagnosis.rule_loader import load_rule
+    from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r2_cpu_quota import RULE_FILE
+    from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.rule_loader import load_rule
 
     rule = load_rule(RULE_FILE)
     assert rule.version == rule.evaluator.version == "1.0.2"

@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/diagnosis/evaluators/r2_cpu_quota.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """R2 evaluator：容器 CPU 配额瓶颈。
 
 判定（与 rules/R2-cpu-quota.yaml 绑定）：
@@ -15,9 +20,9 @@ from pathlib import Path
 
 import yaml
 
-from apps.control_plane.diagnosis.association import related_event
-from apps.control_plane.diagnosis.baseline import _percentile
-from apps.control_plane.integrations.protocols import CandidateEvaluation, DiagnosticContext
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.association import related_event
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.baseline import _percentile
+from ghosttrace._vendor.layertrace.apps.control_plane.integrations.protocols import CandidateEvaluation, DiagnosticContext
 
 RULE_ID = "R2"
 EVALUATOR_VERSION = "1.0.2"

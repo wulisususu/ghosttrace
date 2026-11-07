@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/inventory/relationships.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """生命周期关系维护（T065）。
 
 容器消失/重建、VM 重注册/迁移时：关闭旧关系并建立新关系，
@@ -12,7 +17,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.control_plane.models import Relationship, Resource
+from ghosttrace._vendor.layertrace.apps.control_plane.models import Relationship, Resource
 
 TENANT_PLACEHOLDER = None  # 由调用方传入
 

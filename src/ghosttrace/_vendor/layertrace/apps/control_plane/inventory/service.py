@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/inventory/service.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """库存服务：资源 upsert 与身份绑定。
 
 - 资源唯一键 (tenant, provider, provider_instance, kind, source_id)；display_name
@@ -16,8 +21,8 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.control_plane.models import Relationship, Resource, ResourceAlias
-from apps.control_plane.models.relationship import ALLOWED_RELATION_PAIRS
+from ghosttrace._vendor.layertrace.apps.control_plane.models import Relationship, Resource, ResourceAlias
+from ghosttrace._vendor.layertrace.apps.control_plane.models.relationship import ALLOWED_RELATION_PAIRS
 
 
 async def upsert_resource(

@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored (test)
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:tests/unit/diagnosis/test_r2_r3_r4.py
+# Changes: import paths only
 """US6 单元测试：R2 CPU 配额瓶颈、R3 工具失败、R4 资源压力。"""
 
 from __future__ import annotations
@@ -96,7 +100,7 @@ def task_latency_event(latency_ms: int, at=None) -> dict:
 
 
 def test_r2_quota_throttling_latency_positive() -> None:
-    from apps.control_plane.diagnosis.evaluators.r2_cpu_quota import build
+    from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r2_cpu_quota import build
 
     evaluator = build()
     ctx = make_context(
@@ -117,7 +121,7 @@ def test_r2_quota_throttling_latency_positive() -> None:
 
 
 def test_r2_no_throttling_negative() -> None:
-    from apps.control_plane.diagnosis.evaluators.r2_cpu_quota import build
+    from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r2_cpu_quota import build
 
     evaluator = build()
     ctx = make_context(
@@ -136,7 +140,7 @@ def test_r2_no_throttling_negative() -> None:
 
 
 def test_r2_insufficient_baseline() -> None:
-    from apps.control_plane.diagnosis.evaluators.r2_cpu_quota import build
+    from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r2_cpu_quota import build
 
     evaluator = build()
     ctx = make_context(
@@ -155,7 +159,7 @@ def test_r2_insufficient_baseline() -> None:
 
 
 def test_r2_latency_not_elevated() -> None:
-    from apps.control_plane.diagnosis.evaluators.r2_cpu_quota import build
+    from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r2_cpu_quota import build
 
     evaluator = build()
     ctx = make_context(
@@ -215,7 +219,7 @@ def tool_failed_events(mode: str) -> list[dict]:
 
 
 def test_r3_deadline_positive() -> None:
-    from apps.control_plane.diagnosis.evaluators.r3_tool_failure import build
+    from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r3_tool_failure import build
 
     evaluator = build()
     ctx = make_context(
@@ -235,7 +239,7 @@ def test_r3_deadline_positive() -> None:
 
 
 def test_r3_http503_positive() -> None:
-    from apps.control_plane.diagnosis.evaluators.r3_tool_failure import build
+    from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r3_tool_failure import build
 
     evaluator = build()
     ctx = make_context(
@@ -254,7 +258,7 @@ def test_r3_http503_positive() -> None:
 
 
 def test_r3_infrastructure_normal_is_contradicting() -> None:
-    from apps.control_plane.diagnosis.evaluators.r3_tool_failure import build
+    from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r3_tool_failure import build
 
     evaluator = build()
     events = tool_failed_events("503")
@@ -279,7 +283,7 @@ def test_r3_infrastructure_normal_is_contradicting() -> None:
 
 
 def test_r4a_neighbor_contention() -> None:
-    from apps.control_plane.diagnosis.evaluators.r4_resource_pressure import build
+    from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r4_resource_pressure import build
 
     evaluator = build()
     topology = [
@@ -321,7 +325,7 @@ def test_r4a_neighbor_contention() -> None:
 
 
 def test_r4b_missing_platform_evidence_caps_medium() -> None:
-    from apps.control_plane.diagnosis.evaluators.r4_resource_pressure import build
+    from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r4_resource_pressure import build
 
     evaluator = build()
     # 只有 guest steal 高，无 ZSvirt 平台证据 → 最高 medium
@@ -354,7 +358,7 @@ def test_r4b_missing_platform_evidence_caps_medium() -> None:
 
 
 def test_r4_vm_not_saturated_negative() -> None:
-    from apps.control_plane.diagnosis.evaluators.r4_resource_pressure import build
+    from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r4_resource_pressure import build
 
     evaluator = build()
     events = [

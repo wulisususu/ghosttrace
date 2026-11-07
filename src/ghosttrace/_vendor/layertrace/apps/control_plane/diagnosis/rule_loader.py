@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/diagnosis/rule_loader.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """诊断规则加载器。
 
 - 规则元数据是无可执行代码的 YAML，必须通过 diagnostic-rule.schema.json 校验
@@ -16,7 +21,7 @@ from typing import Any
 import yaml
 from jsonschema import Draft202012Validator
 
-from apps.control_plane.integrations.protocols import DiagnosticRule
+from ghosttrace._vendor.layertrace.apps.control_plane.integrations.protocols import DiagnosticRule
 
 SCHEMA_PATH = (
     Path(__file__).resolve().parents[3]
@@ -31,11 +36,11 @@ class RuleConfigError(Exception):
 # 已注册 evaluator：名称 -> 模块路径（实现必须在模块内暴露
 # EVALUATOR_VERSION 与 build()/类本身；首次实现于 US1/US6）
 EVALUATOR_REGISTRY: dict[str, str] = {
-    "r0_process_exit": "apps.control_plane.diagnosis.evaluators.r0_process_exit",
-    "r1_oom": "apps.control_plane.diagnosis.evaluators.r1_oom",
-    "r2_cpu_quota": "apps.control_plane.diagnosis.evaluators.r2_cpu_quota",
-    "r3_tool_failure": "apps.control_plane.diagnosis.evaluators.r3_tool_failure",
-    "r4_resource_pressure": "apps.control_plane.diagnosis.evaluators.r4_resource_pressure",
+    "r0_process_exit": "ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r0_process_exit",
+    "r1_oom": "ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r1_oom",
+    "r2_cpu_quota": "ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r2_cpu_quota",
+    "r3_tool_failure": "ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r3_tool_failure",
+    "r4_resource_pressure": "ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r4_resource_pressure",
 }
 
 # 规则文件中出现即整体拒绝的可执行内容指示

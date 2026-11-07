@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/diagnosis/service.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """诊断服务（T045）。
 
 - 候选排序：high > medium > low，同级保持稳定顺序（分数仅用于同级排序）；
@@ -19,15 +24,15 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.control_plane.diagnosis.association import affected_tasks
-from apps.control_plane.diagnosis.context import build_context
-from apps.control_plane.diagnosis.evidence import (
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.association import affected_tasks
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.context import build_context
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evidence import (
     persist_event_evidence,
     persist_snapshot_evidence,
 )
-from apps.control_plane.diagnosis.rule_loader import load_rules
-from apps.control_plane.integrations.protocols import CandidateEvaluation, DiagnosticContext
-from apps.control_plane.models import Diagnosis, Incident
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.rule_loader import load_rules
+from ghosttrace._vendor.layertrace.apps.control_plane.integrations.protocols import CandidateEvaluation, DiagnosticContext
+from ghosttrace._vendor.layertrace.apps.control_plane.models import Diagnosis, Incident
 
 logger = logging.getLogger(__name__)
 

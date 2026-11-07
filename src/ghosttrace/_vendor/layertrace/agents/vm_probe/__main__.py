@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:agents/vm_probe/__main__.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """Deployable probe: inventory, observed events, metrics and persistent delivery."""
 
 from __future__ import annotations
@@ -10,19 +15,19 @@ from pathlib import Path
 
 import httpx
 
-from agents.vm_probe.config import ProbeConfig
-from agents.vm_probe.discovery import EventBackfill, discover, inventory_payload, write_identity
-from agents.vm_probe.docker_client import DockerProxyClient
-from agents.vm_probe.events import (
+from ghosttrace._vendor.layertrace.agents.vm_probe.config import ProbeConfig
+from ghosttrace._vendor.layertrace.agents.vm_probe.discovery import EventBackfill, discover, inventory_payload, write_identity
+from ghosttrace._vendor.layertrace.agents.vm_probe.docker_client import DockerProxyClient
+from ghosttrace._vendor.layertrace.agents.vm_probe.events import (
     build_event,
     container_event_payload,
     docker_event_id,
     docker_occurred_at,
     stats_event_payload,
 )
-from agents.vm_probe.identity import ProbeIdentity
-from agents.vm_probe.metrics import MetricsExporter, samples_from_stats
-from agents.vm_probe.spool import PRIORITY_HIGH, PRIORITY_LOW, BoundedSpool
+from ghosttrace._vendor.layertrace.agents.vm_probe.identity import ProbeIdentity
+from ghosttrace._vendor.layertrace.agents.vm_probe.metrics import MetricsExporter, samples_from_stats
+from ghosttrace._vendor.layertrace.agents.vm_probe.spool import PRIORITY_HIGH, PRIORITY_LOW, BoundedSpool
 
 logger = logging.getLogger("layertrace.probe")
 

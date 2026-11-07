@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/tasks/projection.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """任务事件投影：task.* 事件 → TaskRun 表。
 
 - task.started 在执行前写入（进入 spool 的语义由探针保证）；
@@ -13,7 +18,7 @@ import logging
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.control_plane.models import Event, TaskRun
+from ghosttrace._vendor.layertrace.apps.control_plane.models import Event, TaskRun
 
 logger = logging.getLogger(__name__)
 

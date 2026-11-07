@@ -1,9 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored (test)
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:tests/unit/diagnosis/test_baseline_episode.py
+# Changes: import paths only
 """A reopened fault uses its own pre-fault baseline, with a fixed continuous anchor."""
 
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
-from apps.control_plane.diagnosis.context import _baseline_episode_start
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.context import _baseline_episode_start
 
 
 def test_reopened_episode_anchor_does_not_follow_latest_firing_alert():

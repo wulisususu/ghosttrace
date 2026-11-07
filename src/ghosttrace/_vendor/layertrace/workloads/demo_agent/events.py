@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:workloads/demo_agent/events.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """Durable workload telemetry; content and tool argument text stay out of events."""
 
 from __future__ import annotations
@@ -15,7 +20,7 @@ from pathlib import Path
 
 import httpx
 
-from agents.vm_probe.spool import PRIORITY_HIGH, BoundedSpool
+from ghosttrace._vendor.layertrace.agents.vm_probe.spool import PRIORITY_HIGH, BoundedSpool
 
 API_BASE = os.environ.get("LAYERTRACE_API", "http://127.0.0.1:8000").rstrip("/")
 TOKEN = os.environ.get("LAYERTRACE_TOKEN", "")

@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/inventory/identity.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """身份解析规则（US3）。
 
 - 唯一键 (tenant, provider, provider_instance, kind, source_id)；
@@ -13,7 +18,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.control_plane.models import Resource, ResourceAlias
+from ghosttrace._vendor.layertrace.apps.control_plane.models import Resource, ResourceAlias
 
 IdentityKey = tuple
 
@@ -80,7 +85,7 @@ async def _bind(
     valid_from: datetime,
     confirmed_by: str | None = None,
 ) -> ResourceAlias | None:
-    from apps.control_plane.inventory.service import bind_alias
+    from ghosttrace._vendor.layertrace.apps.control_plane.inventory.service import bind_alias
 
     return await bind_alias(
         session,

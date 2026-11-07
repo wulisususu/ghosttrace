@@ -1,17 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored (test)
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:tests/unit/diagnosis/test_object_scope.py
+# Changes: import paths only
 """Counterexamples: simultaneous sibling failures are not causal evidence."""
 
 from datetime import UTC, datetime, timedelta
 
-from apps.control_plane.diagnosis.association import (
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.association import (
     affected_instances,
     affected_tasks,
     baseline_instance_starts,
 )
-from apps.control_plane.diagnosis.evaluators.r1_oom import build as r1
-from apps.control_plane.diagnosis.evaluators.r2_cpu_quota import evaluate_r2
-from apps.control_plane.diagnosis.evaluators.r3_tool_failure import evaluate_r3
-from apps.control_plane.diagnosis.evaluators.r4_resource_pressure import evaluate_r4
-from apps.control_plane.integrations.protocols import DiagnosticContext
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r1_oom import build as r1
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r2_cpu_quota import evaluate_r2
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r3_tool_failure import evaluate_r3
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.evaluators.r4_resource_pressure import evaluate_r4
+from ghosttrace._vendor.layertrace.apps.control_plane.integrations.protocols import DiagnosticContext
 
 
 def context():
