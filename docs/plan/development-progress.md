@@ -72,3 +72,32 @@ Evidence-based log. Test counts come from actual runs in this environment
   staleness + data gap, auth 401/403/422, correlated single incident for a
   GT-F001-shaped fault, connection-refused and blocked-tool incidents, CAS
   conflict, audit tamper detection, alert recovery without premature resolve.
+
+## M3 — LayerTrace integration — DONE (M6 rules core pulled forward)
+
+- Vendored LayerTrace services now execute on GhostTrace data:
+  `build_context` (window, clock-skew confidence, temporal topology,
+  baseline), `generate_revision` (candidate ranking, evidence persistence,
+  immutable revisions, input signature, insufficient-evidence path),
+  `rule_loader` (schema + evaluator registry + version binding), R0–R4,
+  `effective_topology`, `persist_event_evidence`, event alerting/recovery,
+  inventory, ingestion repository, task projection.
+- GhostTrace rules R10–R14 (YAML validated by the unmodified LayerTrace
+  schema; evaluators in LayerTrace's interface, using its causal association);
+  diagnosis enrichment: PRD assessment (supported/partial/insufficient/
+  contradicted), category, structured hypotheses, authorized code location
+  (AI Aegis `secure_path_join`), evidence claims/checksums.
+- Live LayerTrace adapter (`adapters/layertrace`): every payload validated with
+  LayerTrace's published response models; imported as referenced evidence
+  with upstream ids (never as native incidents); permission/timeout/contract
+  failures recorded; `POST /api/v1/integrations/layertrace/sync`.
+- Lease job queue (SKIP LOCKED, leases, retries, dead letter, cancel,
+  idempotency) + worker + `POST /incidents/{id}/diagnoses` (202 + job) +
+  diagnoses/jobs APIs; lab repository helper and the GT-F001 fault patch.
+- Tests: 164 PASS. GT-F001 end to end in-process: fault patch committed to a
+  real lab git repo → faulty module executed → OTLP → incident → 202
+  diagnosis job → `supported`, R10, `src/support_target/order_api/repository.py`
+  at the exact faulty line; no new revision without new evidence;
+  insufficient evidence path; LayerTrace adapter contract tests (mocked
+  transport — not a live LayerTrace, see remote-lab-pending RL-04); queue
+  concurrency on real PostgreSQL.

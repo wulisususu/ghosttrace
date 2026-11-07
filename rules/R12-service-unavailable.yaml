@@ -1,0 +1,24 @@
+schema_version: "1.0"
+rule_id: R12
+version: 1.0.0
+title: Dependency unavailable (HTTP 503)
+enabled: true
+symptoms:
+  - http.unavailable
+window:
+  before_seconds: 120
+  after_seconds: 30
+thresholds:
+  persistent_min_failures: 3
+required_signals:
+  - service_503_without_exception
+  - success_interleaving
+relationship_paths:
+  - [service_instance, service_instance]
+evaluator: r12_service_unavailable
+recommendations:
+  - For transient unavailability use bounded retry with exponential backoff and a circuit breaker
+  - For persistent unavailability restore the dependency's health; do not treat 503 as a code bug
+verification_steps:
+  - Observe the dependency health endpoint and the 503 rate over the stability window
+  - Confirm new requests succeed after recovery

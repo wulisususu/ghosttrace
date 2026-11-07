@@ -130,6 +130,7 @@ class SupportAgentRuntime:
         with tracer(SERVICE).start_as_current_span(
             "agent.task", kind=SpanKind.SERVER,
             attributes={"gen_ai.agent.name": "support-agent", "ghosttrace.task_id": task_id},
+            record_exception=False,
         ) as span:
             trace_id = format(span.get_span_context().trace_id, "032x")
             span_id = format(span.get_span_context().span_id, "016x")

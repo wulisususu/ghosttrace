@@ -136,3 +136,25 @@ async def target_harness(lab_db_url: str, tmp_path: Path) -> AsyncIterator[Targe
     async with app.router.lifespan_context(app):
         yield TargetHarness(settings, exporter, CapturingEvents(), wrapped, build_server(settings, client_factory=factory))
     await engine.dispose()
+
+
+def load_lab_function(lab_repo: Path, rel_module_path: str, attr: str):  # type: ignore[no-untyped-def]
+    """Import a function from the (possibly faulted) lab repository copy of the target.
+
+    Used to run a real lab fault in-process: the stack frames then point at the
+    lab repository file exactly as they would in the lab container.
+    """
+
+    import importlib.util
+    import uuid as _uuid
+
+    path = lab_repo / rel_module_path
+    spec = importlib.util.spec_from_file_location(f"lab_copy_{_uuid.uuid4().hex}", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return getattr(module, attr)
+
+
+TARGET_SOURCE = REPO_ROOT / "examples" / "customer-support-agent"
+FAULT_PATCH_F001 = TARGET_SOURCE / "faults" / "GT-F001" / "fault.patch"

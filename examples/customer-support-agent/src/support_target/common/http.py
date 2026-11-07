@@ -41,6 +41,8 @@ class TracingMiddleware:
                 "url.path": route,
                 "server.service": self.service,
             },
+            record_exception=False,  # recorded explicitly (with stack) below; avoids duplicates
+            set_status_on_exception=False,
         ) as span:
             trace_id = format(span.get_span_context().trace_id, "032x")
 

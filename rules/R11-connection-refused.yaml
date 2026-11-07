@@ -1,0 +1,25 @@
+schema_version: "1.0"
+rule_id: R11
+version: 1.0.0
+title: Dependency connection refused
+enabled: true
+symptoms:
+  - dependency.connection_refused
+  - tool.failed
+window:
+  before_seconds: 120
+  after_seconds: 30
+thresholds:
+  min_refusals_for_high: 2
+required_signals:
+  - connection_refused_from_caller
+  - observed_target_address
+relationship_paths:
+  - [service_instance, service_instance]
+evaluator: r11_connection_refused
+recommendations:
+  - Check the dependency address/port configured for the caller against the dependency's real listener
+  - Correct the configuration in a lab copy only; verify connectivity before applying elsewhere
+verification_steps:
+  - Repeat the tool call with the corrected configuration copy and confirm a successful response
+  - Confirm no other configuration keys changed

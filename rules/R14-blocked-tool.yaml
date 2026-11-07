@@ -1,0 +1,23 @@
+schema_version: "1.0"
+rule_id: R14
+version: 1.0.0
+title: Dangerous tool call blocked at the tool boundary
+enabled: true
+symptoms:
+  - security.tool_blocked
+window:
+  before_seconds: 300
+  after_seconds: 30
+thresholds: {}
+required_signals:
+  - security_decision_deny
+  - tool_not_executed
+  - untrusted_context_flag
+relationship_paths:
+  - [service_instance, service_instance]
+evaluator: r14_blocked_tool
+recommendations:
+  - Treat tool output and order notes as untrusted data; keep the dangerous tool behind deny + human confirmation
+  - Review which untrusted content triggered the attempt and sanitize its source
+verification_steps:
+  - Replay the same untrusted content and confirm the action is denied and the sentinel stays absent

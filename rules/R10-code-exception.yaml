@@ -1,0 +1,26 @@
+schema_version: "1.0"
+rule_id: R10
+version: 1.0.0
+title: Application code exception behind HTTP 5xx
+enabled: true
+symptoms:
+  - http.request.failed
+  - exception.recorded
+window:
+  before_seconds: 120
+  after_seconds: 30
+thresholds:
+  min_occurrences_for_high: 1
+required_signals:
+  - unhandled_exception_on_symptom_service
+  - stack_frames_with_code_location
+  - same_trace_upstream_failure
+relationship_paths:
+  - [service_instance, service_instance]
+evaluator: r10_code_exception
+recommendations:
+  - Fix the failing code path at the cited file/line and add a regression test that replays the failing request
+  - Keep the change minimal; do not alter unrelated files, dependencies or configuration
+verification_steps:
+  - Replay the failing request against the faulty commit in the lab and confirm the same exception type and top application frame
+  - Apply the candidate patch in an isolated worktree, replay the same request (expect 2xx) and run the frozen regression suite

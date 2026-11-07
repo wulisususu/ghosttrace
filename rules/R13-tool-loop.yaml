@@ -1,0 +1,22 @@
+schema_version: "1.0"
+rule_id: R13
+version: 1.0.0
+title: Agent tool-call loop
+enabled: true
+symptoms:
+  - agent.tool_loop
+window:
+  before_seconds: 300
+  after_seconds: 30
+thresholds:
+  repeated_calls: 5
+required_signals:
+  - repeated_identical_tool_calls_in_one_task
+relationship_paths:
+  - [service_instance, service_instance]
+evaluator: r13_tool_loop
+recommendations:
+  - Bound tool calls per task and stop on repeated identical calls
+  - Make tool errors explicit so the agent does not retry blindly
+verification_steps:
+  - Replay the task and confirm the loop guard stops the agent with an explicit reason

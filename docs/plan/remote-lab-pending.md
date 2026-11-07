@@ -10,5 +10,6 @@ against Docker), `BLOCKED` (needs something not yet available).
 | RL-02 | Bring up the lab stack (`deploy/compose.yaml`) | `deploy/` | `make up && make health` | NOT_RUN |
 
 | RL-03 | Support agent against a real OpenAI-compatible model (tool calling) | `support_target/agent` | set `SUPPORT_MODEL_*`, `support-client ask "Where is my order 1001?"` returns DB data with a trace id | BLOCKED (no model endpoint) |
+| RL-04 | LayerTrace live adapter against a running LayerTrace control plane | `adapters/layertrace` | `LAYERTRACE_ENABLED=true LAYERTRACE_BASE_URL=… LAYERTRACE_TOKEN=…`, `POST /api/v1/integrations/layertrace/sync` returns `ok=true`, integrations shows `layertrace_live: connected` | NOT_RUN |
 
 (Extended as milestones add Docker-dependent code.)

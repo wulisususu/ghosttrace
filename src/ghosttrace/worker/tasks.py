@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: original
+"""Built-in worker job handlers."""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ghosttrace.db.models import Incident, Job
+from ghosttrace.worker.handlers import PermanentJobError, handler
+
+
+@handler("diagnosis.run")
+async def run_diagnosis(session: AsyncSession, job: Job) -> dict[str, Any]:
+    from ghosttrace.rca.service import diagnose_with_optional_llm
+
+    incident = await session.get(Incident, uuid.UUID(job.payload["incident_id"]))
+    if incident is None:
+        raise PermanentJobError("not_found", "incident not found")
+    if incident.workflow_status in ("cancelled",):
+        raise PermanentJobError("incident_closed", f"incident is {incident.workflow_status}")
+    diagnosis, created = await diagnose_with_optional_llm(
+        session, incident, actor_id=job.owner_id, job_id=job.id, use_llm=bool(job.payload.get("use_llm", True)),
+        force=bool(job.payload.get("force", False)),
+    )
+    return {"diagnosis_id": str(diagnosis.id), "revision": diagnosis.revision, "created": created,
+            "assessment": diagnosis.assessment, "generated_by": diagnosis.generated_by}
