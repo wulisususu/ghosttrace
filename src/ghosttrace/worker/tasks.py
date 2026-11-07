@@ -28,3 +28,19 @@ async def run_diagnosis(session: AsyncSession, job: Job) -> dict[str, Any]:
     )
     return {"diagnosis_id": str(diagnosis.id), "revision": diagnosis.revision, "created": created,
             "assessment": diagnosis.assessment, "generated_by": diagnosis.generated_by}
+
+
+@handler("patch.generate")
+async def run_patch_generation(session: AsyncSession, job: Job) -> dict[str, Any]:
+    from ghosttrace.db.models import Diagnosis
+    from ghosttrace.repair.generator import PatchRefused, generate_patch
+
+    diagnosis = await session.get(Diagnosis, uuid.UUID(job.payload["diagnosis_id"]))
+    if diagnosis is None:
+        raise PermanentJobError("not_found", "diagnosis not found")
+    try:
+        patch = await generate_patch(session, diagnosis, actor_id=job.owner_id, job_id=job.id)
+    except PatchRefused as exc:
+        raise PermanentJobError(exc.code, str(exc)) from exc
+    return {"patch_id": str(patch.id), "status": patch.status, "version": patch.version,
+            "violations": patch.risk.get("violations", [])}

@@ -53,6 +53,7 @@ async def ensure_default_target(session: AsyncSession) -> Target:
                 "src/support_target/order_api/",
                 "src/support_target/order_mcp/",
                 "src/support_target/config.py",
+                "deploy/lab.env",
                 "tests/",
             ],
             endpoints={
@@ -63,6 +64,8 @@ async def ensure_default_target(session: AsyncSession) -> Target:
             otlp={"services": ["support-agent", "order-mcp", "order-api"]},
             lab_repo_path=str(settings.lab_repo_path),
             repair_scope={
+                "repro_identity": "demo-ada",
+                "frozen_regression": ["regression/test_order_api_regression.py"],
                 "allow_new_files": ["tests/"],
                 "deny_globs": ["**/pyproject.toml", "**/uv.lock", "**/*.lock", "**/.env*"],
                 "max_files": 4,

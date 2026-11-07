@@ -1,0 +1,3 @@
+scenario: GT-F006
+expected_category: agent.tool_loop
+expected_rule: R13

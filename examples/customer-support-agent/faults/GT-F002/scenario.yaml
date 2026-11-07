@@ -1,0 +1,18 @@
+id: GT-F002
+title: Order MCP points at a wrong Order API port (connection refused)
+service: order-mcp
+kind: config_patch
+fault_patch: faults/GT-F002/fault.patch
+config_file: deploy/lab.env
+ttl_seconds: 180
+request:
+  method: GET
+  path: /orders/1001/shipping
+  identity_ref: seed:demo-ada
+tests:
+  failure_test: faults/GT-F002/failure_test.py
+  verification_test: faults/GT-F002/verification_test.py
+  regression_suite:
+    - regression/test_order_api_regression.py
+restore:
+  action: restore_baseline_tree

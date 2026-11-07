@@ -1,0 +1,6 @@
+# Acceptance oracle ONLY.
+scenario: GT-F003
+expected_category: dependency.unavailable
+expected_rule: R12
+expected_classification: persistent
+not_a_code_bug: true

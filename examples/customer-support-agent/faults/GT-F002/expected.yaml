@@ -1,0 +1,6 @@
+# Acceptance oracle ONLY (excluded from the lab repository).
+scenario: GT-F002
+expected_category: dependency.connection_refused
+expected_rule: R11
+expected_file: deploy/lab.env
+fixed_when: order-mcp reaches order-api (tool track_shipping succeeds)

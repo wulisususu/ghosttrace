@@ -1,0 +1,19 @@
+id: GT-F003
+title: Order API returns controlled HTTP 503 (service layer)
+service: order-api
+kind: fault_file
+fault_file:
+  container_path: /var/lib/support-lab/fault.json
+  mode: http_503
+ttl_seconds: 180
+request:
+  method: GET
+  path: /orders/1001
+  identity_ref: seed:demo-ada
+tests:
+  failure_test: faults/GT-F003/failure_test.py
+  verification_test: faults/GT-F003/verification_test.py
+  regression_suite:
+    - regression/test_order_api_regression.py
+restore:
+  action: remove_fault_file

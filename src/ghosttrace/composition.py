@@ -8,6 +8,8 @@ from ghosttrace.wiring import Container
 
 
 def configure(container: Container) -> None:
+    # Runner result hooks register on import.
+    import ghosttrace.reproduction.service  # noqa: F401
     from ghosttrace.incidents.detection import incident_post_processor
     from ghosttrace.incidents.loops import loop_post_processor
 

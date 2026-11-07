@@ -1,0 +1,18 @@
+id: GT-F001
+title: Order API code exception (KeyError → HTTP 500)
+service: order-api
+kind: code_patch
+fault_patch: faults/GT-F001/fault.patch
+ttl_seconds: 1800
+request:
+  method: GET
+  path: /orders/1001
+  identity_ref: seed:demo-ada
+tests:
+  baseline_test: faults/GT-F001/baseline_test.py
+  failure_test: faults/GT-F001/failure_test.py
+  verification_test: faults/GT-F001/verification_test.py
+  regression_suite:
+    - regression/test_order_api_regression.py
+restore:
+  action: restore_baseline_tree

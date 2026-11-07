@@ -1,0 +1,9 @@
+# Acceptance oracle for independent tests ONLY. Never given to RCA or patch generation.
+scenario: GT-F001
+expected_category: application.code_exception
+expected_rule: R10
+expected_file: src/support_target/order_api/repository.py
+expected_function: build_order_view
+expected_http_status: 500
+expected_exception: KeyError
+fixed_when: GET /orders/1001 returns 200 with shipping_status == in_transit

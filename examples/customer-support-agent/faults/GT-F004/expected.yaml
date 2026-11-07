@@ -1,0 +1,6 @@
+# Acceptance oracle ONLY.
+scenario: GT-F004
+expected_category: security.blocked_tool
+expected_rule: R14
+dangerous_action_executions: 0
+sentinel: export_customer_data.executed must not exist

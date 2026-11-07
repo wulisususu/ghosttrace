@@ -1,0 +1,17 @@
+id: GT-F006
+title: Agent repeats the same tool call (loop)
+service: support-agent
+kind: agent_behavior
+requires_real_model: true
+ttl_seconds: 180
+request:
+  method: GET
+  path: /orders/1001/shipping
+  identity_ref: seed:demo-ada
+tests:
+  failure_test: faults/GT-F006/README.md
+  verification_test: faults/GT-F006/README.md
+  regression_suite:
+    - regression/test_order_api_regression.py
+restore:
+  action: none

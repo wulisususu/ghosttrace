@@ -157,3 +157,31 @@ Evidence-based log. Test counts come from actual runs in this environment
 - Tests: suite 197 PASS; `test_rca_llm.py` 5 PASS using a fake
   OpenAI-compatible endpoint (test double for the vendor only).
 - Not run: real model endpoint (RL-03, BLOCKED: no endpoint).
+
+## M8 — Fault reproduction — DONE (code); real Docker runs NOT_RUN
+
+- Fault catalogue `examples/customer-support-agent/faults/GT-F001..F004, F006`
+  (README, scenario.yaml, expected.yaml oracle — excluded from the lab repo and
+  never read by RCA/patching —, inject/restore, baseline/failure/verification
+  tests) and a frozen HTTP regression suite (`regression/`).
+- `reproduction/`: scenario loader, `ReproductionManifest` (lab commit, lock
+  digest, replayable request with seeded identity, expected failure signature,
+  seed, steps, timeouts, ≥3 runs), fault samples, runner job submission,
+  result classification (reproduced / not_reproduced / flaky / blocked /
+  inconclusive); only real runs move the incident to `reproduced`.
+- Runner protocol (typed jobs, strict params, no shell / URLs / Docker
+  passthrough) and dispatcher with result hooks.
+
+## M9 — AI patch generation — DONE
+
+- Strict unified-diff parser + policy (no delete/rename/binary/mode/symlink,
+  allowed paths, new files only under tests/, denied globs, size limits, AI
+  Aegis path canonicalization); throwaway worktrees with `git apply --check`
+  (conflict detection); AI Aegis skill-scanner risk on *introduced* code;
+  LLM generator with bounded validator-feedback retries and full provenance;
+  human patch submission through the same gates; versions/supersede/reject.
+- Tests: suite 216 PASS (diff policy unit tests; manifest/job; simulated
+  result does not advance workflow; flaky classification; LLM patch accepted
+  on retry after a policy violation; malicious patch blocked by AI Aegis
+  scanner; out-of-scope patch rejected with file hash unchanged; model
+  required for generation).
