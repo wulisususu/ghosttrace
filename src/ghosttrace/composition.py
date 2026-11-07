@@ -9,5 +9,7 @@ from ghosttrace.wiring import Container
 
 def configure(container: Container) -> None:
     from ghosttrace.incidents.detection import incident_post_processor
+    from ghosttrace.incidents.loops import loop_post_processor
 
+    container.ingestion.post_processors.append(loop_post_processor)  # derived facts first
     container.ingestion.post_processors.append(incident_post_processor)

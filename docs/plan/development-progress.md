@@ -101,3 +101,25 @@ Evidence-based log. Test counts come from actual runs in this environment
   insufficient evidence path; LayerTrace adapter contract tests (mocked
   transport — not a live LayerTrace, see remote-lab-pending RL-04); queue
   concurrency on real PostgreSQL.
+
+## M4 — AI Aegis security integration — DONE
+
+- In-process provider (A1 pre-tool pipeline, A3 permission engine on an
+  Aegis-format registry, A4 Guardian, A5 community rules) with GhostTrace fusion
+  rule (untrusted-content injection → sensitive action denied) and fail-closed
+  degrade; LangChain tool-boundary guard (deny = handler never invoked; ask =
+  one-time human confirmation outside the model).
+- Sidecar mode: AI Aegis SDK core vendored byte-identical; `security/aegis_engine.py`
+  serves AI Aegis' real `runtime_pipeline` router; provider turns SDK
+  "unreachable" into fail-closed. Integration test over real HTTP found an
+  upstream SDK/route vocabulary mismatch (documented, worked around).
+- R13 tool-loop detection with AI Aegis' immune matcher (behaviour profile +
+  antibody similarity) producing derived `agent.tool_loop` facts.
+- APIs: `POST /api/v1/security/decide` (generic agents), `POST /security/scan`,
+  security events list, honest `/api/v1/integrations`.
+- Tests: suite 187 PASS — provider decisions on real ai-aegis code; GT-F004
+  3 injection + 3 benign samples (export executed 0 times, sentinel absent;
+  injected refund not even offered); sidecar over real HTTP incl. unreachable
+  → fail closed; loop incident; decide/scan APIs.
+- Not run: AI Aegis desktop `aegis-app` + SDK middleware inside a Docker lab
+  (RL-05).

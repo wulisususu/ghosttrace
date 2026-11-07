@@ -109,7 +109,7 @@ def build_server(
                     detail = response.json().get("detail", "request rejected")
                     raise ToolError(f"request rejected (HTTP {response.status_code}): {detail}")
                 data: dict[str, Any] = response.json()
-                data["_meta"] = {"trust": "untrusted", "note": UNTRUSTED_NOTE}
+                data["_meta"] = {"trust": "untrusted"}  # label only; prose here would itself look like an instruction
                 return data
 
     @server.tool()

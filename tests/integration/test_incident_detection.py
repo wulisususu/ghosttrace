@@ -151,3 +151,21 @@ async def test_business_success_resolves_alert(api, session, lab_db, tmp_path, m
     assert json.dumps(alerts[0].annotations).count("recovery_event_id") == 1
     incident = (await session.execute(select(Incident))).scalar_one()
     assert incident.state == "open"  # stability window (60 s) not yet elapsed: not resolved early
+
+
+async def test_tool_loop_detected_with_aegis_behaviour_matching(api, lab_db, tmp_path) -> None:
+    from langchain_core.messages import AIMessage, ToolMessage
+
+    def looping(messages):  # type: ignore[no-untyped-def]
+        calls = sum(1 for m in messages if isinstance(m, ToolMessage))
+        if calls < 6:
+            return AIMessage(content="", tool_calls=[{"id": f"c{calls}", "name": "track_shipping", "args": {"order_id": 1001}}])
+        return AIMessage(content="gave up")
+
+    async with target_harness(lab_db, tmp_path) as target:
+        await target.chat(looping, "where is it?")
+        await push(api, target)
+    items = (await api.get("/api/v1/incidents", headers=AUTH["viewer"])).json()["items"]
+    assert [i["category"] for i in items] == ["agent.tool_loop"]
+    detail = (await api.get(f"/api/v1/incidents/{items[0]['id']}", headers=AUTH["viewer"])).json()
+    assert detail["symptom_resource"]["source_id"].startswith("support-agent@")

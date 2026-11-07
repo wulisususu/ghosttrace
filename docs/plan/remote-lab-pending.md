@@ -11,5 +11,6 @@ against Docker), `BLOCKED` (needs something not yet available).
 
 | RL-03 | Support agent against a real OpenAI-compatible model (tool calling) | `support_target/agent` | set `SUPPORT_MODEL_*`, `support-client ask "Where is my order 1001?"` returns DB data with a trace id | BLOCKED (no model endpoint) |
 | RL-04 | LayerTrace live adapter against a running LayerTrace control plane | `adapters/layertrace` | `LAYERTRACE_ENABLED=true LAYERTRACE_BASE_URL=… LAYERTRACE_TOKEN=…`, `POST /api/v1/integrations/layertrace/sync` returns `ok=true`, integrations shows `layertrace_live: connected` | NOT_RUN |
+| RL-05 | AI Aegis engine sidecar container (`python -m ghosttrace.security.aegis_engine`) used by the agent with `AEGIS_MODE=sidecar` in the lab stack | `security/sidecar.py`, `deploy/compose.yaml` | GT-F004 demo with `AEGIS_MODE=sidecar`; stop the sidecar → refund/export denied (fail closed), reads allowed | NOT_RUN |
 
 (Extended as milestones add Docker-dependent code.)
