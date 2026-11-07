@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: ai-aegis@f95d5b86afdd4be1ecfad9ad57442439eb815098:sdks/aegis-sdk-langgraph/aegis_sdk_langgraph/_core.py
+# Copyright 2026 Aegis (derived from SecureVector AI Threat Monitor). See LICENSE / NOTICE in this directory.
+# Changes: none (byte-identical body below this header).
 """Aegis SDK shared core — the single source of truth for the framework SDKs.
 
 This module is vendored (byte-identical) into each ``aegis_sdk_<framework>``
