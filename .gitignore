@@ -1,0 +1,31 @@
+# Read-only upstream reference mirrors (never part of GhostTrace)
+/ai-aegis/
+/LayerTrace/
+
+# Local environments and tooling
+/.venv/
+/.tools/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Secrets and runtime state
+.env
+*.key
+/var/
+/evidence/**/*.tmp
+
+# Frontend
+node_modules/
+/apps/web/dist/
+/apps/web/coverage/
+
+# Local Claude Code session scratch
+/.claude/sessions/
