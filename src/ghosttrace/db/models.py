@@ -950,3 +950,7 @@ __all__ = [
     "TaskRun",
     "VerificationRun",
 ]
+
+
+# Derive GhostTrace event columns for rows inserted by vendored LayerTrace code.
+from ghosttrace.db import listeners as _listeners  # noqa: E402,F401

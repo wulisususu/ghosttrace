@@ -71,7 +71,8 @@ async def test_tool_failure_marks_task_failed_and_emits_tool_failed(target_setti
     body = (await post(create_app(rt), "/chat", {"session_id": "sess-2", "message": "order 1001?"})).json()
     assert body["status"] == "failed"
     failed = [e for e in recording_events.sent if e["event_type"] == "tool.failed"]
-    assert failed[0]["attributes"] == {"tool_name": "get_order", "error_class": "http_5xx", "http_status": 500}
+    attrs = {k: v for k, v in failed[0]["attributes"].items() if k != "otel_span_id"}
+    assert attrs == {"tool_name": "get_order", "error_class": "http_5xx", "http_status": 500}
     assert any(e["event_type"] == "task.failed" for e in recording_events.sent)
 
 

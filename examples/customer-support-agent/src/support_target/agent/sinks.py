@@ -34,3 +34,10 @@ class EventDecisionSink:
                 "security.tool_decision", request.task_id, attributes,
                 trace_id=request.trace_id, span_id=request.span_id,
             )
+            if decision.decision == "deny" and not executed:
+                self.events.emit(
+                    "security.tool_blocked", request.task_id,
+                    {k: attributes[k] for k in ("tool_name", "rule_id", "rule_ids", "risk_score",
+                                                 "action_digest", "security_source", "provider_status", "reason")},
+                    trace_id=request.trace_id, span_id=request.span_id,
+                )

@@ -63,12 +63,14 @@ def build_server(
             f"tool {tool}",
             context=parent,
             kind=SpanKind.SERVER,
-            attributes={"gen_ai.tool.name": tool, "mcp.method": "tools/call"},
+            attributes={"gen_ai.tool.name": tool, "mcp.method": "tools/call", "server.address": settings.order_api_url},
+            record_exception=False,  # tool errors are recorded explicitly below
         ) as tool_span:
             with tracer(SERVICE).start_as_current_span(
                 f"{method} {path.split('?')[0]}",
                 kind=SpanKind.CLIENT,
                 attributes={"http.request.method": method, "server.address": settings.order_api_url},
+                record_exception=False,
             ) as http_span:
                 headers = inject_headers(
                     {

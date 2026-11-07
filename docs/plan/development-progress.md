@@ -44,3 +44,31 @@ Evidence-based log. Test counts come from actual runs in this environment
   only the LLM is a scripted test double). Full suite 140 PASS.
 - Not run: agent against a real OpenAI-compatible model (BLOCKED: no endpoint
   configured) → `remote-lab-pending.md` RL-03.
+
+## M2 — Telemetry ingestion — DONE (incident core of M5 pulled forward)
+
+- Implemented: OTLP/HTTP (protobuf + JSON, gzip) → LayerTrace event contract
+  (`span.ended`, `exception.recorded` with parsed stack frames,
+  `http.request.failed`, `http.unavailable`, `tool.failed`,
+  `dependency.connection_refused`); LayerTrace-compatible `POST
+  /api/v1/events:batch` + `/api/v1/telemetry/events` consumed by the vendored
+  workload emitter; two-stage redaction (LayerTrace `redact_attributes` +
+  AI Aegis `mask_sensitive_value` + GhostTrace text patterns, file/line kept);
+  topology auto-registration via vendored `upsert_resource`/`upsert_relationship`
+  (service, service instance, container, observed `depends_on` from traces);
+  vendored `ingest_batch` (dedupe, alias resolution, immutable rows) and
+  `apply_task_events`; security decisions → `security_events`; source
+  freshness (connected/degraded/stale/disconnected) + data gaps + error
+  recording; API core (PRD error body, role auth adapted from LayerTrace,
+  sessions + CSRF, idempotency store, request ids, rate limit, body limit).
+- Pulled forward from M5: incident detection on LayerTrace's
+  `process_event_alerts` with GhostTrace types R10–R14 and trace-level
+  correlation; recovery from business-success spans + vendored recovery gate;
+  PRD workflow state machine with CAS + transition history; AI Aegis-derived
+  SHA-256 audit chain with verifier; incidents/tasks/traces/sources/security/
+  audit/session/targets routers.
+- Tests: suite 152 PASS — includes real target spans encoded with the real
+  OTLP encoder, ingestion idempotency, topology/dependency edges, stack frames,
+  staleness + data gap, auth 401/403/422, correlated single incident for a
+  GT-F001-shaped fault, connection-refused and blocked-tool incidents, CAS
+  conflict, audit tamper detection, alert recovery without premature resolve.

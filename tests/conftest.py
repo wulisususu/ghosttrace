@@ -108,3 +108,28 @@ async def session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
 
 def new_uuid() -> uuid.UUID:
     return uuid.uuid4()
+
+
+AUTH = {
+    "admin": {"Authorization": "Bearer test-admin-token-0123456789"},
+    "viewer": {"Authorization": "Bearer test-viewer-token-0123456789"},
+    "operator": {"Authorization": "Bearer test-operator-token-012345"},
+    "approver": {"Authorization": "Bearer test-approver-token-012345"},
+    "ingest": {"Authorization": "Bearer test-ingest-token-0123456789"},
+}
+
+
+@pytest_asyncio.fixture()
+async def api(engine):  # type: ignore[no-untyped-def]
+    """In-process GhostTrace API client (real app, real PostgreSQL)."""
+
+    import httpx
+
+    from ghosttrace.api.app import create_app
+    from ghosttrace.wiring import set_container
+
+    set_container(None)
+    app = create_app()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://gt.test") as client:
+        yield client
+    set_container(None)

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: original
+"""Registers the default adapters on a ``Container`` (extended per milestone)."""
+
+from __future__ import annotations
+
+from ghosttrace.wiring import Container
+
+
+def configure(container: Container) -> None:
+    from ghosttrace.incidents.detection import incident_post_processor
+
+    container.ingestion.post_processors.append(incident_post_processor)

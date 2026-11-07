@@ -19,7 +19,8 @@ TEST_TOKENS = (
     "admin:viewer|operator|approver|admin:test-admin-token-0123456789,"
     "viewer:viewer:test-viewer-token-0123456789,"
     "operator:viewer|operator:test-operator-token-012345,"
-    "approver:viewer|approver:test-approver-token-012345"
+    "approver:viewer|approver:test-approver-token-012345,"
+    "ingest:ingest:test-ingest-token-0123456789"
 )
 
 

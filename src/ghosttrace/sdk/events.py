@@ -18,6 +18,10 @@ from typing import Any
 
 from ghosttrace._vendor.layertrace.workloads.demo_agent import events as _lt_events
 
+# LayerTrace's builder marks only *.failed/timed_out/interrupted as errors; a blocked
+# dangerous action is security-critical even though nothing "failed".
+SEVERITY_OVERRIDES = {"security.tool_blocked": "critical", "tool.failed": "error"}
+
 
 class TaskEventClient:
     """Emit LayerTrace-format task/tool events with GhostTrace trace correlation."""
@@ -77,10 +81,14 @@ class TaskEventClient:
             event_type, task_id, attributes, service=self.service, instance_id=self.instance_id
         )
         event["source"] = self.observer
+        if event_type in SEVERITY_OVERRIDES:
+            event["severity"] = SEVERITY_OVERRIDES[event_type]
         if trace_id:
             event["correlation"]["trace_id"] = trace_id
         if span_id:
-            event["correlation"]["span_id"] = span_id
+            # LayerTrace's Correlation contract only carries task_id/trace_id (extra=forbid);
+            # the span id travels as a plain attribute.
+            event["attributes"] = {**event["attributes"], "otel_span_id": span_id}
         return event
 
     def emit(

@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: original
+"""GhostTrace incident workflow (PRD FR-03) on top of LayerTrace's lifecycle.
+
+LayerTrace keeps ``state`` (open/acknowledged/resolved, managed by its alerting
+and recovery gate). GhostTrace adds ``workflow_status``:
+
+detected → investigating → reproduced → patch_proposed → verifying → verified
+→ awaiting_approval → resolved, with exits to blocked / failed / cancelled /
+insufficient_evidence. Transitions are validated, compare-and-set on
+``row_version``, recorded in ``incident_transitions`` and the audit chain.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Mapping
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ghosttrace.audit import chain
+from ghosttrace.db.models import Incident, IncidentTransition
+
+TERMINAL_EXITS = {"blocked", "failed", "cancelled", "insufficient_evidence"}
+ALLOWED: dict[str, set[str]] = {
+    "detected": {"investigating", "insufficient_evidence", "cancelled", "resolved"},
+    "investigating": {"reproduced", "insufficient_evidence", "blocked", "failed", "cancelled", "investigating"},
+    "reproduced": {"patch_proposed", "blocked", "failed", "cancelled", "investigating"},
+    "patch_proposed": {"verifying", "patch_proposed", "blocked", "failed", "cancelled"},
+    "verifying": {"verified", "patch_proposed", "blocked", "failed", "cancelled"},
+    "verified": {"awaiting_approval", "patch_proposed", "cancelled"},
+    "awaiting_approval": {"resolved", "patch_proposed", "blocked", "cancelled"},
+    "resolved": {"investigating"},  # same fingerprint fired again → reopen investigation
+    "blocked": {"investigating", "cancelled"},
+    "failed": {"investigating", "cancelled"},
+    "insufficient_evidence": {"investigating", "cancelled"},
+    "cancelled": set(),
+}
+
+
+class TransitionError(ValueError):
+    pass
+
+
+class ConcurrentModification(RuntimeError):
+    pass
+
+
+def check(current: str, target: str) -> None:
+    if target not in ALLOWED.get(current, set()):
+        raise TransitionError(f"incident workflow does not allow {current} -> {target}")
+
+
+async def transition(
+    session: AsyncSession,
+    incident: Incident,
+    target: str,
+    *,
+    actor_id: str,
+    reason: str,
+    basis: Mapping[str, Any] | None = None,
+    expected_version: int | None = None,
+) -> Incident:
+    check(incident.workflow_status, target)
+    version = incident.row_version if expected_version is None else expected_version
+    result = await session.execute(
+        update(Incident)
+        .where(Incident.id == incident.id, Incident.row_version == version)
+        .values(workflow_status=target, row_version=version + 1, updated_at=datetime.now(UTC))
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:  # type: ignore[attr-defined]
+        raise ConcurrentModification(f"incident {incident.id} changed concurrently")
+    previous = incident.workflow_status
+    session.add(IncidentTransition(
+        incident_id=incident.id, from_status=previous, to_status=target, actor_id=actor_id,
+        reason=reason[:2000], basis=dict(basis or {}),
+    ))
+    await chain.append(session, actor_id=actor_id, action="incident.transition", entity_type="incident",
+                       entity_id=incident.id, decision=target,
+                       details={"from": previous, "to": target, "reason": reason[:500], "basis": dict(basis or {})})
+    await session.flush()
+    await session.refresh(incident)
+    return incident
+
+
+async def record_creation(session: AsyncSession, incident_id: uuid.UUID, *, basis: Mapping[str, Any]) -> None:
+    session.add(IncidentTransition(incident_id=incident_id, from_status="none", to_status="detected",
+                                   actor_id="ghosttrace:detector", reason="incident detected from telemetry",
+                                   basis=dict(basis)))
+    await chain.append(session, actor_id="ghosttrace:detector", action="incident.detected",
+                       entity_type="incident", entity_id=incident_id, decision="detected", details=dict(basis))

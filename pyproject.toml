@@ -27,7 +27,7 @@ dependencies = [
 ]
 
 [project.scripts]
-ghosttrace-api = "ghosttrace.api.main:run"
+ghosttrace-api = "ghosttrace.api.app:run"
 ghosttrace-worker = "ghosttrace.worker.main:main"
 ghosttrace-runner = "ghosttrace.runner.agent:main"
 ghosttrace = "ghosttrace.cli:main"
