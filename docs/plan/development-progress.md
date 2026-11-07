@@ -138,3 +138,22 @@ Evidence-based log. Test counts come from actual runs in this environment
   Fault numbering: PRD GT-F003 (503) and the brief's "GT-F003 loop" (PRD
   GT-F006) are both implemented (ADR-0010).
 - Tests: suite 192 PASS (`tests/integration/test_rule_diagnoses.py` 5 PASS).
+
+## M7 — AI root cause analysis — DONE
+
+- `rca/llm.py`: OpenAI-compatible provider (profiles by purpose, multi-profile
+  JSON config, `MODEL_SEND_EXTERNAL` gate, timeouts, bounded retries with
+  exponential back-off, per-job token budget, daily USD budget, usage rows
+  without prompt/response content).
+- `rca/context.py`: minimal redacted context (rule candidates, evidence with
+  ids, authorized source snippet via AI Aegis `secure_path_join`), untrusted
+  text in explicit delimiters, size cap.
+- `rca/validator.py`: schema validation + deterministic checks (evidence ids
+  exist for the incident, path inside allowed paths and existing line,
+  category consistent with rules).
+- `rca/service.py`: fusion — rules stay authoritative (`rules_and_llm` when
+  agreeing; model alone never yields `supported`; rejected hypotheses kept with
+  reasons; `model_unavailable` path).
+- Tests: suite 197 PASS; `test_rca_llm.py` 5 PASS using a fake
+  OpenAI-compatible endpoint (test double for the vendor only).
+- Not run: real model endpoint (RL-03, BLOCKED: no endpoint).
