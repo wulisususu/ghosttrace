@@ -174,6 +174,12 @@ class AcknowledgeIn(BaseModel):
     expected_version: int
 
 
+class SeverityIn(BaseModel):
+    severity: Literal["P1", "P2", "P3"]
+    reason: str = Field(min_length=3, max_length=1000)
+    expected_version: int
+
+
 class SecurityEventOut(Provenanced):
     id: uuid.UUID
     source: str

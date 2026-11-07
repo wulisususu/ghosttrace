@@ -20,6 +20,7 @@ from ghosttrace.contracts.api import (
     IncidentEvidenceOut,
     IncidentSummary,
     Page,
+    SeverityIn,
     TimelineItem,
     TransitionIn,
 )
@@ -176,5 +177,25 @@ async def acknowledge_incident(
     incident.row_version += 1
     await chain.append(session, actor_id=principal.actor_id, action="incident.acknowledge", entity_type="incident",
                        entity_id=incident.id)
+    await session.flush()
+    return _summary(incident, await SqlIncidentRepository(session).reliability())
+
+
+@router.post("/{incident_id}/severity", response_model=IncidentSummary)
+async def change_severity(
+    incident_id: uuid.UUID,
+    body: SeverityIn,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    principal: Annotated[Principal, Depends(require_role("operator"))],
+) -> IncidentSummary:
+    incident = await _incident(session, principal, incident_id)
+    if incident.row_version != body.expected_version:
+        raise api_error(409, "version_conflict", "incident was modified; reload and retry")
+    previous = incident.severity
+    incident.severity = body.severity
+    incident.row_version += 1
+    await chain.append(session, actor_id=principal.actor_id, action="incident.severity", entity_type="incident",
+                       entity_id=incident.id, decision=body.severity,
+                       details={"from": previous, "to": body.severity, "reason": body.reason})
     await session.flush()
     return _summary(incident, await SqlIncidentRepository(session).reliability())

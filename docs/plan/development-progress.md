@@ -123,3 +123,18 @@ Evidence-based log. Test counts come from actual runs in this environment
   → fail closed; loop incident; decide/scan APIs.
 - Not run: AI Aegis desktop `aegis-app` + SDK middleware inside a Docker lab
   (RL-05).
+
+## M5 — Incident center — DONE · M6 — Rule diagnosis engine — DONE
+
+- M5 (detection/workflow/audit/timeline/evidence/recovery/sources landed in M2–M3):
+  severity management with CAS + audit; GT-F003 service-layer HTTP 503 via an
+  expiring lab fault file (adapted from LayerTrace's tool-server
+  `active_fault`), with health reporting the active fault.
+- M6: rules R10–R14 exercised end to end for every P0 fault class — R10 code
+  exception (exact file/line), R11 connection refused (observed address),
+  R12 503 classified persistent and never treated as code bug, R13 loop with
+  AI Aegis behaviour similarity, R14 blocked dangerous tool (executed=false);
+  evidence/contradiction/missing lists; revisions; insufficient-evidence path.
+  Fault numbering: PRD GT-F003 (503) and the brief's "GT-F003 loop" (PRD
+  GT-F006) are both implemented (ADR-0010).
+- Tests: suite 192 PASS (`tests/integration/test_rule_diagnoses.py` 5 PASS).

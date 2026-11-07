@@ -127,7 +127,9 @@ async def target_harness(lab_db_url: str, tmp_path: Path) -> AsyncIterator[Targe
     await drop_all(engine)
     await seed(engine)
     app = create_order_app(settings, engine=engine)
-    wrapped = TracingMiddleware(app, service="order-api")
+    from support_target.order_api.lab_fault import LabFaultMiddleware
+
+    wrapped = TracingMiddleware(LabFaultMiddleware(app), service="order-api")
 
     def factory() -> httpx.AsyncClient:
         return httpx.AsyncClient(transport=httpx.ASGITransport(app=wrapped, raise_app_exceptions=False),

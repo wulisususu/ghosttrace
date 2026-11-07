@@ -97,9 +97,11 @@ def create_app(
         )
 
     @app.get("/health")
-    async def health() -> dict[str, str]:
+    async def health() -> dict[str, object]:
+        from support_target.order_api.lab_fault import active_fault
+
         await healthcheck(state["engine"])
-        return {"status": "ok", "service": SERVICE}
+        return {"status": "ok", "service": SERVICE, "lab_fault_active": bool(active_fault())}
 
     @app.get("/orders/{order_id}")
     async def get_order(
@@ -187,7 +189,9 @@ def create_app(
 def create_asgi(settings: TargetSettings | None = None, *, engine: AsyncEngine | None = None) -> TracingMiddleware:
     """FastAPI app wrapped in the tracing middleware (what uvicorn serves)."""
 
-    return TracingMiddleware(create_app(settings, engine=engine), service=SERVICE)
+    from support_target.order_api.lab_fault import LabFaultMiddleware
+
+    return TracingMiddleware(LabFaultMiddleware(create_app(settings, engine=engine)), service=SERVICE)
 
 
 def run() -> None:
