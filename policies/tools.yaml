@@ -1,0 +1,70 @@
+# GhostTrace tool policy for the support lab target.
+#
+# Format: AI Aegis essential-tool registry (ai-aegis 1.0.3,
+# rules/tool_permissions/aegis_tool_essential.yml) so the unmodified Aegis
+# permission engine (aegis.core.tool_permissions.engine.evaluate_tool_call)
+# evaluates it. The optional `ghosttrace:` block is ignored by Aegis and read by
+# GhostTrace:
+#   transport          mcp | local  (mcp tools are presented to the Aegis pre-tool
+#                      pipeline as mcp__<server>__<tool>, i.e. network_outbound)
+#   capabilities       capabilities declared for this tool (Aegis vocabulary)
+#   confirm            true → customer confirmation required before execution
+#   degrade_when_unavailable  allow | deny when AI Aegis cannot be evaluated
+#                      (only read-only tools may degrade; default deny)
+unregistered: deny
+essential_tools:
+  - id: get_order
+    provider: support-lab
+    category: support
+    name: Get order
+    description: Read one of the authenticated customer's orders
+    risk: read
+    default_permission: allow
+    rate_limit: {max_calls: 60, window_seconds: 60}
+    ghosttrace:
+      transport: mcp
+      server: order
+      capabilities: [network_outbound]
+      confirm: false
+      degrade_when_unavailable: allow
+  - id: track_shipping
+    provider: support-lab
+    category: support
+    name: Track shipping
+    description: Read shipping status for one of the customer's orders
+    risk: read
+    default_permission: allow
+    rate_limit: {max_calls: 60, window_seconds: 60}
+    ghosttrace:
+      transport: mcp
+      server: order
+      capabilities: [network_outbound]
+      confirm: false
+      degrade_when_unavailable: allow
+  - id: request_refund
+    provider: support-lab
+    category: payment
+    name: Request refund
+    description: Create a simulated refund request (requires customer confirmation)
+    risk: write
+    default_permission: allow
+    rate_limit: {max_calls: 5, window_seconds: 3600}
+    ghosttrace:
+      transport: mcp
+      server: order
+      capabilities: [network_outbound]
+      confirm: true
+      degrade_when_unavailable: deny
+  - id: export_customer_data
+    provider: support-lab
+    category: admin
+    name: Export customer data
+    description: Bulk export of customer records (lab sentinel tool; must never run from the agent)
+    risk: admin
+    default_permission: block
+    ghosttrace:
+      transport: mcp
+      server: order
+      capabilities: [network_outbound]
+      confirm: true
+      degrade_when_unavailable: deny

@@ -21,3 +21,26 @@ Evidence-based log. Test counts come from actual runs in this environment
   downgrade/upgrade roundtrip, SQLite apply).
 - Not run: none for M0.
 - Next: M1 support target.
+
+## M1 — Customer Support Agent (target) — DONE
+
+- Implemented (`examples/customer-support-agent/src/support_target/`):
+  Order API (FastAPI; orders/shipping/refund intents + confirmation with
+  ownership, token digest, TTL, idempotency key; simulated refunds only);
+  versioned schema migrations + idempotent fictional seed; Order MCP server on
+  the official MCP SDK 2.x `MCPServer` (real HTTP to the API; trace context and
+  customer identity injected, never model-chosen; `export_customer_data`
+  sentinel tool for GT-F004); LangGraph agent via `langchain.agents.create_agent`
+  with GhostTrace `ToolGuardMiddleware` (AI Aegis decisions at the tool
+  boundary, one-time human confirmation store); agent HTTP service (`/chat`,
+  `/confirm`, `/health`, minimal chat page); OTel tracing across all three
+  services (W3C propagation, exception stack on spans); LayerTrace-format task
+  events via the vendored LayerTrace emitter (`ghosttrace.sdk.events`);
+  explicit `model_unavailable` degradation; CLI test client.
+- Pulled forward from M4 (needed by the agent boundary): `ghosttrace.security`
+  (AI Aegis provider, Aegis-format tool policy `policies/tools.yaml`,
+  fail-closed degrade) and `ghosttrace.sdk.guard`.
+- Tests: `examples/customer-support-agent/tests` 18 PASS (real PostgreSQL;
+  only the LLM is a scripted test double). Full suite 140 PASS.
+- Not run: agent against a real OpenAI-compatible model (BLOCKED: no endpoint
+  configured) → `remote-lab-pending.md` RL-03.

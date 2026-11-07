@@ -10,7 +10,6 @@ caught by every database test.
 
 from __future__ import annotations
 
-import os
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
@@ -18,44 +17,18 @@ from pathlib import Path
 import pytest
 import pytest_asyncio
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.pool import NullPool
 
+from conftest import TEST_TOKENS  # noqa: F401  (root conftest)
 from ghosttrace.config import Settings, set_settings
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-TEST_TOKENS = (
-    "admin:viewer|operator|approver|admin:test-admin-token-0123456789,"
-    "viewer:viewer:test-viewer-token-0123456789,"
-    "operator:viewer|operator:test-operator-token-012345,"
-    "approver:viewer|approver:test-approver-token-012345"
-)
-
-
-def _to_async(url: str) -> str:
-    if url.startswith("postgresql://"):
-        return "postgresql+asyncpg://" + url.split("://", 1)[1]
-    return url
-
-
-@pytest.fixture(scope="session")
-def pg_base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
-    external = os.environ.get("GHOSTTRACE_TEST_DATABASE_URL")
-    if external:
-        yield _to_async(external)
-        return
-    try:
-        import pgserver
-    except ImportError:  # pragma: no cover
-        pytest.skip("pgserver not installed and GHOSTTRACE_TEST_DATABASE_URL not set")
-    data_dir = tmp_path_factory.mktemp("pgdata")
-    server = pgserver.get_server(str(data_dir), cleanup_mode="stop")
-    server.psql("CREATE DATABASE ghosttrace_test;")
-    uri = server.get_uri("ghosttrace_test")
-    try:
-        yield _to_async(uri)
-    finally:
-        server.cleanup()
 
 
 def run_migrations(url: str, revision: str = "head", *, downgrade: bool = False) -> None:
