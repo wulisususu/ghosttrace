@@ -1,0 +1,96 @@
+[project]
+name = "ghosttrace"
+version = "0.1.0"
+description = "Evidence-driven failure diagnosis, reproduction, and verified repair for AI Agents."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "Apache-2.0" }
+authors = [{ name = "GhostTrace contributors" }]
+dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn[standard]>=0.30,<1",
+  "pydantic>=2.9,<3",
+  "pydantic-settings>=2.5,<3",
+  "sqlalchemy[asyncio]>=2.0.35,<2.2",
+  "alembic>=1.13,<2",
+  "asyncpg>=0.29,<1",
+  "aiosqlite>=0.20,<1",
+  "httpx>=0.27,<1",
+  "pyyaml>=6,<7",
+  "jsonschema>=4.23,<5",
+  "opentelemetry-proto>=1.27,<2",
+  "protobuf>=5,<7",
+  "python-multipart>=0.0.9",
+  # AI Aegis 1.0.3 from PyPI is byte-identical to Goodevenin9/ai-aegis@f95d5b8
+  # for every module GhostTrace reuses (see docs/adr/0003-ai-aegis-version.md).
+  "ai-aegis==1.0.3",
+]
+
+[project.scripts]
+ghosttrace-api = "ghosttrace.api.main:run"
+ghosttrace-worker = "ghosttrace.worker.main:main"
+ghosttrace-runner = "ghosttrace.runner.agent:main"
+ghosttrace = "ghosttrace.cli:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3,<9",
+  "pytest-asyncio>=0.24,<1",
+  "ruff>=0.6,<1",
+  "mypy>=1.11,<2",
+  "types-PyYAML",
+  "hypothesis>=6.100,<7",
+  "pgserver>=0.1.4,<0.2",
+  "pip-audit>=2.7,<3",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ghosttrace"]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.uv.workspace]
+members = ["examples/customer-support-agent"]
+
+[tool.uv.sources]
+ghosttrace-support-target = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "examples/customer-support-agent/tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers"
+markers = [
+  "unit: fast, no external services",
+  "upstream: ported upstream test (LayerTrace / AI Aegis)",
+  "pg: requires a real PostgreSQL server (pgserver or GHOSTTRACE_TEST_DATABASE_URL)",
+  "integration: multi-component in-process integration",
+  "security: security boundary tests",
+  "docker: requires a real Docker Lab (never run in this environment)",
+]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["src/ghosttrace/_vendor", "apps/web", "tests/upstream"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S", "ASYNC"]
+ignore = ["E501", "S101", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "B"]
+"examples/customer-support-agent/tests/**" = ["S", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = false
+exclude = ["src/ghosttrace/_vendor/", "tests/", "apps/web/"]
