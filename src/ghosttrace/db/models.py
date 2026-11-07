@@ -375,7 +375,10 @@ class TaskRun(UUIDPrimaryKey, Base):
             _in("status", ("running", "succeeded", "failed", "timed_out", "interrupted")),
             name="task_run_status",
         ),
-        CheckConstraint(PROVENANCE_CHECK, name="task_run_provenance"),
+        CheckConstraint(
+            PROVENANCE_CHECK.replace("provenance IN", "status_provenance IN"),
+            name="task_run_provenance",
+        ),
         CheckConstraint("duration_ms IS NULL OR duration_ms >= 0", name="task_run_duration"),
         CheckConstraint("ended_at IS NULL OR ended_at >= started_at", name="task_run_time_order"),
         Index("ix_task_run_instance_time", "service_instance_id", "started_at"),

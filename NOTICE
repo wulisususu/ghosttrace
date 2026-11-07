@@ -1,0 +1,44 @@
+GhostTrace
+Copyright 2026 GhostTrace contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+GhostTrace includes and/or depends on the following Apache-2.0 works. Their
+copyright notices are reproduced here as required by Section 4(d) of the
+Apache License, Version 2.0.
+
+--------------------------------------------------------------------------------
+LayerTrace (层迹)
+Copyright 2026 LayerTrace Project
+https://github.com/chennaji9/LayerTrace  (commit 2c500731c4011d1a0d510856ae82956e54cec531)
+
+Portions of LayerTrace are vendored and modified under
+src/ghosttrace/_vendor/layertrace/ (see UPSTREAM.md there for the file list,
+original checksums and every modification). GhostTrace's database model
+(src/ghosttrace/db/models.py) is derived from LayerTrace's models.
+
+--------------------------------------------------------------------------------
+AI Aegis (灵盾) AI Threat Monitor
+Copyright 2026 Aegis
+https://github.com/Goodevenin9/ai-aegis  (PyPI ai-aegis==1.0.3, byte-identical to
+commit f95d5b86afdd4be1ecfad9ad57442439eb815098 for every module GhostTrace uses)
+
+AI Aegis is used as an unmodified, version-pinned dependency. GhostTrace's
+audit hash chain and approval grants are adapted from AI Aegis
+(app/database/repositories/custom_tools.py and jit_access.py).
+
+AI Aegis carries the following notice:
+
+  SecureVector AI Threat Monitor
+  Copyright 2025-2026 SecureVector
+
+  Aegis is a derived work of SecureVector AI Threat Monitor
+  (https://github.com/Secure-Vector/ai-threat-monitor), Copyright
+  2025-2026 SecureVector. It is distributed under the Apache License,
+  Version 2.0, with modifications made by the Aegis team.
+
+  This product includes software developed by SecureVector.
+
+The bundled AI Aegis Guardian model and community rules retain the
+attributions published in the ai-aegis distribution (NOTICE,
+rules/RULES_ATTRIBUTION.md, rules/LICENSE_NOTICE.md).
