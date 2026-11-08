@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  useAction, useAudit, useAuditIntegrity, useExperiments, useJobs, useRunners, useScenarios, useSecurityEvents,
+  useAction, useAudit, useAuditIntegrity, useExperiments, useJobs, useOverview, useRunners, useScenarios, useSecurityEvents,
   useSettings, type Accepted, type Experiment,
 } from "../api/hooks";
 import { JobStatus } from "../components/JobStatus";
 import { PageTitle, hasRole, useRoles } from "../components/Layout";
 import { IntegrationsCard } from "./Observe";
 import {
-  Badge, Card, ConfirmButton, EmptyState, JsonBlock, KeyValue, Mono, QueryState, Select, SourceTag, StatusBadge, Table,
+  AutoKV, Badge, Card, ConfirmButton, EmptyState, KeyValue, Mono, QueryState, Segmented, SourceTag, StatusBadge, Table,
   buttonClass,
 } from "../components/ui";
 import { useI18n } from "../i18n";
@@ -18,14 +18,34 @@ export function SecurityPage() {
   const { t, status } = useI18n();
   const [decision, setDecision] = useState("");
   const events = useSecurityEvents(decision);
+  const all = useSecurityEvents("");
+  const overview = useOverview();
+  const loaded = all.data?.items ?? [];
+  const byDecision = (d: string) => loaded.filter((e) => e.decision === d).length;
   return (
     <>
-      <PageTitle kicker={t("security.kicker")} title={t("security.title")} subtitle={t("security.subtitle")}
-        actions={<>
-          <Select label={t("security.decision")} value={decision} onChange={setDecision}
-            options={[{ value: "", label: t("common.all") }, ...["allow", "ask", "deny", "error"].map((d) => ({ value: d, label: status(d) }))]} />
-          <a className={`${buttonClass()} self-end`} href={`/api/v1/security/events/export?format=ocsf${decision ? `&decision=${decision}` : ""}`} target="_blank" rel="noreferrer">{t("security.exportOcsf")}</a>
-        </>} />
+      <PageTitle kicker={t("security.kicker")} title={t("security.title")} subtitle={t("security.subtitle")} />
+      <div className="grid gap-x-6 gap-y-4 lg:grid-cols-12">
+        <Card variant="ink" className="lg:col-span-4">
+          <div className="font-mono text-xs uppercase opacity-70">{t("security.executedAfterDeny")}</div>
+          <div className="font-wide text-8xl font-black leading-none tabular">{overview.data?.security.executed_after_deny ?? "—"}</div>
+          <div className="mt-1 text-[13px] opacity-90">{t("security.executedAfterDenyNote")}</div>
+        </Card>
+        <div className="grid grid-cols-2 gap-x-6 sm:grid-cols-4 lg:col-span-8">
+          {(["allow", "ask", "deny", "error"] as const).map((d) => (
+            <div key={d} className="border-t-[3px] border-line pt-2.5">
+              <div className="font-mono text-xs uppercase">{status(d)}</div>
+              <div className={`font-wide text-6xl font-black leading-none tabular ${byDecision(d) === 0 ? "text-muted" : ""}`}>{byDecision(d)}</div>
+              <div className="text-[13px]">{t("security.inLatest", { n: loaded.length })}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 border-t-[3px] border-line pt-4">
+        <Segmented label={t("security.decision")} value={decision} onChange={setDecision}
+          options={[{ value: "", label: t("common.all") }, ...["allow", "ask", "deny", "error"].map((d) => ({ value: d, label: status(d) }))]} />
+        <a className={`${buttonClass()} ml-auto`} href={`/api/v1/security/events/export?format=ocsf${decision ? `&decision=${decision}` : ""}`} target="_blank" rel="noreferrer">{t("security.exportOcsf")}</a>
+      </div>
       <QueryState query={events} empty={(p) => p.items.length ? null : <EmptyState title={t("security.empty")} />}>{(p) => (
         <Table minWidth={900} head={[t("security.colTime"), t("security.colTool"), t("security.colDecision"), t("security.colExecuted"), t("security.colRule"), t("security.colRisk"), t("security.colSource"), t("security.colTrace")]} rows={p.items.map((e) => [
           <span key="ti" className="font-mono text-xs">{timestamp(e.created_at)}</span>, <Mono key="t">{e.tool_name}</Mono>, <StatusBadge key="d" status={e.decision} />,
@@ -50,15 +70,34 @@ export function RunnersPage() {
     <>
       <PageTitle kicker={t("runners.kicker")} title={t("runners.title")} subtitle={t("runners.subtitle")} />
       <Card index="01" title={t("runners.registered")}>
-        <QueryState query={runners} empty={(r) => r.length ? null : <EmptyState title={t("runners.empty")}>{t("runners.emptyBody")}</EmptyState>}>{(list) => (
-          <Table minWidth={900} head={[t("runners.colRunner"), t("runners.colStatus"), t("runners.colExecutor"), t("runners.colCapabilities"), t("runners.colRunning"), t("runners.colHeartbeat"), t("runners.colExpires"), ""]} rows={list.map((r) => [
-            <b key="n">{r.name}</b>, <StatusBadge key="s" status={r.status} />,
-            <Badge key="e" tone={r.executor_kind === "docker" ? "done" : "sim"}>{r.executor_kind === "docker" ? t("runners.docker") : t("runners.simulated")}</Badge>,
-            <span key="c" className="font-mono text-xs">{r.capabilities.join(", ")}</span>, <span key="j" className="font-mono text-xs">{`${r.running_jobs}/${r.max_concurrency}`}</span>,
-            <span key="h" title={timestamp(r.last_heartbeat_at)}>{ago(r.last_heartbeat_at)}</span>, <span key="x" className="font-mono text-xs">{timestamp(r.credential_expires_at)}</span>,
-            hasRole(roles, "admin") && r.status !== "revoked"
-              ? <ConfirmButton key="x" label={t("runners.revoke")} variant="danger" onConfirm={() => revoke.mutateAsync({ id: r.id })} /> : null,
-          ])} />
+        <QueryState query={runners}>{(list) => (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {list.map((r) => {
+              const docker = r.executor_kind === "docker";
+              return (
+                <div key={r.id} className={`flex min-w-0 flex-col gap-2.5 border-2 p-4 ${docker ? "border-line" : "border-dashed border-line"}`}>
+                  <div className="flex items-baseline justify-between gap-2"><b className="font-cond text-[22px]">{r.name}</b><StatusBadge status={r.status} /></div>
+                  <div className="font-wide text-3xl font-black leading-none">{docker ? t("runners.dockerBig") : t("runners.simulatedBig")}</div>
+                  <div className="text-[13px]">{docker ? t("runners.dockerNote") : t("runners.simNote")}</div>
+                  <KeyValue rows={[
+                    [t("runners.colCapabilities"), <span key="c" className="font-mono text-xs">{r.capabilities.join(", ")}</span>],
+                    [t("runners.colRunning"), <span key="j" className="font-mono text-xs">{`${r.running_jobs} / ${r.max_concurrency}`}</span>],
+                    [t("runners.colHeartbeat"), <span key="h" title={timestamp(r.last_heartbeat_at)}>{ago(r.last_heartbeat_at)}</span>],
+                    [t("runners.colExpires"), <span key="x" className="font-mono text-xs">{timestamp(r.credential_expires_at)}</span>],
+                  ]} />
+                  {hasRole(roles, "admin") && r.status !== "revoked" && (
+                    <div><ConfirmButton label={t("runners.revoke")} variant="danger" onConfirm={() => revoke.mutateAsync({ id: r.id })} /></div>
+                  )}
+                </div>
+              );
+            })}
+            {!list.some((r) => r.executor_kind === "docker" && r.status !== "revoked") && (
+              <div className="flex min-w-0 flex-col gap-2.5 border-2 border-hair p-4 text-muted">
+                <b className="font-cond text-[22px] text-fg">{t("runners.noDocker")}</b>
+                <div className="text-[13px]">{t("runners.noDockerBody")}</div>
+              </div>
+            )}
+          </div>
         )}</QueryState>
       </Card>
       <Card index="02" title={t("runners.jobs")}>
@@ -166,6 +205,11 @@ export function FaultLabPage() {
   );
 }
 
+const SETTINGS_GROUPS: Record<string, "settings.gLab" | "settings.gModel" | "settings.gSecurity" | "settings.gRedaction" | "settings.gLayerTrace" | "settings.gThirdParty" | "settings.gEnvironment"> = {
+  lab: "settings.gLab", model: "settings.gModel", security: "settings.gSecurity", redaction: "settings.gRedaction",
+  layertrace: "settings.gLayerTrace", third_party: "settings.gThirdParty", environment: "settings.gEnvironment",
+};
+
 export function SettingsPage() {
   const { t } = useI18n();
   const settings = useSettings();
@@ -188,7 +232,24 @@ export function SettingsPage() {
           </Card>
         </div>
       )}</QueryState>
-      <Card index="02" title={t("settings.log")}>
+      <QueryState query={audit}>{(p) => p.items.length >= 2 ? (
+        <Card index="02" title={t("settings.chain")} actions={<span className="font-mono text-xs">{t("settings.chainHint")}</span>}>
+          <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)]">
+            {p.items.slice(0, 3).reverse().map((a, i, arr) => {
+              const prev = p.items[p.items.indexOf(a) + 1];
+              return (
+                <div key={a.seq} className="contents">
+                  <div className={`min-w-0 border-2 border-line p-2.5 font-mono text-[11.5px] ${i === arr.length - 1 ? "bg-fg text-bg" : "bg-panel"}`}>
+                    <b>#{a.seq}</b> {a.action}<br />{t("settings.prev")} {prev ? `${prev.row_hash.slice(0, 4)}…${prev.row_hash.slice(-4)}` : "—"}<br />{t("settings.hash")} {a.row_hash.slice(0, 4)}…{a.row_hash.slice(-4)}
+                  </div>
+                  {i < arr.length - 1 && <span className="hidden self-center font-mono text-lg md:block" aria-hidden="true">→</span>}
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      ) : null}</QueryState>
+      <Card index="03" title={t("settings.log")}>
         <QueryState query={audit} empty={(p) => p.items.length ? null : <EmptyState title={t("settings.empty")} />}>{(p) => (
           <Table minWidth={860} head={[t("settings.colSeq"), t("settings.colTime"), t("settings.colActor"), t("settings.colAction"), t("settings.colEntity"), t("settings.colDecision"), t("settings.colHash")]} rows={p.items.map((a) => [
             <span key="q" className="font-mono text-xs">{a.seq}</span>, <span key="t" className="font-mono text-xs">{timestamp(a.created_at)}</span>, a.actor_id, <Mono key="a">{a.action}</Mono>,
@@ -196,10 +257,23 @@ export function SettingsPage() {
           ])} />
         )}</QueryState>
       </Card>
-      <div className="grid gap-7 xl:grid-cols-3">
-        <Card index="03" title={t("settings.config")} className="xl:col-span-2"><QueryState query={settings}>{(s) => <JsonBlock value={s} />}</QueryState></Card>
-        <IntegrationsCard index="04" />
-      </div>
+      <Card index="04" title={t("settings.config")} actions={<span className="font-mono text-xs">{t("settings.noSecrets")}</span>}>
+        <QueryState query={settings}>{(s) => (
+          <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+            {Object.entries(s).filter(([, v]) => v && typeof v === "object").map(([group, v]) => (
+              <div key={group} className="min-w-0">
+                <h3 className="mb-1.5 font-wide text-[13px] font-extrabold uppercase">{SETTINGS_GROUPS[group] ? t(SETTINGS_GROUPS[group]) : group}</h3>
+                <AutoKV value={v as Record<string, unknown>} />
+              </div>
+            ))}
+            <div className="min-w-0">
+              <h3 className="mb-1.5 font-wide text-[13px] font-extrabold uppercase">{t("settings.gVersion")}</h3>
+              <AutoKV value={Object.fromEntries(Object.entries(s).filter(([, v]) => !v || typeof v !== "object"))} />
+            </div>
+          </div>
+        )}</QueryState>
+      </Card>
+      <IntegrationsCard index="05" />
       <p className="font-mono text-xs text-muted"><Link to="/runners">{t("nav.runners")}</Link> · <Link to="/security">{t("nav.security")}</Link></p>
     </>
   );

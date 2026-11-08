@@ -8,7 +8,7 @@ import { JobStatus } from "../components/JobStatus";
 import { PageTitle, hasRole, useRoles } from "../components/Layout";
 import { Timeline } from "../components/Timeline";
 import {
-  Badge, Card, ConfirmButton, EmptyState, JsonBlock, KeyValue, Mono, QueryState, Segmented, Select, SeverityBadge,
+  AutoKV, Badge, Card, ConfirmButton, EmptyState, JsonBlock, KeyValue, Mono, QueryState, Segmented, Select, SeverityBadge,
   SourceTag, StatusBadge, Table,
 } from "../components/ui";
 import { useI18n, type Key } from "../i18n";
@@ -362,22 +362,83 @@ function PatchesTab({ id }: { id: string }) {
 }
 
 export function DiagnosisPage() {
-  const { t } = useI18n();
+  const { t, rule, status, integrationNote } = useI18n();
   const { id = "" } = useParams();
   const diagnosis = useDiagnosis(id);
   return (
-    <QueryState query={diagnosis}>{(d) => (
-      <>
-        <PageTitle kicker={<Link to={`/incidents/${d.incident_id}`}>← {t("diagnosis.backToIncident")}</Link>} title={t("diagnosis.title", { n: d.revision })} />
-        <Card index="01" title={t("diagnosis.assessment")}><DiagnosisSummary d={d} /></Card>
-        <div className="grid gap-7 lg:grid-cols-2">
-          <Card index="02" title={t("diagnosis.candidates")}><JsonBlock value={d.candidates} /></Card>
-          <Card index="03" title={t("diagnosis.model")}><JsonBlock value={d.llm} /></Card>
-          <Card index="04" title={t("diagnosis.impact")}><JsonBlock value={{ observed: d.observed_impact, potential: d.potential_impact }} /></Card>
-          <Card index="05" title={t("diagnosis.inputs")}><KeyValue rows={[[t("diagnosis.window"), `${timestamp(String(d.window_start))} → ${timestamp(String(d.window_end))}`],
-            [t("diagnosis.ruleVersions"), <JsonBlock key="v" value={d.rule_versions} />], [t("diagnosis.truncated"), String(d.context_truncated)]]} /></Card>
-        </div>
-      </>
-    )}</QueryState>
+    <QueryState query={diagnosis}>{(d) => {
+      const candidates = d.candidates as Record<string, unknown>[];
+      const top = candidates[0];
+      const llm = (d.llm ?? {}) as Record<string, unknown>;
+      const { status: llmStatus, ...llmRest } = llm;
+      const windowStart = String(d.window_start);
+      const windowEnd = String(d.window_end);
+      return (
+        <>
+          <PageTitle kicker={<Link to={`/incidents/${d.incident_id}`}>← {t("diagnosis.backToIncident")}</Link>} title={t("diagnosis.title", { n: d.revision })}
+            subtitle={<div className="mt-1 flex flex-wrap gap-2"><StatusBadge status={d.assessment} /><Badge tone="progress" icon="">{status(d.generated_by)}</Badge>
+              <Badge tone={d.time_confidence === "trusted" ? "done" : "hot"}>{t("diagnosis.time", { value: status(d.time_confidence) })}</Badge>
+              <Badge tone={d.context_truncated ? "hot" : "off"}>{d.context_truncated ? t("diagnosis.contextTruncated") : t("diagnosis.contextComplete")}</Badge></div>}
+            actions={top ? <div className="text-right"><div className="font-mono text-xs uppercase">{t("diagnosis.topCandidate")}</div>
+              <div className="font-wide text-4xl font-black leading-none">{String(top.rule_id)}</div>
+              <div className="font-mono text-xs">{status(String(top.support_level))}</div></div> : null} />
+
+          <Card index="01" title={t("diagnosis.candidates")} actions={<span className="font-mono text-xs uppercase">{t("diagnosis.candidatesHint")}</span>}>
+            <Table minWidth={860} head={[t("diagnosis.colRank"), t("diagnosis.colRule"), t("diagnosis.colTitle"), t("diagnosis.support"), t("diagnosis.colEvidence"), t("diagnosis.colMissing"), t("diagnosis.colVersion")]}
+              rows={candidates.map((c, i) => [
+                <span key="r" className="font-mono text-xs">{i + 1}</span>,
+                <Mono key="id">{String(c.rule_id)}</Mono>,
+                <span key="t" className="font-cond text-lg font-extrabold">{rule(String(c.rule_id), String(c.title ?? ""))}</span>,
+                <StatusBadge key="s" status={String(c.support_level)} />,
+                <span key="e" className="font-mono text-xs">{((c.supporting as unknown[]) ?? []).length}{((c.contradicting as unknown[]) ?? []).length ? ` / −${((c.contradicting as unknown[]) ?? []).length}` : ""}</span>,
+                <span key="m" className="text-xs text-muted">{((c.missing as string[]) ?? []).slice(0, 2).join("; ") || "—"}</span>,
+                <span key="v" className="font-mono text-xs">{d.rule_versions[String(c.rule_id)] ? String(d.rule_versions[String(c.rule_id)]) : "—"}</span>,
+              ])} />
+          </Card>
+
+          <div className="grid gap-7 lg:grid-cols-12">
+            <Card index="02" title={t("diagnosis.impact")} className="lg:col-span-7">
+              <div className="grid border-b border-line sm:grid-cols-2">
+                <div className="min-w-0 py-2 sm:border-r sm:border-line sm:pr-4">
+                  <div className="mb-2 font-mono text-xs uppercase">{t("diagnosis.observed")}</div>
+                  <AutoKV value={d.observed_impact as Record<string, unknown>} translate={integrationNote} />
+                </div>
+                <div className="min-w-0 py-2 sm:pl-4">
+                  <div className="mb-2 font-mono text-xs uppercase">{t("diagnosis.potential")} · <span className="normal-case text-muted">{t("diagnosis.potentialHint")}</span></div>
+                  <AutoKV value={d.potential_impact as Record<string, unknown>} translate={integrationNote} />
+                </div>
+              </div>
+            </Card>
+            <section className="min-w-0 border-2 border-dashed border-fg p-4 lg:col-span-5">
+              <div className="font-mono text-xs uppercase">03 · {t("diagnosis.modelStatus")}</div>
+              <div className="my-1 font-wide text-3xl font-black uppercase leading-tight">{status(String(llmStatus ?? "not_configured"))}</div>
+              <p className="text-sm">{t("diagnosis.modelNote")}</p>
+              {Object.keys(llmRest).length > 0 && <div className="mt-3"><AutoKV value={llmRest} /></div>}
+            </section>
+          </div>
+
+          <Card index="04" title={t("diagnosis.inputs")}>
+            <div className="grid gap-7 lg:grid-cols-12">
+              <div className="min-w-0 lg:col-span-7">
+                <div className="mb-1.5 font-mono text-xs uppercase">{t("diagnosis.window")}</div>
+                <div className="relative h-7 bg-fg" aria-hidden="true" />
+                <div className="mt-1.5 flex justify-between font-mono text-xs"><span>{timestamp(windowStart)}</span><span>{timestamp(windowEnd)}</span></div>
+              </div>
+              <div className="min-w-0 lg:col-span-5">
+                <KeyValue rows={[
+                  [t("diagnosis.ruleVersions"), <span key="v" className="font-mono text-xs">{Object.entries(d.rule_versions).map(([k, v]) => `${k} ${String(v)}`).join(" · ")}</span>],
+                  [t("incidents.colCreated"), <span key="c" className="font-mono text-xs">{timestamp(String(d.created_at))}</span>],
+                ]} />
+              </div>
+            </div>
+          </Card>
+
+          <Card index="05" title={t("diagnosis.assessment")}><DiagnosisSummary d={d} /></Card>
+          <details className="font-mono text-xs"><summary className="cursor-pointer uppercase">{t("diagnosis.raw")} · JSON</summary>
+            <div className="mt-2 grid gap-4 lg:grid-cols-2"><JsonBlock value={d.candidates} /><JsonBlock value={{ llm: d.llm, observed: d.observed_impact, potential: d.potential_impact }} /></div>
+          </details>
+        </>
+      );
+    }}</QueryState>
   );
 }

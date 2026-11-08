@@ -7,7 +7,7 @@ import {
 import { PageTitle, hasRole, useRoles } from "../components/Layout";
 import { TraceWaterfall } from "../components/TraceWaterfall";
 import {
-  Badge, Card, ConfirmButton, EmptyState, JsonBlock, KeyValue, Mono, QueryState, Select, SourceTag,
+  Badge, Card, ConfirmButton, EmptyState, JsonBlock, KeyValue, Mono, QueryState, Segmented, SourceTag,
   Stat, StatusBadge, Table, buttonClass,
 } from "../components/ui";
 import { useI18n } from "../i18n";
@@ -259,22 +259,57 @@ export function TracesPage() {
   const { t, ago, status: statusLabel } = useI18n();
   const [status, setStatus] = useState("");
   const tasks = useTasks(status);
+  const overview = useOverview();
+  const counts = overview.data ? [
+    [t("traces.countTotal"), overview.data.tasks.total ?? 0, false],
+    [t("traces.countFailed"), overview.data.tasks.failed ?? 0, true],
+    [t("traces.countRunning"), overview.data.tasks.running ?? 0, false],
+    [t("traces.countInterrupted"), overview.data.tasks.interrupted ?? 0, true],
+  ] as [string, number, boolean][] : [];
   return (
     <>
-      <PageTitle kicker={t("traces.kicker")} title={t("traces.title")} subtitle={t("traces.subtitle")}
-        actions={<Select label={t("traces.status")} value={status} onChange={setStatus}
-          options={[{ value: "", label: t("common.all") }, ...["succeeded", "failed", "running", "timed_out", "interrupted"].map((s) => ({ value: s, label: statusLabel(s) }))]} />} />
-      <QueryState query={tasks} empty={(p) => p.items.length ? null : <EmptyState title={t("traces.empty")} />}>{(p) => (
-        <Table head={[t("traces.colTask"), t("traces.colStatus"), t("traces.colStarted"), t("traces.colDuration"), t("traces.colError"), t("traces.colTrace"), t("traces.colProvenance")]} rows={p.items.map((task) => [
-          task.trace_id ? <Link key="t" className="font-semibold" to={`/traces/${task.task_id}`}>{shortId(task.task_id, 18)}</Link> : <span key="t">{shortId(task.task_id, 18)}</span>,
-          <StatusBadge key="s" status={task.status} />,
-          <span key="st" title={timestamp(task.started_at)}>{ago(task.started_at)}</span>,
-          <span key="d" className="font-mono text-xs">{ms(task.duration_ms)}</span>,
-          task.error_class ?? "—",
-          task.trace_id ? <Mono key="tr">{shortId(task.trace_id, 12)}</Mono> : "—",
-          <StatusBadge key="p" status={task.provenance} />,
-        ])} />
-      )}</QueryState>
+      <div className="grid gap-6 lg:grid-cols-12 lg:items-end">
+        <div className="min-w-0 lg:col-span-7">
+          <div className="mb-1 font-mono text-xs uppercase">{t("traces.kicker")}</div>
+          <h1 className="font-wide text-[34px] font-black leading-[1.02] tracking-tight sm:text-5xl">{t("traces.title")}</h1>
+          <p className="mt-2 text-sm">{t("traces.subtitle")}</p>
+        </div>
+        {counts.length > 0 && (
+          <div className="grid grid-cols-4 border-t-[3px] border-line lg:col-span-5">
+            {counts.map(([label, n, alert]) => (
+              <div key={label} className="pr-2 pt-2.5">
+                <div className="font-mono text-xs uppercase">{label}</div>
+                <div className={`font-wide text-4xl font-black leading-tight tabular ${n === 0 ? "text-muted" : alert ? "text-bad" : ""}`}>{n}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-3 border-t-[3px] border-line pt-4">
+        <Segmented label={t("traces.status")} value={status} onChange={setStatus}
+          options={[{ value: "", label: t("common.all") }, ...["failed", "running", "succeeded", "interrupted"].map((s) => ({ value: s, label: statusLabel(s) }))]} />
+        <span className="ml-auto font-mono text-xs">{t("common.refreshedLive")}</span>
+      </div>
+      <QueryState query={tasks} empty={(p) => p.items.length ? null : <EmptyState title={t("traces.empty")} />}>{(p) => {
+        const max = Math.max(1, ...p.items.map((x) => x.duration_ms ?? 0));
+        return (
+          <Table minWidth={900} head={[t("traces.colTask"), t("traces.colStatus"), t("traces.colStarted"), t("traces.colDuration"), t("traces.colError"), t("traces.colTrace"), t("traces.colProvenance")]} rows={p.items.map((task) => {
+            const failed = ["failed", "timed_out", "interrupted"].includes(task.status);
+            return [
+              task.trace_id ? <Link key="t" className="font-semibold" to={`/traces/${task.task_id}`}>{shortId(task.task_id, 18)}</Link> : <span key="t">{shortId(task.task_id, 18)}</span>,
+              <StatusBadge key="s" status={task.status} />,
+              <span key="st" className="font-mono text-xs" title={timestamp(task.started_at)}>{ago(task.started_at)}</span>,
+              <div key="d" className="flex min-w-[180px] items-center gap-2">
+                <div className="relative h-2.5 flex-1 bg-sunken"><div className={`absolute inset-y-0 left-0 ${failed ? "bg-accent" : "bg-fg"}`} style={{ width: `${Math.max(2, ((task.duration_ms ?? 0) / max) * 100)}%` }} /></div>
+                <span className="w-16 text-right font-mono text-xs">{ms(task.duration_ms)}</span>
+              </div>,
+              <span key="e" className="font-mono text-xs">{task.error_class ?? "—"}</span>,
+              task.trace_id ? <Mono key="tr">{shortId(task.trace_id, 12)}</Mono> : "—",
+              <StatusBadge key="p" status={task.provenance} />,
+            ];
+          })} />
+        );
+      }}</QueryState>
     </>
   );
 }
@@ -285,45 +320,54 @@ export function TraceDetailPage() {
   const trace = useTrace(taskId);
   const [selected, setSelected] = useState<Span | null>(null);
   return (
-    <>
-      <PageTitle kicker={<Link to="/traces">{t("traces.title")}</Link>} title={t("traces.detailTitle")} subtitle={<span className="font-mono text-xs">{t("traces.task", { id: taskId })}</span>} />
-      <QueryState query={trace}>{(tr) => (
-        <div className="grid gap-7 xl:grid-cols-3">
-          <Card index="01" title={t("traces.waterfall")} className="xl:col-span-2" actions={<Mono>{tr.trace_id}</Mono>}>
-            <TraceWaterfall spans={tr.spans} onSelect={setSelected} />
-          </Card>
-          <Card index="02" title={t("traces.span")}>
-            {selected ? (
-              <div className="space-y-3">
-                <KeyValue rows={[
-                  [t("traces.service"), selected.service ?? "—"], [t("traces.name"), selected.name], [t("traces.kind"), selected.kind ?? "—"],
-                  [t("traces.duration"), ms(selected.duration_ms)], [t("traces.httpStatus"), selected.http_status ?? "—"],
-                  [t("traces.tool"), selected.tool_name ?? "—"], [t("traces.errorClass"), selected.error_class ?? "—"],
-                  [t("traces.source"), <SourceTag key="s" sourceType={selected.source_type} />],
-                ]} />
-                {(selected.exceptions ?? []).map((ex, i) => (
-                  <div key={i} className="border-2 border-accent p-2">
-                    <div className="font-semibold">✕ {String(ex.type)}</div>
-                    <div className="text-xs text-muted">{String(ex.message ?? "")}</div>
-                    <ol className="mt-1 space-y-0.5 font-mono text-[11px]">
-                      {((ex.frames as { file: string; line: number; function: string }[]) ?? []).slice(-8).map((f, j) => (
-                        <li key={j} className="break-all">{f.file}:{f.line} · {f.function}</li>
-                      ))}
-                    </ol>
-                  </div>
-                ))}
-              </div>
-            ) : <p className="text-sm text-muted">{t("traces.selectSpan")}</p>}
-          </Card>
-          <Card index="03" title={t("traces.related")} className="xl:col-span-3">
-            <Table head={[t("traces.colTime"), t("traces.colType"), t("traces.service"), t("traces.colSeverity"), t("traces.source")]} rows={tr.events.map((e, i) => [
-              <span key={`ti${i}`} className="font-mono text-xs">{timestamp(String(e.occurred_at))}</span>, <Mono key={`t${i}`}>{String(e.type)}</Mono>, String(e.service ?? "—"),
-              <StatusBadge key={`s${i}`} status={String(e.severity) === "error" ? "failed" : String(e.severity)} label={String(e.severity)} />,
-              <SourceTag key={`src${i}`} sourceType={String(e.source_type)} />,
-            ])} empty={<EmptyState title={t("traces.noRelated")} />} />
-          </Card>
-        </div>
-      )}</QueryState>
-    </>
+    <QueryState query={trace}>{(tr) => {
+      const failedSpans = tr.spans.filter((s) => s.status === "error" || (s.http_status ?? 0) >= 500 || (s.exceptions ?? []).length > 0).length;
+      const current = selected ?? tr.spans.find((s) => (s.exceptions ?? []).length > 0) ?? null;
+      return (
+        <>
+          <PageTitle kicker={<><Link to="/traces">{t("traces.title")}</Link> / {taskId}</>} title={t("traces.detailTitle")}
+            subtitle={<span className="font-mono text-xs">trace {tr.trace_id} · {t("traces.spanSummary", { n: tr.spans.length, f: failedSpans })}</span>} />
+          <div className="grid gap-7 xl:grid-cols-3">
+            <Card index="01" title={t("traces.waterfall")} className="xl:col-span-2" actions={<span className="font-mono text-xs">{t("traces.selectSpan")}</span>}>
+              <TraceWaterfall spans={tr.spans} onSelect={setSelected} selectedId={current?.span_id ?? null} />
+            </Card>
+            <Card index="02" title={t("traces.span")}>
+              {current ? (
+                <div className="space-y-3">
+                  <KeyValue rows={[
+                    [t("traces.service"), current.service ?? "—"], [t("traces.name"), current.name], [t("traces.kind"), current.kind ?? "—"],
+                    [t("traces.duration"), ms(current.duration_ms)], [t("traces.httpStatus"), current.http_status ?? "—"],
+                    [t("traces.tool"), current.tool_name ?? "—"], [t("traces.errorClass"), current.error_class ?? "—"],
+                    [t("traces.source"), <SourceTag key="s" sourceType={current.source_type} />],
+                  ]} />
+                  {(current.exceptions ?? []).map((ex, i) => {
+                    const frames = ((ex.frames as { file: string; line: number; function: string }[]) ?? []).slice(-8);
+                    return (
+                      <div key={i} className="border-2 border-accent p-2.5">
+                        <div className="font-semibold">✕ {String(ex.type)}</div>
+                        <div className="text-xs text-muted">{String(ex.message ?? "")}</div>
+                        <div className="mt-2 font-mono text-[11px] uppercase text-muted">{t("traces.stack")}</div>
+                        <ol className="mt-1 space-y-0.5 font-mono text-[11px]">
+                          {frames.map((f, j) => (
+                            <li key={j} className={`break-all px-1 ${j === frames.length - 1 ? "bg-accent text-accent-ink" : ""}`}>{f.file}:{f.line} · {f.function}</li>
+                          ))}
+                        </ol>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : <p className="text-sm text-muted">{t("traces.selectSpan")}</p>}
+            </Card>
+            <Card index="03" title={t("traces.related")} className="xl:col-span-3">
+              <Table head={[t("traces.colTime"), t("traces.colType"), t("traces.service"), t("traces.colSeverity"), t("traces.source")]} rows={tr.events.map((e, i) => [
+                <span key={`ti${i}`} className="font-mono text-xs">{timestamp(String(e.occurred_at))}</span>, <Mono key={`t${i}`}>{String(e.type)}</Mono>, String(e.service ?? "—"),
+                <StatusBadge key={`s${i}`} status={String(e.severity) === "error" ? "failed" : String(e.severity)} label={String(e.severity)} />,
+                <SourceTag key={`src${i}`} sourceType={String(e.source_type)} />,
+              ])} empty={<EmptyState title={t("traces.noRelated")} />} />
+            </Card>
+          </div>
+        </>
+      );
+    }}</QueryState>
   );
 }

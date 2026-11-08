@@ -189,6 +189,12 @@ export const en = {
     colTime: "Time",
     colType: "Type",
     colSeverity: "Severity",
+    countTotal: "Total",
+    countFailed: "Failed",
+    countRunning: "Running",
+    countInterrupted: "Interrupted",
+    spanSummary: "{n} spans · {f} failed",
+    stack: "Stack (top application frame highlighted)",
   },
   incidents: {
     kicker: "04 — Diagnose",
@@ -300,6 +306,23 @@ export const en = {
     ruleVersions: "Rule versions",
     truncated: "Context truncated",
     support: "Support",
+    topCandidate: "Top candidate",
+    candidatesHint: "LayerTrace revision pipeline · ordered by support",
+    colRank: "#",
+    colRule: "Rule",
+    colTitle: "Title",
+    colEvidence: "Evidence",
+    colMissing: "Missing",
+    colVersion: "Version",
+    observed: "Observed",
+    potential: "Potential",
+    potentialHint: "inferred from topology, not observed",
+    modelStatus: "Model",
+    modelNote: "With no model configured the revision comes from the deterministic rules alone; an LLM hypothesis appears here with its validation result.",
+    windowHint: "{before} s before / {after} s after the symptom",
+    contextComplete: "context complete",
+    contextTruncated: "context truncated",
+    raw: "Raw record",
   },
   repro: {
     kicker: "05 — Repair",
@@ -310,6 +333,9 @@ export const en = {
     colManifest: "Manifest",
     manifest: "Manifest",
     runs: "Runs and steps",
+    run: "Run {n}",
+    steps: "Steps",
+    input: "Input",
   },
   patches: {
     kicker: "06 — Repair",
@@ -352,6 +378,11 @@ export const en = {
     colExpires: "Expires",
     rules: "Single use · bound to digest, version, target and baseline · the author cannot approve their own patch.",
     serverDecides: "The server decides; the console only shows what it allows.",
+    colGates: "Gates",
+    gateDiff: "Diff policy",
+    gateRisk: "Risk scan",
+    gatePassed: "passed",
+    gateFailed: "failed",
   },
   verification: {
     kicker: "07 — Repair",
@@ -378,6 +409,10 @@ export const en = {
     environment: "Environment",
     facts: "Facts and replays",
     simulatedNote: "Ran on the simulated runner: this proves the flow, not the fix. It can never be approved.",
+    sumReal: "Verified (real)",
+    sumSim: "Simulated runs",
+    sumFailed: "Failed (listed)",
+    legend: "A before · B after · C regression — black = met, orange = not met, outline = not run",
   },
   security: {
     kicker: "08 — Operate",
@@ -396,6 +431,9 @@ export const en = {
     executed: "executed",
     notExecuted: "not executed",
     exportOcsf: "Export OCSF",
+    executedAfterDeny: "Executed after deny · 24 h",
+    executedAfterDenyNote: "denied tools are proven not to run by a side-effect sentinel",
+    inLatest: "in the latest {n} decisions",
   },
   lab: {
     kicker: "09 — Operate",
@@ -446,6 +484,12 @@ export const en = {
     colAttempts: "Attempts",
     colCreated: "Created",
     colError: "Error",
+    dockerBig: "DOCKER",
+    simulatedBig: "SIMULATED",
+    dockerNote: "Runs reproductions and verifications in hardened sandboxes on the lab host.",
+    simNote: "Exercises the job protocol; its results are labelled and can never be approved.",
+    noDocker: "No Docker runner yet",
+    noDockerBody: "Start ghosttrace-runner --executor docker on the dedicated lab host with RUNNER_REGISTRATION_SECRET. It registers itself and pulls jobs; GhostTrace never connects to Docker.",
   },
   settings: {
     kicker: "11 — Operate",
@@ -471,6 +515,20 @@ export const en = {
     colEntity: "Entity",
     colDecision: "Decision",
     colHash: "Hash",
+    chain: "Latest links",
+    chainHint: "each row stores the hash of the row before it",
+    prev: "prev",
+    hash: "hash",
+    noSecrets: "secrets are never shown",
+    group: "{name}",
+    gLab: "Lab",
+    gModel: "Model",
+    gSecurity: "Security",
+    gRedaction: "Redaction",
+    gLayerTrace: "LayerTrace",
+    gThirdParty: "Third party",
+    gEnvironment: "Environment",
+    gVersion: "Version",
   },
   job: {
     job: "job",
@@ -515,6 +573,11 @@ en.rules = {
   R14: "Dangerous tool call blocked",
 };
 
+en.integrationNotes = {
+  "若根因为资源层压力，同 VM 任务与兄弟容器可能受同样影响":
+    "If the root cause is resource pressure, tasks on the same VM and sibling containers may be affected too.",
+};
+
 en.integrationNames = {
   layertrace_engine: "LayerTrace engine", layertrace_live: "LayerTrace live adapter", ai_aegis: "AI Aegis",
   llm: "LLM", lab_runner: "Lab runner",
@@ -544,7 +607,7 @@ en.status = {
   intact: "intact", tampered: "tampered",
   code_patch: "code patch", config_patch: "config patch", fault_file: "fault file", prompt_injection: "prompt injection",
   agent_behavior: "agent behaviour",
-  rules_only: "rules only", rules_and_llm: "rules + LLM", llm_assisted: "LLM-assisted", human: "human", llm: "LLM",
+  not_requested: "not requested", rules_only: "rules only", rules_and_llm: "rules + LLM", llm_assisted: "LLM-assisted", human: "human", llm: "LLM",
 };
 
 export type Dict = typeof en;

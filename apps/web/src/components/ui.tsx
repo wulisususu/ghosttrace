@@ -288,3 +288,33 @@ export function Segmented({ label, value, onChange, options }: {
     </div>
   );
 }
+
+function shortValue(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "—";
+  if (Array.isArray(value)) return value.length ? value.map((v) => (typeof v === "object" ? JSON.stringify(v) : String(v))).join(", ") : "—";
+  if (typeof value === "object") {
+    return Object.entries(value as Record<string, unknown>).map(([k, v]) => `${k} ${typeof v === "object" ? JSON.stringify(v) : String(v)}`).join(" · ") || "—";
+  }
+  return String(value);
+}
+
+/** Key/value view of a free-form API object (manifest, environment, settings group). Keys are API names. */
+export function AutoKV({ value, mono = true, translate }: {
+  value: Record<string, unknown> | null | undefined; mono?: boolean; translate?: (v: string) => string;
+}) {
+  const entries = Object.entries(value ?? {});
+  if (entries.length === 0) return <span className="text-muted">—</span>;
+  return (
+    <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+      {entries.map(([k, v]) => {
+        const text = shortValue(v);
+        return (
+          <div key={k} className="contents">
+            <dt className="font-mono text-xs text-muted">{k}</dt>
+            <dd className={`min-w-0 break-words ${mono ? "font-mono text-xs" : ""}`}>{translate && typeof v === "string" ? translate(text) : text}</dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
