@@ -1,0 +1,238 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: original
+"""Approval, apply-to-lab and Fault Lab.
+
+Where a *real* runner result is needed (verified verification, successful lab
+apply) the result is fed to the domain hook directly to exercise the state
+machine; this is a code-path test, not a claim that a sandbox ran.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from sqlalchemy import select, update
+
+from ghosttrace.db.models import (
+    Approval,
+    Incident,
+    Job,
+    LabExperiment,
+    PatchCandidate,
+    VerificationRun,
+)
+from ghosttrace.lab.experiments import enforce_deadlines
+from ghosttrace.lab.repository import LabRepo
+from ghosttrace.runner.dispatch import RESULT_HOOKS
+from ghosttrace.runner.protocol import EnvironmentReport, RunnerResult, RunOutcome, TestRunReport
+from tests.conftest import AUTH
+from tests.integration.test_repro_and_patch import FIX, diagnosed
+from tests.integration.test_runner_protocol import agent
+
+pytestmark = [pytest.mark.pg, pytest.mark.integration]
+
+
+@pytest.fixture(scope="session")
+def lab_db(pg_server) -> str:  # type: ignore[no-untyped-def]
+    return pg_server.create_database("gt_approval_lab")
+
+
+def ok(n: int) -> TestRunReport:
+    return TestRunReport(selection=["t"], exit_code=0, passed=n, failed=0, errors=0, skipped=0, duration_ms=5)
+
+
+def real_verified_result(sha: str) -> RunnerResult:
+    before = [RunOutcome(run_index=i, http_status=500, exception_type="KeyError", top_frame_function="build_order_view",
+                         duration_ms=5) for i in range(3)]
+    after = [RunOutcome(run_index=100 + i, http_status=200, duration_ms=5) for i in range(3)]
+    return RunnerResult(execution_mode="real", status="succeeded", runs=before + after, before=ok(1), after=ok(2),
+                        regression=ok(5), environment=EnvironmentReport(source_commit=sha, image_digest="sha256:" + "a" * 64,
+                                                                       runner_version="test"))
+
+
+async def verified_patch(api, session, lab_db, tmp_path, monkeypatch, settings):  # type: ignore[no-untyped-def]
+    inc, diag, repo, baseline, faulty = await diagnosed(api, session, lab_db, tmp_path, monkeypatch, settings)
+    repro = await api.post(f"/api/v1/incidents/{inc['id']}/reproductions", json={},
+                           headers={**AUTH["operator"], "Idempotency-Key": f"rp-{uuid.uuid4().hex[:10]}"})
+    rjob = await session.get(Job, uuid.UUID(repro.json()["job_id"]))
+    real_repro = RunnerResult(execution_mode="real", status="succeeded", runs=real_verified_result(faulty).runs[:3])
+    await RESULT_HOOKS["repro.run"](session, rjob, real_repro, None)
+    await session.commit()
+    patch = (await api.post(f"/api/v1/diagnoses/{diag['id']}/patches/manual", headers=AUTH["operator"],
+                            json={"diff": FIX, "rationale": "reviewed fix"})).json()
+    v = await api.post(f"/api/v1/patches/{patch['id']}/verifications", headers={**AUTH["operator"], "Idempotency-Key": f"vf-{uuid.uuid4().hex[:10]}"})
+    vjob = await session.get(Job, uuid.UUID(v.json()["job_id"]))
+    await RESULT_HOOKS["verify.run"](session, vjob, real_verified_result(faulty), None)
+    await session.commit()
+    return inc, patch, repo, faulty
+
+
+async def test_workflow_reaches_awaiting_approval_only_with_real_verification(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    inc, patch, repo, faulty = await verified_patch(api, session, lab_db, tmp_path, monkeypatch, settings)
+    detail = (await api.get(f"/api/v1/incidents/{inc['id']}", headers=AUTH["viewer"])).json()
+    assert detail["workflow_status"] == "awaiting_approval"
+    path = [t["to"] for t in detail["transitions"]]
+    assert path == ["detected", "investigating", "reproduced", "patch_proposed", "verifying", "verified", "awaiting_approval"]
+    v = (await session.execute(select(VerificationRun))).scalar_one()
+    assert v.verified is True and v.result == "PASSED"
+
+
+async def test_approval_rules(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    inc, patch, repo, faulty = await verified_patch(api, session, lab_db, tmp_path, monkeypatch, settings)
+    body = {"decision": "approved", "patch_digest": patch["diff_digest"], "patch_version": patch["version"], "comment": "lgtm"}
+    assert (await api.post(f"/api/v1/patches/{patch['id']}/approvals", json=body,
+                           headers={**AUTH["operator"], "Idempotency-Key": "ap-op-000001"})).status_code == 403
+    wrong = await api.post(f"/api/v1/patches/{patch['id']}/approvals", json={**body, "patch_digest": "sha256:" + "0" * 64},
+                           headers={**AUTH["approver"], "Idempotency-Key": "ap-wrong-0001"})
+    assert wrong.status_code == 409 and wrong.json()["error"]["code"] == "patch_changed"
+    ok_ = await api.post(f"/api/v1/patches/{patch['id']}/approvals", json=body,
+                         headers={**AUTH["approver"], "Idempotency-Key": "ap-ok-000001"})
+    assert ok_.status_code == 201 and ok_.json()["status"] == "active" and ok_.json()["baseline_sha"] == faulty
+    again = await api.post(f"/api/v1/patches/{patch['id']}/approvals", json=body,
+                           headers={**AUTH["admin"], "Idempotency-Key": "ap-dup-000001"})
+    assert again.status_code == 409  # one decision per patch version
+
+
+async def test_author_cannot_approve_own_patch(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    inc, diag, *_ = await diagnosed(api, session, lab_db, tmp_path, monkeypatch, settings)
+    patch = (await api.post(f"/api/v1/diagnoses/{diag['id']}/patches/manual", headers=AUTH["admin"],
+                            json={"diff": FIX, "rationale": "self"})).json()
+    await session.execute(update(PatchCandidate).values(status="proposed"))
+    session.add(VerificationRun(patch_id=uuid.UUID(patch["id"]), status="completed", result="PASSED", execution_mode="real", verified=True))
+    await session.commit()
+    r = await api.post(f"/api/v1/patches/{patch['id']}/approvals", headers={**AUTH["admin"], "Idempotency-Key": "ap-self-00001"},
+                       json={"decision": "approved", "patch_digest": patch["diff_digest"], "patch_version": patch["version"]})
+    assert r.status_code == 403 and r.json()["error"]["code"] == "separation_of_duties"
+
+
+async def test_simulated_verification_cannot_be_approved(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    inc, diag, *_ = await diagnosed(api, session, lab_db, tmp_path, monkeypatch, settings)
+    patch = (await api.post(f"/api/v1/diagnoses/{diag['id']}/patches/manual", headers=AUTH["operator"],
+                            json={"diff": FIX, "rationale": "fix"})).json()
+    await api.post(f"/api/v1/incidents/{inc['id']}/reproductions", json={}, headers={**AUTH["operator"], "Idempotency-Key": "rp-sim-appr1"})
+    runner = agent("r-appr")
+    await runner.run_once()
+    await api.post(f"/api/v1/patches/{patch['id']}/verifications", headers={**AUTH["operator"], "Idempotency-Key": "vf-sim-appr1"})
+    await runner.run_once()
+    r = await api.post(f"/api/v1/patches/{patch['id']}/approvals", headers={**AUTH["approver"], "Idempotency-Key": "ap-sim-00001"},
+                       json={"decision": "approved", "patch_digest": patch["diff_digest"], "patch_version": patch["version"]})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "verification_required"
+    assert "PASSED/simulated" in r.json()["error"]["message"]
+
+
+async def test_apply_to_lab_consumes_once_and_resolves_after_business_success(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    inc, patch, repo, faulty = await verified_patch(api, session, lab_db, tmp_path, monkeypatch, settings)
+    await api.post(f"/api/v1/patches/{patch['id']}/approvals", headers={**AUTH["approver"], "Idempotency-Key": "ap-apply-0001"},
+                   json={"decision": "approved", "patch_digest": patch["diff_digest"], "patch_version": patch["version"]})
+    r = await api.post(f"/api/v1/patches/{patch['id']}/apply-to-lab", headers={**AUTH["approver"], "Idempotency-Key": "apply-000001"})
+    assert r.status_code == 202 and r.json()["scope"] == "lab only"
+    second = await api.post(f"/api/v1/patches/{patch['id']}/apply-to-lab", headers={**AUTH["approver"], "Idempotency-Key": "apply-000002"})
+    assert second.status_code == 409 and second.json()["error"]["code"] == "approval_required"
+    lab = LabRepo(repo.path)
+    assert lab.head() != faulty and 'row["tracking_status"]' in (repo.path / "src/support_target/order_api/repository.py").read_text()
+    job = await session.get(Job, uuid.UUID(r.json()["job_id"]))
+    assert job.kind == "lab.apply_patch" and job.payload["applied_commit"] == lab.head()
+    await RESULT_HOOKS["lab.apply_patch"](session, job, RunnerResult(execution_mode="real", status="succeeded",
+                                                                     lab={"applied": True}), None)
+    await session.commit()
+    p = await session.get(PatchCandidate, uuid.UUID(patch["id"]))
+    await session.refresh(p)
+    assert p.status == "applied_to_lab"
+    approval = (await session.execute(select(Approval))).scalar_one()
+    assert approval.status == "consumed" and approval.consumed_by_job == job.id
+    # Business success: the fixed order API serves the request again (fresh success span resolves alerts).
+    from ghosttrace.db.models import Alert, Event
+    from ghosttrace.incidents.detection import process_recoveries, sweep_incident_recovery
+    span = (await session.execute(select(Event).where(Event.type == "span.ended", Event.service == "order-api"))).scalars().first()
+    success = Event(event_id="manual-success-1", tenant_id=span.tenant_id, project_id=span.project_id, resource_id=span.resource_id,
+                    resource_ref=span.resource_ref, type="span.ended", occurred_at=datetime.now(UTC), observed_at=datetime.now(UTC),
+                    payload={"span_kind": "server", "http_status": 200, "url_path": "/orders/1001"}, source="otel:order-api",
+                    provenance="observed", trace_id="f" * 32)
+    session.add(success)
+    await session.flush()
+    await process_recoveries(session, [success])
+    assert all(a.state == "resolved" for a in (await session.execute(select(Alert))).scalars())
+    await sweep_incident_recovery(session, now=datetime.now(UTC) + timedelta(seconds=120))
+    await session.commit()
+    detail = (await api.get(f"/api/v1/incidents/{inc['id']}", headers=AUTH["viewer"])).json()
+    assert detail["state"] == "resolved" and detail["workflow_status"] == "resolved"
+
+
+async def test_baseline_change_revokes_approval(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    inc, patch, repo, faulty = await verified_patch(api, session, lab_db, tmp_path, monkeypatch, settings)
+    await api.post(f"/api/v1/patches/{patch['id']}/approvals", headers={**AUTH["approver"], "Idempotency-Key": "ap-base-00001"},
+                   json={"decision": "approved", "patch_digest": patch["diff_digest"], "patch_version": patch["version"]})
+    (repo.path / "README.local").write_text("lab drift\n")
+    import subprocess
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "add", "README.local"], cwd=repo.path, check=True)
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "drift"], cwd=repo.path, check=True)
+    r = await api.post(f"/api/v1/patches/{patch['id']}/apply-to-lab", headers={**AUTH["approver"], "Idempotency-Key": "apply-base-01"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "baseline_changed"
+    approval = (await session.execute(select(Approval))).scalar_one()
+    assert approval.status == "revoked"
+
+
+async def test_expiry_and_failed_apply_rollback(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    from ghosttrace.approval.service import expire_approvals
+
+    inc, patch, repo, faulty = await verified_patch(api, session, lab_db, tmp_path, monkeypatch, settings)
+    await api.post(f"/api/v1/patches/{patch['id']}/approvals", headers={**AUTH["approver"], "Idempotency-Key": "ap-exp-000001"},
+                   json={"decision": "approved", "patch_digest": patch["diff_digest"], "patch_version": patch["version"]})
+    await session.execute(update(Approval).values(expires_at=datetime.now(UTC) - timedelta(seconds=1)))
+    assert await expire_approvals(session) == 1
+    await session.commit()
+    p = await session.get(PatchCandidate, uuid.UUID(patch["id"]))
+    await session.refresh(p)
+    assert p.status == "proposed"
+    p2 = (await api.get(f"/api/v1/patches/{patch['id']}", headers=AUTH["viewer"])).json()
+    await api.post(f"/api/v1/patches/{patch['id']}/approvals", headers={**AUTH["approver"], "Idempotency-Key": "ap-exp-000002"},
+                   json={"decision": "approved", "patch_digest": p2["diff_digest"], "patch_version": p2["version"]})
+    r = await api.post(f"/api/v1/patches/{patch['id']}/apply-to-lab", headers={**AUTH["approver"], "Idempotency-Key": "apply-fail-01"})
+    job = await session.get(Job, uuid.UUID(r.json()["job_id"]))
+    await RESULT_HOOKS["lab.apply_patch"](session, job, RunnerResult(execution_mode="real", status="failed",
+                                                                     error={"code": "health_check_failed"}), None)
+    await session.commit()
+    await session.refresh(p)
+    assert p.status == "failed" and p.risk["lab_apply"]["rollback_commit"]
+    assert 'row["shipping_status"]' in (repo.path / "src/support_target/order_api/repository.py").read_text()
+
+
+async def test_fault_lab_experiments(api, session, settings) -> None:
+    r = await api.post("/api/v1/lab/experiments", json={"scenario_id": "GT-F001"},
+                       headers={**AUTH["operator"], "Idempotency-Key": "lab-f001-0001"})
+    assert r.status_code == 202, r.text
+    exp = (await api.get(f"/api/v1/lab/experiments/{r.json()['resource_id']}", headers=AUTH["viewer"])).json()
+    assert exp["status"] == "preparing" and exp["ttl_seconds"] == 1800 and exp["inject_result"]["faulty_commit"]
+    repo = LabRepo(settings.lab_repo_path)
+    assert 'row["shipping_status"]' in (repo.path / "src/support_target/order_api/repository.py").read_text()
+    busy = await api.post("/api/v1/lab/experiments", json={"scenario_id": "GT-F003"},
+                          headers={**AUTH["operator"], "Idempotency-Key": "lab-f003-0001"})
+    assert busy.status_code == 409 and busy.json()["error"]["code"] == "experiment_running"
+    runner = agent("r-lab")
+    await runner.run_once()
+    exp = (await api.get(f"/api/v1/lab/experiments/{exp['id']}", headers=AUTH["viewer"])).json()
+    assert exp["status"] == "running" and exp["execution_mode"] == "simulated"
+    restored = (await api.post(f"/api/v1/lab/experiments/{exp['id']}/restore", headers=AUTH["operator"])).json()
+    assert restored["status"] == "restoring"
+    assert 'row["tracking_status"]' in (repo.path / "src/support_target/order_api/repository.py").read_text()
+    await runner.run_once()
+    exp = (await api.get(f"/api/v1/lab/experiments/{exp['id']}", headers=AUTH["viewer"])).json()
+    assert exp["status"] == "restored"
+    # TTL caps and watchdog
+    f003 = await api.post("/api/v1/lab/experiments", json={"scenario_id": "GT-F003", "ttl_seconds": 3600},
+                          headers={**AUTH["operator"], "Idempotency-Key": "lab-f003-0002"})
+    e3 = await session.get(LabExperiment, uuid.UUID(f003.json()["resource_id"]))
+    assert e3.ttl_seconds == 180
+    await session.execute(update(LabExperiment).where(LabExperiment.id == e3.id).values(deadline=datetime.now(UTC) - timedelta(seconds=1)))
+    assert await enforce_deadlines(session) == 1
+    await session.commit()
+    await session.refresh(e3)
+    assert e3.status == "restoring"
+    loop = await api.post("/api/v1/lab/experiments", json={"scenario_id": "GT-F006"},
+                          headers={**AUTH["operator"], "Idempotency-Key": "lab-f006-0001"})
+    assert loop.status_code == 409 and loop.json()["error"]["code"] in ("requires_real_model", "experiment_running")
+    scen = {s["id"]: s for s in (await api.get("/api/v1/lab/scenarios", headers=AUTH["viewer"])).json()}
+    assert scen["GT-F006"]["ready"] is False and "real model" in scen["GT-F006"]["blockers"][-1]
+    _ = Incident

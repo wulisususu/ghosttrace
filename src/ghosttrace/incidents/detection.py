@@ -239,11 +239,24 @@ async def process_recoveries(session: AsyncSession, events: list[Event]) -> int:
 async def sweep_incident_recovery(session: AsyncSession, *, now: datetime | None = None) -> list[uuid.UUID]:
     """Vendored LayerTrace recovery gate per open incident."""
 
+    from ghosttrace.db.models import PatchCandidate
+
     now = now or datetime.now(UTC)
     recovered: list[uuid.UUID] = []
     for incident in (await session.execute(select(Incident).where(Incident.state.in_(("open", "acknowledged"))))).scalars():
-        if await evaluate_recovery(session, incident, now=now):
-            recovered.append(incident.id)
+        if not await evaluate_recovery(session, incident, now=now):
+            continue
+        recovered.append(incident.id)
+        applied = (await session.execute(select(PatchCandidate.id).where(
+            PatchCandidate.incident_id == incident.id, PatchCandidate.status == "applied_to_lab"))).first()
+        if incident.workflow_status == "awaiting_approval" and applied:
+            await workflow.transition(session, incident, "resolved", actor_id="ghosttrace:recovery",
+                                      reason="business success after the approved patch was applied to the lab; "
+                                             "alerts resolved and stable, sources fresh",
+                                      basis={"patch_id": str(applied[0])})
+        elif incident.workflow_status == "detected":
+            await workflow.transition(session, incident, "resolved", actor_id="ghosttrace:recovery",
+                                      reason="recovered on its own (transient); alerts resolved and stable, sources fresh")
     return recovered
 
 

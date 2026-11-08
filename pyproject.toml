@@ -86,7 +86,7 @@ select = ["E", "F", "I", "UP", "B", "S", "ASYNC"]
 ignore = ["E501", "S101", "B008"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S", "B"]
+"tests/**" = ["S", "B", "ASYNC"]
 "examples/customer-support-agent/tests/**" = ["S", "B"]
 "scripts/**" = ["S603", "S607"]
 "conftest.py" = ["S608"]

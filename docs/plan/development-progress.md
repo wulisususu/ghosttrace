@@ -220,3 +220,28 @@ Evidence-based log. Test counts come from actual runs in this environment
   repro → patch → verification never verified, credential scopes, revoke,
   cheat prevention, cancel, lease loss, capability/concurrency, bundles,
   artifact redaction/type checks).
+
+## M12 — Approval and lab apply — DONE (code); real lab apply NOT_RUN
+
+- `approval/service.py` adapted from AI Aegis JIT grants: bounded single-use
+  approvals (15m/1h) bound to patch digest + version + target + baseline SHA +
+  verification; status-predicated CAS gate and partial unique index (no double
+  approval); separation of duties (author ≠ approver; automated actors never
+  approve); approval requires a **real verified** verification; reject /
+  cancel / auto-expiry; rows never deleted.
+- Apply-to-lab: consume exactly once, refuse and revoke when the lab baseline
+  changed, commit to the authorized lab repo only, dispatch `lab.apply_patch`;
+  runner success (real) → `applied_to_lab`; simulated → recorded as simulated;
+  failure → automatic lab-repo rollback commit + recovery instructions.
+- Resolution: `awaiting_approval → resolved` only after the patch is applied
+  and LayerTrace's recovery gate passes (business-success alerts resolved,
+  stability window, fresh sources).
+- Fault Lab (`lab/experiments.py`, adapted from LayerTrace's scenario
+  executor): per-scenario TTL caps (ADR-0005), single live experiment per
+  target, baseline snapshot, code faults committed to the lab repo, idempotent
+  restore, watchdog deadline sweep, restore_failed with manual steps;
+  `/api/v1/lab/scenarios|experiments`.
+- Tests: suite 237 PASS (full workflow path detected → … → awaiting_approval
+  → resolved; approval role/digest/duplicate/self-approval/simulated refusal;
+  single consumption; baseline-change revocation; expiry; failed-apply
+  rollback; Fault Lab inject/restore/TTL/watchdog/blocked scenarios).
