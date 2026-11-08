@@ -83,4 +83,30 @@ describe("App", () => {
     const post = calls.find((c) => c.init?.method === "POST");
     expect(JSON.parse(String(post?.init?.body))).toEqual({ use_llm: false });
   });
+
+  it("only binds an unresolved identity after an operator confirms a candidate", async () => {
+    const instance = "99999999-8888-7777-6666-555555555555";
+    const calls = mockFetch({
+      "/api/v1/session/me": { body: ME },
+      "/api/v1/targets": { body: { items: [] } }, "/api/v1/sources": { body: [] }, "/api/v1/integrations": { body: [] },
+      "/api/v1/identities/unresolved": { body: { unresolved_events: 2, identities: [{
+        namespace: "otel.service_instance", external_id: "support-agent@host-b", event_count: 2,
+        suggestions: [{ resource_id: "s-1", display_name: "support-agent", kind: "service", confirmed: false,
+          reason: "external ID contains the display name 'support-agent'" }],
+        candidates: [{ resource_id: instance, display_name: "support-agent · a1a1a1a1a1a1", kind: "service_instance",
+          via: "instance of support-agent" }] }] } },
+      "/api/v1/identities:reassociate": { body: { reassociated_events: 2, reprocessed_events: 2, resource_id: instance } },
+    });
+    renderWithProviders(<App />, "/targets");
+    expect(await screen.findByText("2 event(s) wait for an identity.")).toBeInTheDocument();
+    expect(screen.getByText("external ID contains the display name 'support-agent'")).toBeInTheDocument();
+    expect(calls.some((c) => c.init?.method === "POST")).toBe(false);
+    fireEvent.click(screen.getByText("support-agent · a1a1a1a1a1a1"));
+    fireEvent.click(screen.getByText("Confirm support-agent · a1a1a1a1a1a1"));
+    await waitFor(() => expect(calls.some((c) => c.init?.method === "POST")).toBe(true));
+    const post = calls.find((c) => c.init?.method === "POST");
+    expect(JSON.parse(String(post?.init?.body))).toEqual(
+      { namespace: "otel.service_instance", external_id: "support-agent@host-b", resource_id: instance });
+    expect((post?.init?.headers as Record<string, string>)["Idempotency-Key"]).toMatch(/^ui-/);
+  });
 });

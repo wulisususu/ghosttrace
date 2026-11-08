@@ -19,6 +19,8 @@ export type Runner = Schemas["RunnerOut"];
 export type Experiment = Schemas["ExperimentOut"];
 export type Approval = Schemas["ApprovalOut"];
 export type Target = Schemas["TargetOut"];
+export type UnresolvedIdentities = Schemas["UnresolvedIdentities"];
+export type UnresolvedIdentity = Schemas["UnresolvedIdentity"];
 export type Evidence = Schemas["IncidentEvidenceOut"];
 export type TimelineItem = Schemas["TimelineItem"];
 
@@ -80,6 +82,8 @@ export const useTrace = (taskId: string) => q<Trace>(["trace", taskId], `/api/v1
 export const useSources = () => q<Source[]>(["sources"], "/api/v1/sources", LIVE);
 export const useIntegrations = () => q<Integration[]>(["integrations"], "/api/v1/integrations", LIVE);
 export const useTargets = () => q<Page<Target>>(["targets"], "/api/v1/targets");
+export const useUnresolvedIdentities = () =>
+  q<UnresolvedIdentities>(["identities"], "/api/v1/identities/unresolved", LIVE);
 export const useSecurityEvents = (decision: string) =>
   q<Page<SecurityEvent>>(["security", decision], `/api/v1/security/events${decision ? `?decision=${decision}` : ""}`, LIVE);
 export const useAudit = () => q<Page<AuditRow>>(["audit"], "/api/v1/audit?limit=100");

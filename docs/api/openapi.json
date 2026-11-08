@@ -995,6 +995,82 @@
         "title": "HeartbeatIn",
         "type": "object"
       },
+      "IdentityCandidate": {
+        "description": "A resource of the right kind an operator may confirm the identity onto.",
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "resource_id": {
+            "title": "Resource Id",
+            "type": "string"
+          },
+          "via": {
+            "title": "Via",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resource_id",
+          "display_name",
+          "kind",
+          "via"
+        ],
+        "title": "IdentityCandidate",
+        "type": "object"
+      },
+      "IdentitySuggestion": {
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "resource_id": {
+            "title": "Resource Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resource_id",
+          "display_name",
+          "kind",
+          "reason",
+          "confirmed"
+        ],
+        "title": "IdentitySuggestion",
+        "type": "object"
+      },
       "IncidentDetail": {
         "properties": {
           "alert_count": {
@@ -1870,6 +1946,340 @@
         "title": "PatchOut",
         "type": "object"
       },
+      "ProbeContainer": {
+        "additionalProperties": false,
+        "properties": {
+          "container_id": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Container Id",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "image_digest": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Digest"
+          },
+          "instance_id": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance Id"
+          },
+          "labels": {
+            "additionalProperties": true,
+            "title": "Labels",
+            "type": "object"
+          },
+          "limits": {
+            "additionalProperties": true,
+            "title": "Limits",
+            "type": "object"
+          },
+          "metrics": {
+            "additionalProperties": true,
+            "title": "Metrics",
+            "type": "object"
+          },
+          "name": {
+            "maxLength": 256,
+            "title": "Name",
+            "type": "string"
+          },
+          "service_name": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Name"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "default": "unknown",
+            "pattern": "^(running|stopped|exited|created|paused|restarting|dead|unknown)$",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "container_id",
+          "name"
+        ],
+        "title": "ProbeContainer",
+        "type": "object"
+      },
+      "ProbeDependency": {
+        "additionalProperties": false,
+        "properties": {
+          "from_instance_id": {
+            "maxLength": 512,
+            "title": "From Instance Id",
+            "type": "string"
+          },
+          "to_instance_id": {
+            "maxLength": 512,
+            "title": "To Instance Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_instance_id",
+          "to_instance_id"
+        ],
+        "title": "ProbeDependency",
+        "type": "object"
+      },
+      "ProbeHeartbeat": {
+        "additionalProperties": false,
+        "properties": {
+          "clock_offset_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clock Offset Seconds"
+          },
+          "dropped_count": {
+            "minimum": 0.0,
+            "title": "Dropped Count",
+            "type": "integer"
+          },
+          "gaps": {
+            "items": {
+              "additionalProperties": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "oldest_queued_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Queued At"
+          },
+          "queue_depth": {
+            "minimum": 0.0,
+            "title": "Queue Depth",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "observed_at",
+          "queue_depth",
+          "dropped_count"
+        ],
+        "title": "ProbeHeartbeat",
+        "type": "object"
+      },
+      "ProbeInventory": {
+        "additionalProperties": false,
+        "properties": {
+          "complete": {
+            "default": true,
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "containers": {
+            "items": {
+              "$ref": "#/components/schemas/ProbeContainer"
+            },
+            "maxItems": 500,
+            "title": "Containers",
+            "type": "array"
+          },
+          "dependencies": {
+            "items": {
+              "$ref": "#/components/schemas/ProbeDependency"
+            },
+            "maxItems": 500,
+            "title": "Dependencies",
+            "type": "array"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "observed_at"
+        ],
+        "title": "ProbeInventory",
+        "type": "object"
+      },
+      "ProbeRegistration": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilities": {
+            "additionalProperties": true,
+            "title": "Capabilities",
+            "type": "object"
+          },
+          "installation_id": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Installation Id",
+            "type": "string"
+          },
+          "profile": {
+            "enum": [
+              "lightweight",
+              "standard"
+            ],
+            "title": "Profile",
+            "type": "string"
+          },
+          "vm_ref": {
+            "$ref": "#/components/schemas/ResourceRef"
+          }
+        },
+        "required": [
+          "installation_id",
+          "vm_ref",
+          "profile"
+        ],
+        "title": "ProbeRegistration",
+        "type": "object"
+      },
+      "ProbeRegistrationResult": {
+        "properties": {
+          "credential": {
+            "title": "Credential",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "probe_id": {
+            "title": "Probe Id",
+            "type": "string"
+          },
+          "vm_id": {
+            "title": "Vm Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "probe_id",
+          "vm_id",
+          "credential",
+          "expires_at"
+        ],
+        "title": "ProbeRegistrationResult",
+        "type": "object"
+      },
+      "ReassociateIn": {
+        "properties": {
+          "external_id": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "External Id",
+            "type": "string"
+          },
+          "namespace": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Namespace",
+            "type": "string"
+          },
+          "resource_id": {
+            "format": "uuid",
+            "title": "Resource Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "namespace",
+          "external_id",
+          "resource_id"
+        ],
+        "title": "ReassociateIn",
+        "type": "object"
+      },
+      "ReassociateOut": {
+        "properties": {
+          "reassociated_events": {
+            "title": "Reassociated Events",
+            "type": "integer"
+          },
+          "reprocessed_events": {
+            "title": "Reprocessed Events",
+            "type": "integer"
+          },
+          "resource_id": {
+            "title": "Resource Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reassociated_events",
+          "reprocessed_events",
+          "resource_id"
+        ],
+        "title": "ReassociateOut",
+        "type": "object"
+      },
       "RegisterIn": {
         "properties": {
           "allowed_targets": {
@@ -2153,6 +2563,29 @@
           }
         },
         "title": "ReproductionRequest",
+        "type": "object"
+      },
+      "ResourceRef": {
+        "additionalProperties": false,
+        "properties": {
+          "external_id": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "External Id",
+            "type": "string"
+          },
+          "namespace": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Namespace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "namespace",
+          "external_id"
+        ],
+        "title": "ResourceRef",
         "type": "object"
       },
       "RunnerOut": {
@@ -3018,6 +3451,80 @@
         "title": "TransitionIn",
         "type": "object"
       },
+      "UnresolvedIdentities": {
+        "properties": {
+          "identities": {
+            "items": {
+              "$ref": "#/components/schemas/UnresolvedIdentity"
+            },
+            "title": "Identities",
+            "type": "array"
+          },
+          "unresolved_events": {
+            "title": "Unresolved Events",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unresolved_events",
+          "identities"
+        ],
+        "title": "UnresolvedIdentities",
+        "type": "object"
+      },
+      "UnresolvedIdentity": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/IdentityCandidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "event_count": {
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          },
+          "namespace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Namespace"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/IdentitySuggestion"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "namespace",
+          "external_id",
+          "event_count",
+          "suggestions",
+          "candidates"
+        ],
+        "title": "UnresolvedIdentity",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -3581,6 +4088,102 @@
         "summary": "List Fault Samples",
         "tags": [
           "reproductions"
+        ]
+      }
+    },
+    "/api/v1/identities/unresolved": {
+      "get": {
+        "operationId": "list_unresolved_api_v1_identities_unresolved_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnresolvedIdentities"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Unresolved",
+        "tags": [
+          "identities"
+        ]
+      }
+    },
+    "/api/v1/identities:reassociate": {
+      "post": {
+        "operationId": "reassociate_api_v1_identities_reassociate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReassociateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReassociateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm an unresolved identity onto a known resource (operator)",
+        "tags": [
+          "identities"
         ]
       }
     },
@@ -5293,6 +5896,204 @@
         ]
       }
     },
+    "/api/v1/probes/{probe_id}:heartbeat": {
+      "post": {
+        "operationId": "heartbeat_probe_api_v1_probes__probe_id__heartbeat_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "probe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Probe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProbeHeartbeat"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Probe heartbeat (backlog, drops, gaps)",
+        "tags": [
+          "probes"
+        ]
+      }
+    },
+    "/api/v1/probes/{probe_id}:inventory": {
+      "post": {
+        "operationId": "ingest_probe_inventory_api_v1_probes__probe_id__inventory_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "probe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Probe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProbeInventory"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Ingest Probe Inventory Api V1 Probes  Probe Id  Inventory Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Probe container inventory (identities and topology)",
+        "tags": [
+          "probes"
+        ]
+      }
+    },
+    "/api/v1/probes/{probe_id}:revoke": {
+      "post": {
+        "operationId": "revoke_probe_api_v1_probes__probe_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "probe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Probe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Revoke a probe credential (admin)",
+        "tags": [
+          "probes"
+        ]
+      }
+    },
+    "/api/v1/probes:register": {
+      "post": {
+        "operationId": "register_probe_api_v1_probes_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProbeRegistration"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProbeRegistrationResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Register a lab-host probe with the registration secret",
+        "tags": [
+          "probes"
+        ]
+      }
+    },
     "/api/v1/reproductions": {
       "get": {
         "operationId": "recent_reproductions_api_v1_reproductions_get",
@@ -6085,6 +6886,99 @@
           }
         ],
         "summary": "Security Events",
+        "tags": [
+          "security"
+        ]
+      }
+    },
+    "/api/v1/security/events/export": {
+      "get": {
+        "operationId": "export_security_events_api_v1_security_events_export_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "const": "ocsf",
+              "default": "ocsf",
+              "title": "Format",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "redaction",
+            "required": false,
+            "schema": {
+              "default": "standard",
+              "enum": [
+                "minimal",
+                "standard"
+              ],
+              "title": "Redaction",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "decision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Decision"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Export Security Events Api V1 Security Events Export Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export tool-execution decisions as OCSF 1.3.0 (AI Aegis encoder)",
         "tags": [
           "security"
         ]

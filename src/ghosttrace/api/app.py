@@ -79,7 +79,7 @@ def create_app() -> FastAPI:
 
     for name in ("session", "targets", "tasks", "incidents", "diagnoses", "reproductions", "patches",
                  "verifications", "approvals", "lab", "security", "security_api_extra", "audit", "jobs", "runners", "sources",
-                 "settings_api", "overview"):
+                 "settings_api", "overview", "probes", "identities"):
         app.include_router(importlib.import_module(f"ghosttrace.api.routers.{name}").router)
 
     @app.get("/api/{rest:path}", include_in_schema=False)

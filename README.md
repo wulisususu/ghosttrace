@@ -78,11 +78,12 @@ Fault scenarios in the lab target (`examples/customer-support-agent/faults/`):
 
 | Area | State | Evidence |
 |---|---|---|
-| Ingestion, identity, incidents, diagnosis rules, LLM-hypothesis validation, job queue, approvals, audit chain, API, console | Implemented and tested against real PostgreSQL 16 | `pytest` (250 tests), `pnpm test` (14 tests) |
+| Ingestion, identity, incidents, diagnosis rules, LLM-hypothesis validation, job queue, approvals, audit chain, API, console | Implemented and tested against real PostgreSQL 16 | `pytest` (289 tests), `pnpm test` (15 tests) |
 | AI Aegis decisions at the agent's tool boundary (GT-F004) | Tested in-process with the real `ai-aegis` package; denied tools proven not executed by a sentinel file | `examples/customer-support-agent/tests/test_gt_f004_injection.py` |
 | GT-F001 up to a rules diagnosis at the faulty line | Tested in-process with the real faulted code from the lab repository | `tests/integration/test_diagnosis.py` |
+| Lab-host container probe (vendored LayerTrace `vm_probe`) → GhostTrace: inventory, container exit → task interruption → R0 incident; unresolved-identity confirmation; OCSF export of tool decisions (AI Aegis encoder) | Tested with the real probe code against the real app and PostgreSQL; the Docker Engine API is replaced by recorded responses | `tests/integration/test_probe_ingestion.py`, `test_ocsf_export.py`, `tests/unit/test_probe_socket_proxy.py` |
 | Reproduction / verification / lab operations | Workflow tested with a **simulated** runner (results labelled `SIMULATED`, never `verified`) | `tests/integration/test_runner_protocol.py`, `test_approval_and_lab.py` |
-| Real Docker sandboxes, lab stack, sandbox escape tests | **NOT_RUN** (no Docker in the development environment) | [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md) |
+| Real Docker sandboxes, lab stack, probe on a Docker host, sandbox escape tests | **NOT_RUN** (no Docker in the development environment) | [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md) |
 | Agent with a real LLM, LLM-generated patches | **BLOCKED** (no model endpoint configured) | same |
 
 Known limitations: [docs/limitations.md](docs/limitations.md).
@@ -196,8 +197,8 @@ repository, artifacts) and can be deleted when nothing is running.
 make lint typecheck test test-web ledger audit
 ```
 
-- Backend: 250 tests (unit, ported LayerTrace upstream tests, integration against real PostgreSQL, API contract, migrations, security).
-- Console: 14 component/page tests (Vitest + Testing Library); `pnpm build`.
+- Backend: 289 tests (unit, ported LayerTrace upstream tests, integration against real PostgreSQL, API contract, migrations, security).
+- Console: 15 component/page tests (Vitest + Testing Library); `pnpm build`.
 - `make ledger`: upstream reuse accounting (`scripts/reuse_ledger.py`).
 - `make audit`: `pip-audit`, `pnpm audit`, secret scan. Last run (2026-11-08): no known vulnerabilities.
 

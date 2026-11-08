@@ -57,7 +57,20 @@ Tracked with acceptance commands in [plan/remote-lab-pending.md](plan/remote-lab
   archive/export job for very old incidents yet.
 - **Single project.** Data is scoped to a default project; multi-project
   administration is not exposed in the console.
-- **OCSF export** (AI Aegis `siem_ocsf`, P1) is not integrated.
+- **OCSF export** (AI Aegis `siem_ocsf`, P1) covers tool-execution decisions
+  only (class 1007, `minimal`/`standard` tiers). GhostTrace security events are
+  not hash-chained themselves, so the Aegis chain-witness fields stay empty; the
+  chain is the audit log (`GET /api/v1/audit/integrity`). There is no push to a
+  SIEM; the export is pulled over the API.
+- **Identity authority.** A deployment chooses telemetry-owned or probe-owned
+  instance identity (`GHOSTTRACE_IDENTITY_AUTHORITY`, ADR-0012). Switching an
+  existing database to `probe` does not merge instances telemetry created
+  earlier; old telemetry stays attached to them.
+- **Container probe.** The vendored socket proxy forwards container *inspect*
+  responses, which contain the lab containers' environment variables, to the
+  probe process. The probe never uploads them (only allow-listed labels and
+  limits leave the host), and lab secrets are lab-only by design. The probe
+  against a real Docker daemon is RL-12 (NOT_RUN).
 - **Upstream issues** found during integration (Aegis SDK vocabulary mismatch,
   `is_api_key_format` over-masking) and their workarounds are listed in
   [upstream-integration.md](upstream-integration.md#known-upstream-issues-found-during-integration).
@@ -67,7 +80,7 @@ Tracked with acceptance commands in [plan/remote-lab-pending.md](plan/remote-lab
 - **Kiro.** Development so far was done with Claude Code, not Kiro, and is
   recorded as such in [kiro-usage.md](kiro-usage.md). The `.kiro/` spec and
   steering files exist; no Kiro usage is claimed.
-- **Reuse ratio.** The code-line share of upstream code is 61.0 % for the whole
-  `src/ghosttrace` tree and 71.1 % for the core-engine scope of rules §2.3; which
+- **Reuse ratio.** The code-line share of upstream code is 63.4 % for the whole
+  `src/ghosttrace` tree and 72.2 % for the core-engine scope of rules §2.3; which
   scope applies is for the rules owner to confirm
   ([upstream-integration.md](upstream-integration.md#reuse-ratio)).

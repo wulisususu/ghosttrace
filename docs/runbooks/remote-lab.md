@@ -11,7 +11,8 @@
 │ deploy/compose.yaml          │  HTTPS    │ ghosttrace-runner（systemd，非特权用户）       │
 │  postgres / api / worker     │◀──拉取────│   └─ rootless Docker                          │
 │  （不挂 Docker socket）        │  任务协议  │       ├─ 每作业沙箱（internal 网络、只读根、无 cap）│
-│                              │◀──遥测────│       └─ compose.lab.yaml 靶场栈（ghosttrace.lab=true）│
+│                              │◀──遥测────│       ├─ compose.lab.yaml 靶场栈（ghosttrace.lab=true）│
+│                              │◀──探针────│       └─ compose.probe.yaml 探针 + 只读代理（可选）  │
 └──────────────────────────────┘           └─────────────────────────────────────────────┘
 ```
 
@@ -80,6 +81,28 @@ cp deploy/lab-host/env.example deploy/lab-host/.env && chmod 600 deploy/lab-host
 
    注意：unit 中 `ProtectSystem=strict` 是否允许连接 `/run/user/<uid>/docker.sock` 需在实机确认，必要时追加该目录到 `ReadWritePaths`。
 4. 验收：*Runner Status* 显示 `online`、执行器 `docker`；撤销（*Revoke*）后 Runner 立即无法领取作业。
+
+## 5a. 容器探针（RL-12，可选，ADR-0012）
+
+探针是逐文件移植的 LayerTrace `vm_probe`：经只读 Docker socket 代理发现带 `ghosttrace.lab=true` 的容器，
+把库存、容器事件（退出/OOM）与心跳上报给控制面，并把观测到的实例身份写入共享卷供靶场读取。
+启用后控制面以探针为身份权威（与 LayerTrace 一致），容器退出会推断任务中断（L9）并触发 R0/R1 规则。
+
+1. 控制面 `.env`：`GHOSTTRACE_IDENTITY_AUTHORITY=probe`、`PROBE_REGISTRATION_SECRET=<随机值>`，`make up` 重启。
+   注意：已有数据库从 `telemetry` 切换为 `probe` 不会合并先前由遥测创建的实例。
+2. Lab 主机 `deploy/lab-host/.env` 填写探针一节（`GHOSTTRACE_SRC`、`DOCKER_SOCKET_PATH`、`PROBE_*`），然后：
+
+   ```bash
+   docker volume create ghosttrace-workload-identity
+   docker compose -p ghosttrace-probe -f deploy/lab-host/compose.probe.yaml up -d --build
+   ```
+
+3. 确认 *Targets → Data sources* 出现 `probe/<id>`（connected）与 `probe_events/<id>`；再把 `SUPPORT_IDENTITY_FROM_PROBE=1`
+   写入 Lab `.env` 并重建靶场，靶场 span 的 `service.instance.id` 应为 `完整容器ID@StartedAt`。
+4. 验收：任务进行中 `docker kill` 一个靶场容器 → 该任务变为 `interrupted/inferred`，出现 R0 Incident；
+   从探针网络对代理发起写请求（如 `POST /containers/<id>/kill`）→ 403。
+5. 撤销：控制台管理员调用 `POST /api/v1/probes/<id>:revoke`；探针此后上传失败（401/403），SQLite outbox 保留事件不丢失。
+6. 更新 `uv.lock` 后需重新生成 `deploy/lab-host/probe-requirements.txt`（版本与哈希取自 uv.lock）。
 
 ## 6. 沙箱逃逸测试（RL-08）
 

@@ -120,6 +120,14 @@ class Settings(BaseSettings):
     runner_offline_after_seconds: int = Field(default=90, gt=0)
     runner_max_artifact_bytes: int = Field(default=5 * 1024 * 1024, gt=0)
 
+    # --- Lab-host container probe (vendored LayerTrace vm_probe) -----------
+    # "telemetry": OTLP / event batches register their own service instances (no probe; dev default).
+    # "probe": the lab-host probe is the identity authority, as in LayerTrace; telemetry only
+    # references instances and stays unresolved until the probe inventory names them.
+    ghosttrace_identity_authority: Literal["telemetry", "probe"] = "telemetry"
+    probe_registration_secret: SecretStr | None = None
+    probe_token_ttl_seconds: int = Field(default=600, gt=0)  # LayerTrace name and default
+
     # --- Worker ----------------------------------------------------------
     worker_lease_seconds: int = Field(default=120, ge=5)
     worker_poll_seconds: float = Field(default=1.0, gt=0)

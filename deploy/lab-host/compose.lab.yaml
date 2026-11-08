@@ -37,6 +37,10 @@ x-target-env: &target-env
   SUPPORT_OTLP_ENDPOINT: ${GHOSTTRACE_OTLP_ENDPOINT:?set GHOSTTRACE_OTLP_ENDPOINT}
   SUPPORT_GHOSTTRACE_URL: ${GHOSTTRACE_URL:?set GHOSTTRACE_URL}
   SUPPORT_GHOSTTRACE_TOKEN: ${GHOSTTRACE_INGEST_TOKEN:?set GHOSTTRACE_INGEST_TOKEN}
+  # 1 when the lab-host probe (compose.probe.yaml) owns instance identity; the targets then wait for
+  # the identity it observed for their own container (vendored LayerTrace wait_for_identity).
+  SUPPORT_IDENTITY_FROM_PROBE: ${SUPPORT_IDENTITY_FROM_PROBE:-0}
+  LAYERTRACE_IDENTITY_FILE: /identity/services.json
 
 services:
   lab-db:
@@ -72,10 +76,13 @@ services:
     <<: *hardening
     image: ghosttrace-lab/order-api:current
     build: *target-build
-    environment: *target-env
+    environment:
+      <<: *target-env
+      LAYERTRACE_SERVICE: order-api
     labels: {ghosttrace.lab: "true", ghosttrace.service: order-api}
     volumes:
       - support-lab-fault:/var/lib/support-lab   # GT-F003 fault file (written by the runner, TTL-bounded)
+      - workload-identity:/identity:ro
     networks: [lab-internal, egress]
     depends_on:
       lab-seed: {condition: service_completed_successfully}
@@ -87,8 +94,12 @@ services:
     build: *target-build
     command: ["python", "-c", "from support_target.order_mcp.server import main; main()"]
     env_file: ${GHOSTTRACE_LAB_SRC:?set GHOSTTRACE_LAB_SRC}/deploy/lab.env   # GT-F002 patches this file
-    environment: *target-env
+    environment:
+      <<: *target-env
+      LAYERTRACE_SERVICE: order-mcp
     labels: {ghosttrace.lab: "true", ghosttrace.service: order-mcp}
+    volumes:
+      - workload-identity:/identity:ro
     healthcheck:
       disable: true
     networks: [lab-internal, egress]
@@ -103,6 +114,7 @@ services:
     env_file: ${GHOSTTRACE_LAB_SRC:?set GHOSTTRACE_LAB_SRC}/deploy/lab.env
     environment:
       <<: *target-env
+      LAYERTRACE_SERVICE: support-agent
       # Bring-your-own OpenAI-compatible model (RL-03). Empty → the agent answers model_unavailable.
       SUPPORT_MODEL_NAME: ${SUPPORT_MODEL_NAME:-}
       SUPPORT_MODEL_BASE_URL: ${SUPPORT_MODEL_BASE_URL:-}
@@ -110,6 +122,7 @@ services:
     labels: {ghosttrace.lab: "true", ghosttrace.service: support-agent}
     volumes:
       - support-sentinels:/var/support-sentinels  # GT-F004 side-effect sentinel (must stay empty)
+      - workload-identity:/identity:ro
     ports:
       - "127.0.0.1:8103:8103"
     healthcheck:
@@ -129,3 +142,6 @@ volumes:
   lab-pg: {labels: {ghosttrace.lab: "true"}}
   support-lab-fault: {labels: {ghosttrace.lab: "true"}}
   support-sentinels: {labels: {ghosttrace.lab: "true"}}
+  workload-identity:            # written by the lab-host probe (compose.probe.yaml); create it once
+    external: true
+    name: ghosttrace-workload-identity

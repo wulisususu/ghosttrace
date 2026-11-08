@@ -22,13 +22,13 @@ AI Aegis `ai-aegis==1.0.3` (= `f95d5b86afdd4be1ecfad9ad57442439eb815098`).
 | L6 | `diagnosis/context.py` | vendored | `_vendor/.../diagnosis/context.py` | `test_baseline_episode.py`, `test_diagnosis.py` | vendored-tested |
 | L7 | `diagnosis/evidence.py` | vendored | `_vendor/.../diagnosis/evidence.py` (summary allow-list extended at runtime) | `test_diagnosis.py` | vendored-tested |
 | L8 | `diagnosis/baseline.py` | vendored | `_vendor/.../diagnosis/baseline.py` | R2/R4 tests use `_percentile` | partially tested |
-| L9 | `diagnosis/task_interruption.py` | vendored | `_vendor/.../diagnosis/task_interruption.py` | — | vendored, **not wired**: it infers interruptions from container-exit facts, which only the lab-host Docker probe (L15) produces; GhostTrace currently gets task outcomes from task events/spans |
-| L10 | `inventory/identity.py`, `temporal_graph.py`, `relationships.py`, `service.py` | vendored | `_vendor/.../inventory/` (used by `ingestion/service.py`, `build_context`) | `test_ingestion_pipeline.py`, `test_diagnosis.py` | vendored-tested (`service.py`, `temporal_graph.py`) |
+| L9 | `diagnosis/task_interruption.py` | vendored | `_vendor/.../diagnosis/task_interruption.py`, called by `ingestion/service.py` after task projection (and again for late-resolved events) | `tests/integration/test_probe_ingestion.py::test_probe_exit_interrupts_running_task_and_opens_incident` (probe `container.exit` → running task `interrupted/inferred` with `trigger_event_id`) | vendored-tested |
+| L10 | `inventory/identity.py`, `temporal_graph.py`, `relationships.py`, `service.py`, `unresolved.py` | vendored | `_vendor/.../inventory/` (used by `ingestion/service.py`, `build_context`); `unresolved.py` behind `GET /identities/unresolved` and `POST /identities:reassociate` (`api/routers/identities.py`) | `test_ingestion_pipeline.py`, `test_diagnosis.py`, upstream `tests/upstream/layertrace/unit/inventory/test_identity_resolution.py`, `test_probe_ingestion.py::test_operator_confirms_unresolved_identity` | vendored-tested |
 | L11 | `ingestion/redaction.py` | vendored | `_vendor/.../ingestion/redaction.py` | `test_identity_redaction.py` | vendored-tested |
 | L12 | `ingestion/repository.py` | vendored | `_vendor/.../ingestion/repository.py` | `test_ingestion_pipeline.py` | vendored-tested |
 | L13 | `incidents/service.py`, `recovery.py`, `event_alerts.py` | vendored | `_vendor/.../incidents/`, driven by `incidents/detection.py` | `test_fingerprint_state.py`, `test_incident_detection.py` | vendored-tested |
 | L14 | `tasks/projection.py` | vendored | `_vendor/.../tasks/projection.py` | `test_ingestion_pipeline.py` | vendored-tested |
-| L15 | `agents/vm_probe/*` | vendored | `_vendor/layertrace/agents/vm_probe/`; `spool.py` (`BoundedSpool`, `backoff_delay`) is used by `sdk/events.py` | spool: target/SDK tests (`test_incident_detection.py`, target tests); Docker discovery/proxy: — | spool vendored-tested; Docker probe NOT_RUN (needs a Docker host, RL-02) |
+| L15 | `agents/vm_probe/*` + `inventory/probe_service.py` (vendored) + `api/probes.py` (adapted) | vendored / adapted (ADR-0012) | probe: `_vendor/layertrace/agents/vm_probe/` (image `deploy/lab-host/Dockerfile.probe`, `compose.probe.yaml`); control plane: `api/routers/probes.py` → vendored `apply_probe_inventory`, `IngestionService` | upstream `tests/upstream/layertrace/unit/probe/test_probe_main_loop.py`, `test_observed_pipeline.py`, `test_probe_heartbeat_gaps.py` (adapted to the GhostTrace router); `tests/integration/test_probe_ingestion.py` (vendored probe code ↔ real app + PostgreSQL; Docker Engine API as recorded responses); `tests/unit/test_probe_socket_proxy.py` (read-only allowlist) | vendored-tested; against a real Docker daemon NOT_RUN (RL-12) |
 | L16 | `scenarios/real_lab.py` (+ `scenarios/executor.py` TTL/restore semantics) | adapted | `runner/executors/docker.py` (label gate, full container IDs, bounded duration, restore verification), `lab/experiments.py` (TTL, watchdog, `restore_failed`) | builders: `tests/unit/test_verification_verdict.py`, `tests/unit/test_sandbox_harness.py`; experiments: `test_approval_and_lab.py::test_fault_lab_experiments` (simulated runner) | adapted; Docker execution NOT_RUN (RL-06/RL-07) |
 | L17 | `api/errors.py`, `api/pagination.py`, `auth.py` | vendored (ApiError, cursors) / adapted (auth, sessions) | `api/errors.py`, `api/deps.py`, `api/auth.py` | `test_incident_detection.py::test_auth_on_ingestion` | adapted-tested |
 | L18 | `worker.py` (periodic job loop), `retention.py` | adapted | `worker/main.py`, `worker/sweeps.py`, `worker/retention.py` (ADR-0011) | `tests/integration/test_retention.py` (ported upstream test + repair-trail case); worker drain in `test_diagnosis.py`, `test_repro_and_patch.py` | adapted-tested |
@@ -51,7 +51,7 @@ AI Aegis `ai-aegis==1.0.3` (= `f95d5b86afdd4be1ecfad9ad57442439eb815098`).
 | A8 | `jit_access` grants | adapted | `approval/service.py` (bounded single-use approvals bound to digest/version/target/baseline; status transitions only, never deleted) | `tests/integration/test_approval_and_lab.py` | adapted-tested |
 | A9 | `skill_scanner.SkillScannerService` | dependency | `repair/risk.py` (scans the patched worktree; introduced findings ≥ high block the patch) | `tests/integration/test_repro_and_patch.py` (clean patch, shell/code-exec patch blocked) | dependency-tested |
 | A10 | `aegis.utils.security` | dependency | `ingestion/redact.py` (mask_sensitive_value), `diagnosis/engine.py` and `repair/` (secure_path_join, path validation) | `test_redaction.py`, `test_diagnosis.py`, `test_diff_policy.py`, `test_repro_and_patch.py` | dependency-tested |
-| A11 | `aegis.app.services.siem_ocsf` (OCSF 1.3.0 export) | dependency (P1) | — | — | not integrated (P1, out of the delivered scope; no OCSF export endpoint exists) |
+| A11 | `aegis.app.services.siem_ocsf` (OCSF 1.3.0 encoder) | dependency (P1) | `security/ocsf.py` → `GET /api/v1/security/events/export` (class 1007, `minimal`/`standard` tiers, `raw_data` null) | `tests/integration/test_ocsf_export.py` | dependency-tested |
 
 ## Reuse ratio
 
@@ -65,6 +65,8 @@ reclassified to move either number; both are recorded.
 |---|---|---|---|
 | M3 | 71.8 % | — | before the API surface grew |
 | M13 | 61.0 % | 71.1 % | the HTTP API layer (≈2.1 k original lines, routers/serialisation for the console) is outside the §2.3 enumeration and pulls the whole-tree share below the 65–75 % band. The rules' primary measure is the capability list (§3 vs §4); which code-line scope applies is for the rules owner to confirm. |
+| M14 | 61.1 % | 71.1 % | retention (L18) added |
+| M14+ | 63.4 % | 72.2 % | probe API (L15, adapted), `unresolved.py` / `probe_service.py` (vendored), OCSF export (A11). Ported upstream tests: 143. |
 
 Per-milestone notes are in `docs/plan/development-progress.md`.
 

@@ -9,6 +9,7 @@
 | 控制面 API | `src/ghosttrace/api/` | REST `/api/v1`、会话/CSRF、幂等、托管控制台 | 可信 |
 | Worker | `src/ghosttrace/worker/` | 租约作业队列消费者（诊断、补丁、派发）+ 周期清扫（数据源陈旧、Incident 检测与恢复、实验截止、Runner 离线、审批过期、数据保留） | 可信 |
 | Lab Runner | `src/ghosttrace/runner/agent.py` + `executors/` | 在独立 Lab 主机上拉取作业，在加固沙箱中执行复现/验证/Lab 操作 | 可信主机，执行不可信代码 |
+| 容器探针（可选） | `_vendor/layertrace/agents/vm_probe/` + `api/routers/probes.py` | Lab 主机上经只读 socket 代理采集容器库存/事件/心跳，凭据有效期短、可撤销（ADR-0012） | 可信主机，只读 Docker |
 | 靶场 | `examples/customer-support-agent/` | LangGraph Agent + MCP + Order API + PostgreSQL，GT-F001…F006 故障目录 | 被测对象（不可信数据源） |
 | 控制台 | `apps/web/` | React + TypeScript，类型由 OpenAPI 生成 | 浏览器 |
 
@@ -17,8 +18,8 @@
 ## 2. 数据流（GT-F001）
 
 1. **采集**：靶场通过 OTLP/HTTP（`/api/v1/otlp/v1/traces`）和 LayerTrace 事件契约（`/api/v1/events:batch`）上报；源端由 LayerTrace `redaction` 脱敏，入库前再经 AI Aegis `mask_sensitive_value` 二次脱敏。
-2. **归一化与身份**：`ingestion/otlp.py` 把 span/异常映射为 `NormalizedEvent`；LayerTrace `inventory` 以「完整容器 ID / service.instance.id + 启动时间」建立 `ServiceInstance`，同名不等于同一实例。
-3. **任务投影**：LayerTrace `tasks/projection.py` 由事件投影 `TaskRun`。
+2. **归一化与身份**（身份权威 `GHOSTTRACE_IDENTITY_AUTHORITY`：默认 `telemetry` 由遥测自注册实例；`probe` 时由 LayerTrace 探针库存命名实例，遥测事件先标 unresolved，库存到达后补关联并重算投影；未解析身份可由 operator 在控制台确认，ADR-0012）：`ingestion/otlp.py` 把 span/异常映射为 `NormalizedEvent`；LayerTrace `inventory` 以「完整容器 ID / service.instance.id + 启动时间」建立 `ServiceInstance`，同名不等于同一实例。
+3. **任务投影**：LayerTrace `tasks/projection.py` 由事件投影 `TaskRun`；容器退出/OOM 事实经 LayerTrace `task_interruption.py` 把仍在运行的任务推断为 `interrupted/inferred`。
 4. **Incident**：GhostTrace 规则告警 → LayerTrace `fingerprint_for` 聚合、`association` 只沿运行/依赖边扩散；显式 trace/task id 优先于时间窗口。
 5. **诊断**：LayerTrace `diagnosis/service.py`（不可变修订、输入签名去重、只引用已持久化证据）在 GhostTrace 模型上运行；规则 R0–R4（LayerTrace）+ R10–R14（GhostTrace，同一 evaluator 接口与 schema）。R10 把异常栈定位到授权仓库内的文件/行。
 6. **LLM（可选）**：`rca/` 只让模型输出结构化假设；确定性校验器核对证据 ID 存在、路径授权、与事实不冲突，输出 `supported / partial / insufficient_evidence / contradicted`。
@@ -47,6 +48,7 @@ resolved → investigating（同一指纹再次触发时重开）
 - **工具执行点**：靶场 Agent 的每次工具调用经 `sdk/guard.py`（LangChain `AgentMiddleware`）→ `security/aegis.py`：AI Aegis 五段管线 + 工具权限引擎 + Guardian/社区规则（只作证据）。deny 时工具不执行（哨兵文件证明）；Aegis 不可用时敏感工具拒绝（fail closed），只读查询按显式策略降级并标 `security_source_unavailable`。
 - **沙箱**（`runner/executors/docker.py`）：非 root、`--cap-drop ALL`、`no-new-privileges`、只读根 + noexec tmpfs、CPU/内存/PID 上限、每作业 `--internal` 网络、无 Docker socket/HOME/SSH/凭据；拒绝把密钥类环境变量传入沙箱；超时后按名称删除容器；所有 docker 调用为参数列表，无 `shell=True`。
 - **Lab 门控**：只操作带 `ghosttrace.lab=true` 与服务标签的容器，按完整容器 ID；每个实验有截止时间与独立恢复路径（ADR-0005）。
+- **导出**：工具执行决策可经 AI Aegis `siem_ocsf` 编码为 OCSF 1.3.0（class 1007，`raw_data` 恒为空）拉取导出。
 - **审计**：只追加 SHA-256 哈希链（改写自 AI Aegis，PostgreSQL 事务锁串行化），`GET /api/v1/audit/integrity` 校验。
 - **API**：Bearer 令牌或签名会话 + CSRF；角色 viewer/operator/approver/admin/ingest；关键写接口强制 `Idempotency-Key`；请求体大小与速率限制；统一错误体（LayerTrace `errors.py`）。
 
@@ -58,4 +60,4 @@ PostgreSQL 16（JSONB 优先），Alembic 迁移（`src/ghosttrace/db/migrations
 
 - 开发：无 Docker，`pgserver` 提供 PostgreSQL；`make preview` 本地预览（脚本化模型 + 模拟 Runner）。
 - 控制面：`deploy/Dockerfile` + `deploy/compose.yaml`（NOT_RUN）。
-- Lab 主机：`deploy/lab-host/`（基础镜像、靶场栈、Runner systemd unit、沙箱逃逸测试；NOT_RUN），手册见 `docs/runbooks/remote-lab.md`。
+- Lab 主机：`deploy/lab-host/`（基础镜像、靶场栈、Runner systemd unit、容器探针与只读代理、沙箱逃逸测试；NOT_RUN），手册见 `docs/runbooks/remote-lab.md`。

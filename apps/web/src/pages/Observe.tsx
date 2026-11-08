@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
-  useIncidents, useIntegrations, useOverview, useSources, useTargets, useTasks, useTrace, type Span,
+  useAction, useIncidents, useIntegrations, useOverview, useSources, useTargets, useTasks, useTrace,
+  useUnresolvedIdentities, type Span,
 } from "../api/hooks";
-import { PageTitle } from "../components/Layout";
+import { PageTitle, hasRole, useRoles } from "../components/Layout";
 import { TraceWaterfall } from "../components/TraceWaterfall";
 import {
-  Badge, Card, EmptyState, JsonBlock, KeyValue, Mono, QueryState, SourceTag, Stat, StatusBadge, Table,
+  Badge, Card, ConfirmButton, EmptyState, JsonBlock, KeyValue, Mono, QueryState, SourceTag, Stat, StatusBadge, Table,
 } from "../components/ui";
 import { ago, ms, shortId, timestamp } from "../lib/format";
 
@@ -92,6 +93,40 @@ export function SourcesCard() {
   );
 }
 
+type Reassociate = { namespace: string; external_id: string; resource_id: string };
+
+/** Telemetry identities nothing resolves to yet. Suggestions are hints only; an operator confirms. */
+export function UnresolvedIdentitiesCard() {
+  const identities = useUnresolvedIdentities();
+  const roles = useRoles();
+  const confirm = useAction<Reassociate, unknown>("/api/v1/identities:reassociate", [["identities"], ["sources"], ["tasks"]]);
+  return (
+    <Card title="Unresolved identities" actions={<span className="text-xs text-muted">suggestions are never merged automatically</span>}>
+      <QueryState query={identities} empty={(d) => d.identities.length ? null : <EmptyState title="Every reported identity is resolved" />}>{(d) => (
+        <div className="space-y-2">
+          <p className="text-sm text-muted">{d.unresolved_events} event(s) wait for an identity.</p>
+          <Table head={["Identity", "Events", "Suggestions", "Confirm onto"]} rows={d.identities.map((i) => [
+            <span key="i" className="break-all"><span className="text-muted">{i.namespace}</span> <Mono>{i.external_id ?? "—"}</Mono></span>,
+            i.event_count,
+            i.suggestions.length
+              ? <ul key="s" className="space-y-0.5 text-xs">{i.suggestions.map((s) => (
+                  <li key={s.resource_id}><b>{s.display_name}</b> {s.kind ? <Badge>{s.kind}</Badge> : null} <span className="text-muted">{s.reason}</span></li>
+                ))}</ul>
+              : <span key="s" className="text-muted">none</span>,
+            i.candidates.length && hasRole(roles, "operator") && i.namespace && i.external_id
+              ? <div key="c" className="flex flex-col gap-1">{i.candidates.map((c) => (
+                  <ConfirmButton key={c.resource_id} label={c.display_name ?? shortId(c.resource_id)}
+                    description={`Bind ${i.external_id} to this ${c.kind} (${c.via}) and re-run projections`}
+                    onConfirm={() => confirm.mutateAsync({ namespace: i.namespace as string, external_id: i.external_id as string, resource_id: c.resource_id })} />
+                ))}</div>
+              : <span key="c" className="text-muted">{i.candidates.length ? "operator role required" : "no candidate"}</span>,
+          ])} />
+        </div>
+      )}</QueryState>
+    </Card>
+  );
+}
+
 export function TargetsPage() {
   const targets = useTargets();
   return (
@@ -116,6 +151,7 @@ export function TargetsPage() {
         <div className="min-w-0 xl:col-span-2"><SourcesCard /></div>
         <IntegrationsCard />
       </div>
+      <UnresolvedIdentitiesCard />
     </>
   );
 }

@@ -323,3 +323,27 @@ Evidence-based log. Test counts come from actual runs in this environment
   upstream 119, integration 64, contracts 4, lab target 29); frontend 14 PASS;
   ruff, mypy (141 files), `pnpm typecheck`, `pnpm build`, ledger, secret scan,
   pip-audit, pnpm audit all clean. Reuse share: 61.1 % whole tree, 71.1 % core.
+
+## M14+ 补充（2026-11-08）：探针接入、任务中断推断、身份重关联、OCSF 导出
+
+- 发现的缺口：移植的 LayerTrace 探针（L15）无法向 GhostTrace 上报（控制面没有探针 API，且库存接口缺失会让探针
+  在上传事件前就失败）；因此 L9 任务中断推断从未收到容器退出事实；L10 的 `unresolved.py` 未移植；A11 未集成。
+- 移植（两步提交，`3fdc818` 原样 → `098edc9` 机械改写）：`inventory/unresolved.py`、`inventory/probe_service.py`；
+  `scripts/vendor_layertrace.py` 不再把 `__pycache__` 写入 UPSTREAM_FILES.md。
+- 改写：`api/routers/probes.py`（自 `api/probes.py`，仅数据/鉴权层，ADR-0012）；身份权威开关
+  `GHOSTTRACE_IDENTITY_AUTHORITY`（默认 telemetry；probe 时遥测不自注册实例，库存到达后补关联并重算投影/中断/告警）。
+- 接线：`IngestionService._project` 在任务投影后调用 L9 `infer_task_interruptions`；`reprocess_resolved` 处理迟到解析的事件。
+- 新 API：`/api/v1/probes…`（注册/心跳/库存/事件/撤销）、`/api/v1/identities/unresolved`、`/api/v1/identities:reassociate`
+  （operator，Idempotency-Key，审计）、`/api/v1/security/events/export`（A11，Aegis OCSF 编码器）；控制台 Targets 页新增
+  “Unresolved identities” 卡片（仅 operator 显式确认）。
+- 靶场：`SUPPORT_IDENTITY_FROM_PROBE=1` 时经 LayerTrace `wait_for_identity` 使用探针观测的实例 ID。
+- 部署（NOT_RUN，RL-12）：`deploy/lab-host/Dockerfile.probe`（沿用上游 digest 固定的基础镜像，依赖按 uv.lock 哈希固定）、
+  `compose.probe.yaml`（只有代理挂只读 socket，代理仅在 internal 网络）、`compose.lab.yaml` 共享身份卷。镜像布局与
+  `--require-hashes` 安装离线校验通过。
+- 测试：上游移植 +24（探针主循环 7、探针/工作负载协议 10、身份解析 4、心跳缺口 3，后者改写到 GhostTrace 路由，
+  JSONB 绑定取 asyncpg 方言）；`test_probe_ingestion.py` 6（真实探针代码 ↔ 真实应用 + PostgreSQL，Docker API 为录制响应；
+  含 R0 诊断与“仅 137 不判 R1”）；`test_ocsf_export.py` 1；`test_probe_socket_proxy.py` 2；`test_deploy_boundaries.py` 5；
+  靶场身份 1；前端 1。
+- 结果：后端 `pytest -q` 289 PASS / 0 FAIL / 0 SKIP；前端 15 PASS；ruff、mypy（144 文件）、typecheck 通过；
+  沿用比例全树 63.4%、核心 72.2%。
+

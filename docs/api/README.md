@@ -47,7 +47,9 @@ also serves it at `/openapi.json` and an explorer at `/docs`.
 | Verification | `POST /api/v1/patches/{id}/verifications` (202), `GET /api/v1/patches/{id}/verifications`, `GET /api/v1/verifications`, `GET /api/v1/verifications/{id}` |
 | Approval and apply | `POST /api/v1/patches/{id}/approvals`, `GET /api/v1/patches/{id}/approvals`, `POST /api/v1/approvals/{id}/cancel`, `POST /api/v1/patches/{id}/apply-to-lab` (202) |
 | Fault Lab (`LAB_ENABLED=true`) | `GET /api/v1/lab/scenarios`, `GET/POST /api/v1/lab/experiments`, `GET /api/v1/lab/experiments/{id}`, `POST /api/v1/lab/experiments/{id}/restore` |
-| Security (AI Aegis) | `POST /api/v1/security/decide` (role `ingest`), `POST /api/v1/security/scan`, `GET /api/v1/security/events` |
+| Security (AI Aegis) | `POST /api/v1/security/decide` (role `ingest`), `POST /api/v1/security/scan`, `GET /api/v1/security/events`, `GET /api/v1/security/events/export?format=ocsf&redaction=minimal\|standard` (OCSF 1.3.0 class 1007 via the Aegis encoder) |
+| Identities (LayerTrace T066) | `GET /api/v1/identities/unresolved` (suggestions are hints only), `POST /api/v1/identities:reassociate` (operator, `Idempotency-Key`, audited) |
+| Lab-host probe (probe credential; ADR-0012) | `POST /api/v1/probes:register` (registration secret; only with `GHOSTTRACE_IDENTITY_AUTHORITY=probe`), `POST /api/v1/probes/{id}:heartbeat`, `POST /api/v1/probes/{id}:inventory`, `POST /api/v1/probes/{id}/events` (LayerTrace event contract), `POST /api/v1/probes/{id}:revoke` (admin) |
 | Jobs | `GET /api/v1/jobs`, `GET /api/v1/jobs/{id}`, `POST /api/v1/jobs/{id}/cancel` |
 | Runners (admin) | `POST /api/v1/runners/register`, `GET /api/v1/runners`, `POST /api/v1/runners/{id}/revoke` |
 | Runner protocol (runner credential) | `POST /api/v1/runner/heartbeat`, `POST /api/v1/runner/jobs/claim`, `POST /api/v1/runner/jobs/{id}/heartbeat`, `…/artifacts`, `…/complete`, `…/fail`, `…/cancelled`, `GET /api/v1/runner/lab-repo/bundle` |

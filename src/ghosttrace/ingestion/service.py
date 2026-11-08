@@ -2,15 +2,24 @@
 # Provenance: upstream-dependency
 # Uses (vendored LayerTrace@2c50073): ingestion/repository.py (ingest_batch,
 #   resolve_pending_events), inventory/service.py (upsert_resource, upsert_relationship),
-#   tasks/projection.py (apply_task_events), packages/contracts/schemas.py (EventBatch).
+#   tasks/projection.py (apply_task_events), diagnosis/task_interruption.py
+#   (infer_task_interruptions), packages/contracts/schemas.py (EventBatch).
 """Telemetry ingestion orchestration.
 
 ``ingest_otlp`` / ``ingest_native`` → register observed topology (service,
 service instance, container) → vendored LayerTrace ``ingest_batch`` (dedupe,
 alias resolution, stage-1 redaction, immutable rows) → derive cross-service
-``depends_on`` edges → vendored task projection → security decision rows →
-source freshness. Post-ingest processors (incident detection, M5) are plugged
-in through ``IngestionService.post_processors``.
+``depends_on`` edges → vendored task projection → vendored task-interruption
+inference (container exit / OOM facts from the lab-host probe) → security
+decision rows → source freshness. Post-ingest processors (incident detection,
+M5) are plugged in through ``IngestionService.post_processors``.
+
+Identity authority (``GHOSTTRACE_IDENTITY_AUTHORITY``): with ``telemetry`` (the
+default, no probe) OTLP resources and event batches register their own service
+instances. With ``probe`` the lab-host probe owns container / instance identity
+as in LayerTrace: telemetry only references instances and stays unresolved
+until the probe inventory names them; ``reprocess_resolved`` then re-runs the
+projections for the events that resolved late (LayerTrace T066).
 """
 
 from __future__ import annotations
@@ -25,6 +34,10 @@ from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.task_interruption import (
+    INSTANCE_EXIT_TYPES,
+    infer_task_interruptions,
+)
 from ghosttrace._vendor.layertrace.apps.control_plane.ingestion.repository import (
     ingest_batch,
     resolve_pending_events,
@@ -70,6 +83,10 @@ class IngestionOutcome:
 
 
 PostProcessor = Callable[[AsyncSession, Project, list[Event]], Awaitable[None]]
+
+
+def telemetry_registers_identities() -> bool:
+    return get_settings().ghosttrace_identity_authority == "telemetry"
 
 
 class IngestionService:
@@ -178,7 +195,7 @@ class IngestionService:
         outcome.event_ids = [r.id for r in fresh]
         outcome.trace_ids = {r.trace_id for r in fresh if r.trace_id}
         await resolve_pending_events(session, project.uuid)
-        await apply_task_events(session, [r for r in fresh if r.type.startswith("task.")])
+        await self._project(session, fresh)
         await self._record_security_events(session, project, [r for r in fresh if r.type == "security.tool_decision"])
         await record_source_success(
             session, source_type=source_type, source_instance=source_instance, project=project,
@@ -189,15 +206,47 @@ class IngestionService:
             await processor(session, project, fresh)
         return outcome
 
+    @staticmethod
+    async def _project(session: AsyncSession, events: list[Event]) -> None:
+        """Vendored projections, in LayerTrace pipeline order (task state, then interruptions)."""
+        ordered = sorted(events, key=lambda e: (e.occurred_at, e.observed_at))
+        await apply_task_events(session, [r for r in ordered if r.type.startswith("task.")])
+        await infer_task_interruptions(
+            session, [r for r in ordered if r.type in INSTANCE_EXIT_TYPES and r.resource_id]
+        )
+
+    async def unresolved_event_ids(self, session: AsyncSession, project: Project) -> set[uuid.UUID]:
+        rows = await session.execute(
+            select(Event.id).where(Event.project_id == project.uuid, Event.resolution_state == "unresolved")
+        )
+        return set(rows.scalars().all())
+
+    async def reprocess_resolved(
+        self, session: AsyncSession, project: Project, previously_unresolved: set[uuid.UUID]
+    ) -> list[Event]:
+        """Re-run projections and post-processors for events whose identity resolved late."""
+        if not previously_unresolved:
+            return []
+        rows = list((await session.execute(
+            select(Event).where(Event.id.in_(previously_unresolved), Event.resolution_state == "resolved")
+        )).scalars().all())
+        if not rows:
+            return []
+        await self._project(session, rows)
+        for processor in self.post_processors:
+            await processor(session, project, rows)
+        return rows
+
     async def ingest_otlp(
         self, session: AsyncSession, project: Project, body: bytes, content_type: str,
         *, received_at: datetime | None = None,
     ) -> IngestionOutcome:
         received_at = received_at or datetime.now(UTC)
         batch: OTLPBatch = parse_otlp(body, content_type)
-        for identity in batch.identities.values():
-            first = min((s.start for s in batch.spans if s.identity is identity), default=received_at)
-            await self.register_identity(session, project, identity, at=first)
+        if telemetry_registers_identities():
+            for identity in batch.identities.values():
+                first = min((s.start for s in batch.spans if s.identity is identity), default=received_at)
+                await self.register_identity(session, project, identity, at=first)
         events = to_events(batch, received_at=received_at)
         services = sorted({i.service for i in batch.identities.values()})
         outcome = await self._persist(
@@ -210,10 +259,12 @@ class IngestionService:
     async def ingest_native(
         self, session: AsyncSession, project: Project, batch: EventBatch,
         *, received_at: datetime | None = None, source_instance: str | None = None,
+        source_type: str = "task_events", register_identities: bool = True,
     ) -> IngestionOutcome:
         received_at = received_at or datetime.now(UTC)
-        # Native task events name their instance explicitly; register it so aliases resolve.
-        for event in batch.events:
+        # Native task events name their instance explicitly; register it so aliases resolve
+        # (only while telemetry is the identity authority, and never for probe uploads).
+        for event in batch.events if register_identities and telemetry_registers_identities() else ():
             if event.resource_ref.namespace == INSTANCE_NAMESPACE:
                 ext = event.resource_ref.external_id
                 service = ext.split("@", 1)[0]
@@ -231,7 +282,7 @@ class IngestionService:
                 attributes["_redacted"] = {"removed_keys": removed}
             cleaned_events.append(event.model_copy(update={"attributes": attributes}))
         return await self._persist(
-            session, project, cleaned_events, source_type="task_events",
+            session, project, cleaned_events, source_type=source_type,
             source_instance=source_instance or ",".join(sources)[:128], received_at=received_at,
         )
 

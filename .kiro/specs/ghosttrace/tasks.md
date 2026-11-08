@@ -25,7 +25,8 @@ need a Docker lab host or a real model are tracked as NOT_RUN / BLOCKED in
 - [x] M12 Approval and apply (real lab apply: NOT_RUN, RL-07)
 - [x] M13 Web console
 - [x] M14 Integration, tests, delivery (images/compose never built: NOT_RUN, RL-02; sandbox escape tests: NOT_RUN, RL-08)
+- [x] M14+ Lab-host probe API + task interruption + identity confirmation + OCSF export (probe on a Docker host: NOT_RUN, RL-12)
 
 Open follow-ups for Kiro sessions: execute `docs/plan/remote-lab-pending.md`
-RL-01…RL-11 on a lab host; connect a real model (RL-03); decide the reuse-ratio
-scope and proposed ledger additions L19/L20 with the rules owner.
+RL-01…RL-12 on a lab host; connect a real model (RL-03); decide the reuse-ratio
+scope and proposed ledger additions L19/L20 and ADR-0011/0012 with the rules owner.

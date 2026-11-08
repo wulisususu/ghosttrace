@@ -4,6 +4,11 @@
 
 * One ``TracerProvider`` per process with ``service.name``,
   ``service.instance.id`` and (when running in Docker) ``container.id``.
+* With ``SUPPORT_IDENTITY_FROM_PROBE=1`` (lab host running the LayerTrace probe,
+  GhostTrace ``GHOSTTRACE_IDENTITY_AUTHORITY=probe``) the instance ID is the one
+  the probe observed for this exact container (full container ID + StartedAt),
+  read through the vendored LayerTrace ``wait_for_identity``; the process does
+  not start with an identity the probe cannot vouch for.
 * OTLP/HTTP export to GhostTrace when ``SUPPORT_OTLP_ENDPOINT`` is set;
   tests can attach an in-memory exporter instead.
 * W3C trace context is propagated explicitly through HTTP headers and MCP
@@ -28,6 +33,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SimpleSpanProcessor, SpanExporter
 from opentelemetry.trace import Span, Status, StatusCode
 
+from ghosttrace._vendor.layertrace.workloads.demo_agent.events import wait_for_identity
 from ghosttrace.sdk.identity import local_container_id
 
 _PROVIDERS: dict[str, TracerProvider] = {}
@@ -38,6 +44,10 @@ def service_instance_id(service: str) -> str:
     explicit = os.environ.get("SUPPORT_SERVICE_INSTANCE_ID")
     if explicit:
         return explicit
+    if os.environ.get("SUPPORT_IDENTITY_FROM_PROBE", "").lower() in {"1", "true", "yes"}:
+        # LAYERTRACE_IDENTITY_FILE / LAYERTRACE_SERVICE select the probe document and this service.
+        timeout = float(os.environ.get("SUPPORT_IDENTITY_TIMEOUT_SECONDS", "60"))
+        return str(wait_for_identity(service, timeout=timeout, require_current=True)["instance_id"])
     container = local_container_id()
     host = container[:12] if container else socket.gethostname()
     return f"{service}@{host}"

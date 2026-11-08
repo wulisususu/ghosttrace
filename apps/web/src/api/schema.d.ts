@@ -140,6 +140,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/identities/unresolved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Unresolved */
+        get: operations["list_unresolved_api_v1_identities_unresolved_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/identities:reassociate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm an unresolved identity onto a known resource (operator) */
+        post: operations["reassociate_api_v1_identities_reassociate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/incidents": {
         parameters: {
             query?: never;
@@ -604,6 +638,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/probes/{probe_id}:heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Probe heartbeat (backlog, drops, gaps) */
+        post: operations["heartbeat_probe_api_v1_probes__probe_id__heartbeat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/probes/{probe_id}:inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Probe container inventory (identities and topology) */
+        post: operations["ingest_probe_inventory_api_v1_probes__probe_id__inventory_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/probes/{probe_id}:revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke a probe credential (admin) */
+        post: operations["revoke_probe_api_v1_probes__probe_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/probes:register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register a lab-host probe with the registration secret */
+        post: operations["register_probe_api_v1_probes_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reproductions": {
         parameters: {
             query?: never;
@@ -854,6 +956,23 @@ export interface paths {
         };
         /** Security Events */
         get: operations["security_events_api_v1_security_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security/events/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export tool-execution decisions as OCSF 1.3.0 (AI Aegis encoder) */
+        get: operations["export_security_events_api_v1_security_events_export_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1525,6 +1644,33 @@ export interface components {
             /** Running Job Ids */
             running_job_ids?: string[];
         };
+        /**
+         * IdentityCandidate
+         * @description A resource of the right kind an operator may confirm the identity onto.
+         */
+        IdentityCandidate: {
+            /** Display Name */
+            display_name: string | null;
+            /** Kind */
+            kind: string;
+            /** Resource Id */
+            resource_id: string;
+            /** Via */
+            via: string;
+        };
+        /** IdentitySuggestion */
+        IdentitySuggestion: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Display Name */
+            display_name: string;
+            /** Kind */
+            kind: string | null;
+            /** Reason */
+            reason: string;
+            /** Resource Id */
+            resource_id: string;
+        };
         /** IncidentDetail */
         IncidentDetail: {
             /** Alert Count */
@@ -1833,6 +1979,134 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** ProbeContainer */
+        ProbeContainer: {
+            /** Container Id */
+            container_id: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Image Digest */
+            image_digest?: string | null;
+            /** Instance Id */
+            instance_id?: string | null;
+            /** Labels */
+            labels?: {
+                [key: string]: unknown;
+            };
+            /** Limits */
+            limits?: {
+                [key: string]: unknown;
+            };
+            /** Metrics */
+            metrics?: {
+                [key: string]: unknown;
+            };
+            /** Name */
+            name: string;
+            /** Service Name */
+            service_name?: string | null;
+            /** Started At */
+            started_at?: string | null;
+            /**
+             * State
+             * @default unknown
+             */
+            state: string;
+        };
+        /** ProbeDependency */
+        ProbeDependency: {
+            /** From Instance Id */
+            from_instance_id: string;
+            /** To Instance Id */
+            to_instance_id: string;
+        };
+        /** ProbeHeartbeat */
+        ProbeHeartbeat: {
+            /** Clock Offset Seconds */
+            clock_offset_seconds?: number | null;
+            /** Dropped Count */
+            dropped_count: number;
+            /** Gaps */
+            gaps?: {
+                [key: string]: string;
+            }[];
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /** Oldest Queued At */
+            oldest_queued_at?: string | null;
+            /** Queue Depth */
+            queue_depth: number;
+        };
+        /** ProbeInventory */
+        ProbeInventory: {
+            /**
+             * Complete
+             * @default true
+             */
+            complete: boolean;
+            /** Containers */
+            containers?: components["schemas"]["ProbeContainer"][];
+            /** Dependencies */
+            dependencies?: components["schemas"]["ProbeDependency"][];
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+        };
+        /** ProbeRegistration */
+        ProbeRegistration: {
+            /** Capabilities */
+            capabilities?: {
+                [key: string]: unknown;
+            };
+            /** Installation Id */
+            installation_id: string;
+            /**
+             * Profile
+             * @enum {string}
+             */
+            profile: "lightweight" | "standard";
+            vm_ref: components["schemas"]["ResourceRef"];
+        };
+        /** ProbeRegistrationResult */
+        ProbeRegistrationResult: {
+            /** Credential */
+            credential: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Probe Id */
+            probe_id: string;
+            /** Vm Id */
+            vm_id: string;
+        };
+        /** ReassociateIn */
+        ReassociateIn: {
+            /** External Id */
+            external_id: string;
+            /** Namespace */
+            namespace: string;
+            /**
+             * Resource Id
+             * Format: uuid
+             */
+            resource_id: string;
+        };
+        /** ReassociateOut */
+        ReassociateOut: {
+            /** Reassociated Events */
+            reassociated_events: number;
+            /** Reprocessed Events */
+            reprocessed_events: number;
+            /** Resource Id */
+            resource_id: string;
+        };
         /** RegisterIn */
         RegisterIn: {
             /** Allowed Targets */
@@ -1941,6 +2215,13 @@ export interface components {
              * @default 3
              */
             runs: number;
+        };
+        /** ResourceRef */
+        ResourceRef: {
+            /** External Id */
+            external_id: string;
+            /** Namespace */
+            namespace: string;
         };
         /** RunnerOut */
         RunnerOut: {
@@ -2243,6 +2524,26 @@ export interface components {
              */
             to_status: "investigating" | "cancelled" | "insufficient_evidence" | "blocked";
         };
+        /** UnresolvedIdentities */
+        UnresolvedIdentities: {
+            /** Identities */
+            identities: components["schemas"]["UnresolvedIdentity"][];
+            /** Unresolved Events */
+            unresolved_events: number;
+        };
+        /** UnresolvedIdentity */
+        UnresolvedIdentity: {
+            /** Candidates */
+            candidates: components["schemas"]["IdentityCandidate"][];
+            /** Event Count */
+            event_count: number;
+            /** External Id */
+            external_id: string | null;
+            /** Namespace */
+            namespace: string | null;
+            /** Suggestions */
+            suggestions: components["schemas"]["IdentitySuggestion"][];
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -2542,6 +2843,70 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     }[];
+                };
+            };
+        };
+    };
+    list_unresolved_api_v1_identities_unresolved_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnresolvedIdentities"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reassociate_api_v1_identities_reassociate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReassociateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReassociateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3520,6 +3885,138 @@ export interface operations {
             };
         };
     };
+    heartbeat_probe_api_v1_probes__probe_id__heartbeat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                probe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeHeartbeat"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ingest_probe_inventory_api_v1_probes__probe_id__inventory_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                probe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeInventory"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_probe_api_v1_probes__probe_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                probe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_probe_api_v1_probes_register_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeRegistration"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeRegistrationResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     recent_reproductions_api_v1_reproductions_get: {
         parameters: {
             query?: {
@@ -4004,6 +4501,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_SecurityEventOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_security_events_api_v1_security_events_export_get: {
+        parameters: {
+            query?: {
+                format?: "ocsf";
+                redaction?: "minimal" | "standard";
+                decision?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */

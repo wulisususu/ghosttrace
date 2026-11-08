@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+# Lab-host container probe and read-only Docker socket proxy (vendored LayerTrace vm_probe).
+# Adapted from LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:deploy/Dockerfile.probe —
+# same pinned base image; GhostTrace package paths; hash-pinned dependencies from uv.lock.
+#
+# Status: authored, NOT_RUN (RL-12). Build context: the GhostTrace repository root.
+#   docker build -f deploy/lab-host/Dockerfile.probe -t ghosttrace-lab/probe:1 .
+#
+# The image holds only the vendored probe package (stdlib + httpx); no GhostTrace
+# control-plane code, no credentials.
+FROM python:3.12.6-slim@sha256:ad48727987b259854d52241fac3bc633574364867b8e20aec305e6e7f4028b26
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PYTHONPATH=/opt/ghosttrace-probe
+RUN groupadd --gid 10001 ghosttrace \
+ && useradd --uid 10001 --gid ghosttrace --create-home --shell /usr/sbin/nologin ghosttrace
+WORKDIR /opt/ghosttrace-probe
+COPY deploy/lab-host/probe-requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt && rm /tmp/requirements.txt
+COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md ./
+COPY src/ghosttrace/__init__.py ghosttrace/__init__.py
+COPY src/ghosttrace/_vendor/layertrace/__init__.py src/ghosttrace/_vendor/layertrace/LICENSE \
+     src/ghosttrace/_vendor/layertrace/UPSTREAM.md ghosttrace/_vendor/layertrace/
+COPY src/ghosttrace/_vendor/layertrace/agents/ ghosttrace/_vendor/layertrace/agents/
+RUN mkdir -p /var/lib/ghosttrace-probe /identity \
+ && chown -R 10001:10001 /var/lib/ghosttrace-probe /identity
+USER 10001:10001
+CMD ["python", "-m", "ghosttrace._vendor.layertrace.agents.vm_probe"]

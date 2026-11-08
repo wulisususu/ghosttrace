@@ -9,10 +9,11 @@
 
 | 项 | 结论 |
 |---|---|
-| 后端（采集→关联→Incident→诊断→LLM 校验→复现编排→补丁→验证判定→审批→Lab 应用编排→审计） | **PASS**（真实 PostgreSQL 16，250 个测试全部通过，0 失败，0 跳过） |
-| 控制台（13 个页面，真实 API） | **PASS**（14 个组件/页面测试，typecheck、build 通过；浏览器中对照本地预览数据检查，375px 宽度无横向滚动） |
+| 后端（采集→关联→Incident→诊断→LLM 校验→复现编排→补丁→验证判定→审批→Lab 应用编排→审计） | **PASS**（真实 PostgreSQL 16，289 个测试全部通过，0 失败，0 跳过） |
+| 控制台（13 个页面，真实 API） | **PASS**（15 个组件/页面测试，typecheck、build 通过；浏览器中对照本地预览数据检查，375px 宽度无横向滚动） |
 | AI Aegis 工具边界（GT-F004） | **PASS**（进程内真实 `ai-aegis`；被拒工具经哨兵文件证明未执行） |
 | GT-F001 至规则诊断定位到故障行 | **PASS**（进程内执行实验仓库中的真实故障代码） |
+| Lab 主机容器探针 → GhostTrace（库存、容器退出→任务中断→R0 Incident、未解析身份确认）与 OCSF 导出 | **PASS**（移植的探针代码 ↔ 真实应用 + PostgreSQL；Docker Engine API 以录制响应替代；在真实 Docker 上运行为 RL-12 NOT_RUN） |
 | 复现/验证/Lab 操作的真实沙箱执行 | **NOT_RUN**（仅模拟 Runner 走通流程，结果标 `SIMULATED`，从未产生 `verified=true`） |
 | 镜像构建、compose 栈、沙箱逃逸测试 | **NOT_RUN**（文件已编写，`uv` 步骤离线校验） |
 | 真实 LLM（Agent、RCA、补丁生成） | **BLOCKED**（无模型端点） |
@@ -36,6 +37,7 @@
 | M12 审批、应用到 Lab、Fault Lab | PASS（真实 Lab 应用 NOT_RUN） | `M12` |
 | M13 英文控制台 | PASS | `M13` |
 | M14 集成、部署文件、文档、扫描、交付 | PASS（Docker 部分 NOT_RUN） | `M14` |
+| M14+ 探针接入（L15）、任务中断（L9）、身份重关联（L10）、OCSF（A11） | PASS（真实 Docker 上的探针 NOT_RUN，RL-12） | `vendor: …unresolved/probe_service…`（两步）、`M14+` |
 
 逐项细节与命令：`docs/plan/development-progress.md`。
 
@@ -43,12 +45,12 @@
 
 | 命令 | 结果 |
 |---|---|
-| `.venv/bin/python -m pytest -q` | **250 passed**（单元 34、LayerTrace 上游移植 119、集成 64、契约 4、靶场 29），0 failed，0 skipped |
-| `pytest -m security`（`make test-security`） | 41 passed（脱敏、Diff 策略、沙箱参数与超时清理、Aegis 决策、安全 API、sidecar、GT-F004 哨兵） |
-| `cd apps/web && pnpm typecheck && pnpm test && pnpm build` | typecheck 通过；**14 passed**；构建成功 |
+| `.venv/bin/python -m pytest -q` | **289 passed**（LayerTrace 上游移植 143，其余为单元、集成、契约、迁移与靶场测试），0 failed，0 skipped |
+| `pytest -m security`（`make test-security`） | 49 passed（脱敏、Diff 策略、沙箱参数与超时清理、Aegis 决策、安全 API、sidecar、GT-F004 哨兵、OCSF 导出、Docker 代理只读白名单、部署文件边界） |
+| `cd apps/web && pnpm typecheck && pnpm test && pnpm build` | typecheck 通过；**15 passed**；构建成功 |
 | `ruff check src tests examples scripts conftest.py` | All checks passed |
-| `mypy src/ghosttrace examples/customer-support-agent/src` | no issues（141 个文件） |
-| `scripts/reuse_ledger.py --check`（两种口径） | 来源头齐全；全树 61.1%，核心范围 71.1% |
+| `mypy src/ghosttrace examples/customer-support-agent/src` | no issues（144 个文件） |
+| `scripts/reuse_ledger.py --check`（两种口径） | 来源头齐全；全树 63.4%，核心范围 72.2% |
 | `scripts/secret_scan.py` | 0 findings / 394 个受控文件 |
 | `pip-audit`（锁定的全部 Python 依赖） | No known vulnerabilities found |
 | `pnpm audit` | No known vulnerabilities found |
@@ -73,28 +75,32 @@
 4. Runner CLI 无法配置靶场 compose 文件与源码符号链接。
 5. 路由注册与周期清扫在模块缺失时静默跳过 → 改为严格导入；移除未实现的 `search` 占位。
 6. LayerTrace `retention.py`（L18）未移植 → 已改写并移植上游测试（ADR-0011）。
-7. 控制台：LLM 开关在未配置模型时默认勾选；before/after 三栏在窄卡片中被挤压；长值溢出；手机宽度横向滚动；时间格式随浏览器语言变化 → 均已修复并在浏览器中复查。
+7. 移植的 LayerTrace 探针无法向 GhostTrace 上报（无探针 API；库存接口缺失会让探针在上传事件前失败），L9 因此从未收到容器退出事实 → 改写 `api/probes.py`、移植 `probe_service.py`/`unresolved.py`、接线 L9、身份权威开关（ADR-0012）。
+8. 探针镜像草稿复制了不存在的 `src/ghosttrace/_vendor/__init__.py`（命名空间包），构建会失败 → 离线复现镜像布局时发现并修正。
+9. `scripts/vendor_layertrace.py` 把 `__pycache__` 字节码写入 UPSTREAM_FILES.md → 已排除。
+10. 控制台：LLM 开关在未配置模型时默认勾选；before/after 三栏在窄卡片中被挤压；长值溢出；手机宽度横向滚动；时间格式随浏览器语言变化 → 均已修复并在浏览器中复查。
 
 ## 6. 与规则 / PRD 的差异（保守实现，待负责人裁决）
 
 | 差异 | 现状 | 依据 |
 |---|---|---|
 | **前端开工门槛**（规则 §9：GT-F001 全流程真实跑通后才写前端） | 门槛未满足（真实 Docker 闭环未运行），但连续开发指令明确要求 M13 完成英文控制台；控制台基于已冻结的 OpenAPI 与真实 API 构建，模拟数据处处标 `SIMULATED` | 用户指令 vs 规则 §9 冲突，记录于此 |
-| 沿用比例口径 | 全树 61.1%（低于 65–75%），§2.3 核心范围 71.1%；未为凑数改任何文件的来源类别 | `docs/upstream-integration.md#reuse-ratio` |
+| 沿用比例口径 | 全树 63.4%（低于 65–75%），§2.3 核心范围 72.2%；未为凑数改任何文件的来源类别 | `docs/upstream-integration.md#reuse-ratio` |
 | L19/L20 提议新增沿用项 | 已实现并测试，标注「proposed additions」 | 实施计划 §10 |
 | 保留策略改动 | 被补丁/复现引用的诊断不删除 | ADR-0011（待确认） |
+| 身份权威开关与探针 API 改写 | 默认遥测自注册（开发环境无探针）；`probe` 模式按 LayerTrace 语义由探针命名实例；探针 API 去掉 ZSvirt 分支、凭据仅限探针路由 | ADR-0012（待确认） |
 | 目录结构偏离 PRD §4.3 | 单一 `ghosttrace` 命名空间 | ADR-0001 |
 | 故障编号 | GT-F001…F004 + F006 | ADR-0010 |
 | 基础镜像 digest | 仅按 tag 固定（无法离线解析 digest） | RL-09 |
-| L9 任务中断推断、L15 Docker 探针 | 已移植未接线 / NOT_RUN（依赖容器退出事实） | 台账 L9、L15 |
-| A11 OCSF 导出（P1） | 未集成 | 台账 A11 |
+| L15 Docker 探针 | 探针代码与控制面接入已测试；在真实 Docker 上运行 NOT_RUN | 台账 L15、RL-12 |
+| A11 OCSF 导出（P1） | 仅工具执行决策（class 1007），拉取式，无 SIEM 推送；安全事件本身无哈希链见证字段 | 台账 A11、`docs/limitations.md` |
 | Kiro | 全部开发由 Claude Code 完成，未伪造 Kiro 记录；`.kiro/` 清单注明非 Kiro 产出 | `docs/kiro-usage.md`、规则 §12 |
 
 未修改用户维护的规则文档 `docs/project-rules.zh-CN.md`。
 
 ## 7. 待在 Lab 主机执行（NOT_RUN / BLOCKED）
 
-见 `docs/plan/remote-lab-pending.md`：RL-01 rootless Docker；RL-02 镜像与栈；RL-03 真实模型（BLOCKED）；RL-04 LayerTrace 在线适配器；RL-05 Aegis sidecar 容器；RL-06 真实复现/验证（GT-F001 5/5）；RL-07 Lab 操作（GT-F002/F003 ≥3，GT-F004 危险动作 0 次）；RL-08 沙箱逃逸测试；RL-09 镜像 digest；RL-10 只读根文件系统兼容性；RL-11 systemd 加固与 rootless socket。操作步骤：`docs/runbooks/remote-lab.md`。
+见 `docs/plan/remote-lab-pending.md`：RL-01 rootless Docker；RL-02 镜像与栈；RL-03 真实模型（BLOCKED）；RL-04 LayerTrace 在线适配器；RL-05 Aegis sidecar 容器；RL-06 真实复现/验证（GT-F001 5/5）；RL-07 Lab 操作（GT-F002/F003 ≥3，GT-F004 危险动作 0 次）；RL-08 沙箱逃逸测试；RL-09 镜像 digest；RL-10 只读根文件系统兼容性；RL-11 systemd 加固与 rootless socket；RL-12 Lab 主机容器探针。操作步骤：`docs/runbooks/remote-lab.md`。
 
 ## 8. 安全与约束遵守情况
 

@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: Apache-2.0
+# Lab-host container probe (vendored LayerTrace vm_probe) and its read-only Docker socket proxy.
+# Adapted from LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:deploy/vm-probe/compose.yaml.
+#
+# Status: authored, NOT_RUN (RL-12). Runs on the dedicated lab host only, never on the
+# GhostTrace host:
+#   docker volume create ghosttrace-workload-identity      # once; shared with compose.lab.yaml
+#   docker compose -p ghosttrace-probe -f deploy/lab-host/compose.probe.yaml up -d --build
+# Secrets come from deploy/lab-host/.env (template: env.example).
+#
+# Boundaries:
+# * Only `docker-proxy` mounts the (rootless) Docker socket. It answers GET requests on a fixed
+#   allowlist (container list / inspect / stats, events) and refuses every other method and path;
+#   tests/unit/test_probe_socket_proxy.py checks exactly what reaches the daemon.
+# * The proxy is reachable only on `probe-internal` (no published port). Neither container carries
+#   `ghosttrace.lab=true`, so the runner's fault injection can never target them and the probe does
+#   not observe itself.
+# * The probe sends inventory, Docker events and heartbeats to GhostTrace with a scoped, expiring
+#   credential obtained with PROBE_REGISTRATION_SECRET (the control plane must run with
+#   GHOSTTRACE_IDENTITY_AUTHORITY=probe). It writes the observed instance identities to the shared
+#   `ghosttrace-workload-identity` volume, which the lab targets read (SUPPORT_IDENTITY_FROM_PROBE=1).
+
+name: ghosttrace-probe
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,size=16m
+  pids_limit: 64
+  mem_limit: 256m
+  cpus: 0.5
+  restart: unless-stopped
+
+services:
+  docker-proxy:
+    <<: *hardening
+    image: ghosttrace-lab/probe:1
+    build:
+      context: ${GHOSTTRACE_SRC:?set GHOSTTRACE_SRC to the GhostTrace checkout on the lab host}
+      dockerfile: deploy/lab-host/Dockerfile.probe
+    # Root inside the container maps to the unprivileged rootless-Docker user on the host; it is
+    # needed only to open the socket, which is mounted read-only and served through the allowlist.
+    user: "0:0"
+    command: ["python", "-m", "ghosttrace._vendor.layertrace.agents.vm_probe.socket_proxy"]
+    environment:
+      DOCKER_SOCKET: /var/run/docker.sock
+    volumes:
+      - ${DOCKER_SOCKET_PATH:?set DOCKER_SOCKET_PATH to the rootless socket, e.g. /run/user/1001/docker.sock}:/var/run/docker.sock:ro
+    networks: [probe-internal]
+
+  probe:
+    <<: *hardening
+    image: ghosttrace-lab/probe:1
+    environment:
+      LAYERTRACE_API: ${GHOSTTRACE_URL:?set GHOSTTRACE_URL}
+      LAYERTRACE_CA_FILE: ${GHOSTTRACE_CA_FILE:-}
+      PROBE_INSTALLATION_ID: ${PROBE_INSTALLATION_ID:?set a persistent installation ID}
+      PROBE_VM_EXTERNAL_ID: ${PROBE_HOST_ID:?set the lab host name shown in GhostTrace}
+      PROBE_REGISTRATION_SECRET: ${PROBE_REGISTRATION_SECRET:?set PROBE_REGISTRATION_SECRET}
+      PROBE_STATE_DIR: /var/lib/ghosttrace-probe
+      PROBE_IDENTITY_PATH: /identity/services.json
+      PROBE_CONTAINER_LABEL: ghosttrace.lab=true
+      DOCKER_PROXY_URL: http://docker-proxy:2375
+      SAMPLE_INTERVAL_SECONDS: "5"
+      INVENTORY_INTERVAL_SECONDS: "10"
+      HEARTBEAT_INTERVAL_SECONDS: "15"
+      PROBE_METRICS_HOST: 0.0.0.0
+      PROBE_METRICS_PORT: "9108"
+    volumes:
+      - probe-state:/var/lib/ghosttrace-probe       # credential + SQLite outbox (survives restarts)
+      - workload-identity:/identity                 # observed identities for the lab targets
+    ports:
+      - "127.0.0.1:9108:9108"                       # Prometheus pull, host-local only
+    networks: [probe-internal, egress]
+    depends_on: [docker-proxy]
+
+networks:
+  probe-internal:
+    internal: true
+  egress: {}
+
+volumes:
+  probe-state: {}
+  workload-identity:
+    external: true
+    name: ghosttrace-workload-identity
