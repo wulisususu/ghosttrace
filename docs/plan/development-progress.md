@@ -185,3 +185,38 @@ Evidence-based log. Test counts come from actual runs in this environment
   on retry after a policy violation; malicious patch blocked by AI Aegis
   scanner; out-of-scope patch rejected with file hash unchanged; model
   required for generation).
+
+## M10 — Sandbox verification engine — DONE (code); real sandbox runs NOT_RUN
+
+- `verification/service.py`: dual-track verification jobs; pure `verdict()`
+  (PASSED / FAILED / BLOCKED / INCONCLUSIVE / FLAKY, NOT_RUN before execution):
+  before-fail on the unpatched baseline, after-pass on the patched build,
+  frozen regression suite from the baseline commit, side-effect/security
+  block, replay signatures. `verified` only for PASSED **and** real execution
+  (also a DB CHECK). Workflow: patch_proposed → verifying → verified →
+  awaiting_approval, or back to patch_proposed with reasons.
+- APIs: `POST /patches/{id}/verifications` (202), `GET /verifications/{id}`,
+  `GET /patches/{id}/verifications`.
+
+## M11 — Remote Lab Runner — DONE (protocol + FakeRunner); Docker runner NOT_RUN
+
+- Protocol: typed job kinds with strict params (`runner/protocol.py`), no
+  shell, no git URLs, no Docker passthrough; results validated before any
+  state change; simulated runners cannot report real execution.
+- Server: registration secret → scoped hashed credential (expiry, rotation,
+  revoke), runner-only endpoints, claim with capability / allowed-target /
+  max-concurrency checks, lease heartbeat with cancel signal, idempotent
+  complete, fail, cancelled ack, redacted typed artifact upload, lab-repo git
+  bundle endpoint (no arbitrary URLs), offline sweep, dead-letter hooks.
+- Runner agent: register / heartbeat / claim / execute with lease heartbeats,
+  cancellation, timeout, reconnect with exponential back-off, completion
+  retries with the same lease token, lease-loss abandonment.
+- Executors: `FakeLabExecutor` (simulated, deterministic, artifacts) and
+  `DockerLabExecutor` (hardened `docker run` builders, per-job internal
+  networks, before/after stacks, replay probe, pytest in sandbox, lab-stack
+  operations with LayerTrace's label gate) — builders unit-tested, execution
+  NOT_RUN.
+- Tests: suite 229 PASS (verdict matrix, hardened args, simulated E2E
+  repro → patch → verification never verified, credential scopes, revoke,
+  cheat prevention, cancel, lease loss, capability/concurrency, bundles,
+  artifact redaction/type checks).

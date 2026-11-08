@@ -8,7 +8,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import delete
+from sqlalchemy import delete, insert
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -80,13 +80,33 @@ async def seed(engine: AsyncEngine, *, reset_mutable: bool = True) -> dict[str, 
     return {"customers": len(CUSTOMERS), "orders": len(ORDERS), "shipments": len(SHIPMENTS)}
 
 
-async def _main() -> None:
+async def add_note(engine: AsyncEngine, order_id: int, text: str) -> None:
+    from datetime import UTC
+    from datetime import datetime as _dt
+
+    async with engine.begin() as conn:
+        await conn.execute(insert(OrderNote).values(order_id=order_id, body=text[:2000], created_at=_dt.now(UTC)))
+
+
+async def _main(argv: list[str]) -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="support_target.order_api.seed")
+    parser.add_argument("--add-note", nargs=2, metavar=("ORDER_ID", "TEXT"))
+    parser.add_argument("--reset", action="store_true", help="reseed and clear notes/refunds (lab restore)")
+    args = parser.parse_args(argv)
     engine = make_engine(get_target_settings().database_url)
     try:
-        print(await seed(engine))
+        if args.add_note:
+            await add_note(engine, int(args.add_note[0]), args.add_note[1])
+            print({"note_added": int(args.add_note[0])})
+        else:
+            print(await seed(engine, reset_mutable=True))
     finally:
         await engine.dispose()
 
 
 if __name__ == "__main__":
-    asyncio.run(_main())
+    import sys
+
+    asyncio.run(_main(sys.argv[1:]))

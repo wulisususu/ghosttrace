@@ -132,13 +132,18 @@ class LabInjectParams(_Strict):
     target_label: Literal["ghosttrace.lab=true"] = "ghosttrace.lab=true"
     service: Literal["order-api", "order-mcp", "support-agent"]
     ttl_seconds: int = Field(ge=1, le=7200)
-    fault_patch_ref: str | None = Field(default=None, pattern=r"^faults/GT-F\d{3}/[a-z_]+\.patch$")
+    kind: Literal["code_patch", "config_patch", "fault_file", "prompt_injection", "agent_behavior"]
+    lab_commit: str | None = None  # code/config faults: commit of the authorized lab repo to run
+    fault_file: dict[str, Any] | None = None
+    note: dict[str, Any] | None = None
 
 
 class LabRestoreParams(_Strict):
     experiment_id: str
     scenario_id: str = Field(pattern=r"^GT-F\d{3}$")
     service: Literal["order-api", "order-mcp", "support-agent"]
+    kind: Literal["code_patch", "config_patch", "fault_file", "prompt_injection", "agent_behavior"]
+    lab_commit: str | None = None  # commit restoring the baseline tree
     baseline_state: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -152,9 +157,10 @@ class LabApplyPatchParams(_Strict):
     patch_digest: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
     diff: str = Field(min_length=10, max_length=200_000)
     baseline_sha: str
+    applied_commit: str
     service: Literal["order-api", "order-mcp", "support-agent"]
 
-    @field_validator("baseline_sha")
+    @field_validator("baseline_sha", "applied_commit")
     @classmethod
     def _sha(cls, value: str) -> str:
         if not SHA_RE.fullmatch(value):

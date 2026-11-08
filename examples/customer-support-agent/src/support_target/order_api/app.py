@@ -4,6 +4,7 @@
 
 
 import hmac
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
@@ -91,10 +92,16 @@ def create_app(
     @app.exception_handler(Exception)
     async def unhandled(request: Request, exc: Exception) -> JSONResponse:
         # The exception (with stack) is recorded on the SERVER span by TracingMiddleware.
-        return JSONResponse(
-            status_code=500,
-            content={"error": {"code": "internal_error", "message": type(exc).__name__}},
-        )
+        error: dict[str, object] = {"code": "internal_error", "message": type(exc).__name__}
+        if os.environ.get("SUPPORT_LAB_DEBUG_ERRORS") == "1":
+            # Lab sandbox only: lets the replay probe compare the failure signature.
+            import traceback
+
+            frames = [f for f in traceback.extract_tb(exc.__traceback__) if "support_target" in f.filename]
+            if frames:
+                error.update({"exception_type": type(exc).__name__, "top_frame_function": frames[-1].name,
+                              "top_frame_file": frames[-1].filename})
+        return JSONResponse(status_code=500, content={"error": error})
 
     @app.get("/health")
     async def health() -> dict[str, object]:
