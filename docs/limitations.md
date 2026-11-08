@@ -80,7 +80,15 @@ Tracked with acceptance commands in [plan/remote-lab-pending.md](plan/remote-lab
 - **Kiro.** Development so far was done with Claude Code, not Kiro, and is
   recorded as such in [kiro-usage.md](kiro-usage.md). The `.kiro/` spec and
   steering files exist; no Kiro usage is claimed.
-- **Reuse ratio.** The code-line share of upstream code is 63.4 % for the whole
-  `src/ghosttrace` tree and 72.2 % for the core-engine scope of rules §2.3; which
+- **POST replays.** Ingestion never records request bodies (redaction, L11), so a
+  failing POST is reproducible only when its fault scenario declares the exact
+  `request.json_body`; otherwise the manifest is refused (`manifest_unavailable`)
+  instead of replaying an empty or guessed body. All shipped scenarios are GET.
+- **Real Docker runner.** The lab database's writable tmpfs, the `pg_isready` /
+  API readiness gates, exit-code checks and cleanup are verified against a
+  recorded `docker` stand-in only; behaviour on a real daemon is RL-06/RL-08
+  (NOT_RUN).
+- **Reuse ratio.** The code-line share of upstream code is 63.0 % for the whole
+  `src/ghosttrace` tree and 71.6 % for the core-engine scope of rules §2.3; which
   scope applies is for the rules owner to confirm
   ([upstream-integration.md](upstream-integration.md#reuse-ratio)).

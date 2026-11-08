@@ -18,6 +18,7 @@ import json
 import logging
 import os
 import random
+import shutil
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -139,9 +140,16 @@ class RunnerAgent:
         return None
 
     async def run_job(self, job: ClaimedJob) -> dict[str, Any] | None:
-        cancel = asyncio.Event()
         workdir = self.config.workdir / job.job_id
         workdir.mkdir(parents=True, exist_ok=True)
+        try:
+            return await self._run_job_in(job, workdir)
+        finally:
+            # The per-job scratch directory (bundles, checkouts, fault files) never outlives the job.
+            await asyncio.to_thread(shutil.rmtree, workdir, True)
+
+    async def _run_job_in(self, job: ClaimedJob, workdir: Path) -> dict[str, Any] | None:
+        cancel = asyncio.Event()
         ctx = ExecutionContext(
             cancel=cancel, fetch_bundle=self.fetch_bundle,
             upload_artifact=lambda kind, name, data: self.upload_artifact(job, kind, name, data),

@@ -164,3 +164,19 @@ def test_hardened_args_refuse_dangerous_inputs() -> None:
 def test_pytest_summary_parser() -> None:
     assert parse_pytest_summary("..F\n2 passed, 1 failed in 0.12s") == (2, 1, 0, 0)
     assert parse_pytest_summary("E\n1 error in 0.1s") == (0, 0, 0, 1)
+
+
+def test_patched_replay_failing_differently_is_not_a_fix() -> None:
+    """No longer matching the signature is not enough: a 5xx, an exception or no answer is still a failure."""
+
+    def with_after(**kw) -> list[RunOutcome]:  # type: ignore[no-untyped-def]
+        before = runs(3, 0)[:3]
+        after = [RunOutcome(run_index=100 + i, duration_ms=1, **kw) for i in range(3)]
+        return before + after
+
+    for broken in ({"http_status": 503}, {"http_status": 500, "exception_type": "ValueError"},
+                   {"http_status": None}, {"http_status": 200, "exception_type": "TimeoutError"}):
+        outcome, reasons, facts = verdict(result(runs=with_after(**broken)), EXP)
+        assert outcome == "FAILED", broken
+        assert facts["after_replays_failing_differently"] == 3 and any("different failure" in r for r in reasons)
+    assert verdict(result(runs=with_after(http_status=200)), EXP)[0] == "PASSED"

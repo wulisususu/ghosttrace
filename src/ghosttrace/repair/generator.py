@@ -29,7 +29,7 @@ from ghosttrace.incidents import workflow
 from ghosttrace.lab.repository import LabRepo
 from ghosttrace.rca.context import UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from ghosttrace.rca.llm import llm_provider
-from ghosttrace.repair.diff import PatchPolicy, diff_digest, stats, validate_patch
+from ghosttrace.repair.diff import PatchPolicy, diff_digest, path_in_scope, stats, validate_patch
 from ghosttrace.repair.risk import assess_patch_risk
 from ghosttrace.repair.workspace import PatchConflict, file_versions
 
@@ -103,8 +103,8 @@ async def evaluate_candidate(session: AsyncSession, target: Target, repo: LabRep
     with __import__("tempfile").TemporaryDirectory(prefix="gt-baseline-") as tmp:
         root = Path(tmp)
         for rel in repo.ls_files(baseline):
-            if any(rel.startswith(p) for p in target.allowed_paths) or rel.startswith(tuple(
-                    (target.repair_scope or {}).get("allow_new_files", []))):
+            if path_in_scope(rel, list(target.allowed_paths)) or path_in_scope(
+                    rel, list((target.repair_scope or {}).get("allow_new_files", []))):
                 dest = root / rel
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_text(repo.show(baseline, rel), encoding="utf-8")

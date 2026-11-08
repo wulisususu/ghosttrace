@@ -10,9 +10,10 @@ from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from ghosttrace import __version__
@@ -22,8 +23,60 @@ from ghosttrace.config import REPO_ROOT, get_settings
 WEB_DIST = REPO_ROOT / "apps" / "web" / "dist"
 
 
+class BodySizeLimitMiddleware:
+    """Counts the request body bytes actually received; no reliance on Content-Length.
+
+    A chunked request (or one that lies about its length) is cut off as soon as the running
+    total passes ``GHOSTTRACE_MAX_BODY_BYTES``: the read raises a 413 ``HTTPException``, which
+    FastAPI re-raises from body parsing and the app's handler turns into the standard error body.
+    If nothing has been sent yet when it escapes, a 413 is written here.
+    """
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        limit = get_settings().ghosttrace_max_body_bytes
+        received = 0
+        started = False
+
+        async def limited_receive() -> dict[str, Any]:
+            nonlocal received
+            message: dict[str, Any] = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > limit:
+                    raise HTTPException(413, {"code": "payload_too_large", "message": "request body too large",
+                                                       "details": {"limit_bytes": limit}})
+            return message
+
+        async def tracking_send(message: dict[str, Any]) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, tracking_send)
+        except StarletteHTTPException as exc:
+            if exc.status_code != 413 or started:
+                raise
+            request_id = (scope.get("state") or {}).get("request_id")
+            response = JSONResponse(status_code=413, headers={"Cache-Control": "no-store"}, content={
+                "error": {"code": "payload_too_large", "message": "request body too large",
+                          "details": {"limit_bytes": limit}}, "request_id": request_id})
+            await response(scope, receive, send)
+
+
 class RequestContextMiddleware(BaseHTTPMiddleware):
-    """Request id, body-size limit, naive per-client rate limit, security headers."""
+    """Request id, early Content-Length rejection, naive per-client rate limit, security headers.
+
+    The declared length is only a fast path; ``BodySizeLimitMiddleware`` enforces the limit on the
+    bytes actually received.
+    """
 
     def __init__(self, app: Any) -> None:
         super().__init__(app)
@@ -69,6 +122,7 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-CSRF-Token", "X-Request-Id"],
     )
+    app.add_middleware(BodySizeLimitMiddleware)  # inner: sees the request id set by RequestContextMiddleware
     app.add_middleware(RequestContextMiddleware)
 
     from ghosttrace.api.routers import health, telemetry

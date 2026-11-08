@@ -25,11 +25,44 @@ from ghosttrace.runner.dispatch import RunnerDispatcher, on_result
 from ghosttrace.runner.protocol import FailureSignature, RunnerResult, RunOutcome
 
 
+def _same_route(observed: str | None, expected: str) -> bool:
+    if observed is None:
+        return False
+    def norm(value: str) -> str:
+        return value.split("?", 1)[0].rstrip("/") or "/"
+    return norm(observed) == norm(expected)
+
+
+def _same_file(observed: str | None, expected: str) -> bool:
+    """Same source file across path roots (container ``/app/src/x/y.py`` vs repo ``src/x/y.py``).
+
+    Trailing path segments are compared: they must cover the whole shorter path, or at least
+    three segments (package/module/file) — a bare basename collision is not enough.
+    """
+
+    if not observed:
+        return False
+    a = [p for p in observed.replace("\\", "/").split("/") if p not in ("", ".")]
+    b = [p for p in expected.replace("\\", "/").split("/") if p not in ("", ".")]
+    if not a or not b:
+        return False
+    common = 0
+    for x, y in zip(reversed(a), reversed(b), strict=False):
+        if x != y:
+            break
+        common += 1
+    return common >= 1 and (common == min(len(a), len(b)) or common >= 3)
+
+
 def matches(run: RunOutcome, sig: FailureSignature) -> bool:
+    """Every field the signature sets must match the replay; a field the replay did not report fails."""
+
     checks = [
         sig.http_status is None or run.http_status == sig.http_status,
         sig.exception_type is None or run.exception_type == sig.exception_type,
         sig.top_frame_function is None or run.top_frame_function == sig.top_frame_function,
+        sig.route is None or _same_route(run.route, sig.route),
+        sig.top_frame_file is None or _same_file(run.top_frame_file, sig.top_frame_file),
     ]
     return all(checks)
 

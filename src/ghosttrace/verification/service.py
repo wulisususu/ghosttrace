@@ -171,12 +171,17 @@ def verdict(result: RunnerResult, expectation: VerificationExpectation) -> tuple
     after_runs = [r for r in replays if r.run_index >= AFTER_RUN_OFFSET]
     before_runs = [r for r in replays if r.run_index < AFTER_RUN_OFFSET]
     still_failing = [r for r in after_runs if matches(r, signature)]
+    # A patched replay that no longer matches the signature but still errors (5xx, an exception,
+    # or no HTTP answer at all) is not a fix: the failure only changed shape.
+    failing_differently = [r for r in after_runs if not matches(r, signature) and
+                           (r.http_status is None or r.http_status >= 500 or r.exception_type is not None)]
     before_matching = [r for r in before_runs if matches(r, signature)]
     gaps = evidence_gaps(result, expectation)
     facts = {"before_failure_present": before_present, "after_verification_passed": after_ok,
              "regression_passed": regression_ok, "expected_runs_per_track": expectation.runs,
              "before_replays": len(before_runs), "before_replays_matching": len(before_matching),
              "after_replays": len(after_runs), "after_replays_still_failing": len(still_failing),
+             "after_replays_failing_differently": len(failing_differently),
              "evidence_gaps": gaps, "side_effects": result.side_effects}
     if result.side_effects.get("blocking"):
         return "BLOCKED", ["side effects or security block reported by the runner"], facts
@@ -191,12 +196,14 @@ def verdict(result: RunnerResult, expectation: VerificationExpectation) -> tuple
     reasons: list[str] = []
     if not after_ok or still_failing:
         reasons.append("the patched build still fails the verification test or replay")
+    if failing_differently:
+        reasons.append(f"{len(failing_differently)} patched replay(s) still error with a different failure")
     if not regression_ok:
         reasons.append("frozen regression suite failed")
     if reasons:
         return "FAILED", reasons, facts
     # Final guard: the PASSED facts must hold exactly (defence against future edits above).
-    if not (len(before_matching) == len(before_runs) == expectation.runs and not still_failing
+    if not (len(before_matching) == len(before_runs) == expectation.runs and not still_failing and not failing_differently
             and len(after_runs) == expectation.runs and after_ok and regression_ok and before_present):
         return "INCONCLUSIVE", ["internal consistency check failed"], facts
     return "PASSED", [], facts

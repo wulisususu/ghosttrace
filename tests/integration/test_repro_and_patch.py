@@ -51,6 +51,17 @@ async def diagnosed(api, session, lab_db, tmp_path, monkeypatch, settings):  # t
     return inc, diag, repo, baseline, faulty
 
 
+def failing_run(job: Job, index: int) -> RunOutcome:
+    """A replay that matches the job's full failure signature (route, status, exception, frame)."""
+
+    manifest = job.payload["manifest"]
+    sig = manifest["expected_failure"]
+    return RunOutcome(run_index=index, route=manifest["input"]["path"], http_status=sig["http_status"],
+                      exception_type=sig["exception_type"], top_frame_function=sig["top_frame_function"],
+                      top_frame_file=("/app/" + sig["top_frame_file"]) if sig.get("top_frame_file") else None,
+                      duration_ms=1)
+
+
 async def test_reproduction_manifest_and_runner_job(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
     inc, diag, repo, baseline, faulty = await diagnosed(api, session, lab_db, tmp_path, monkeypatch, settings)
     r = await api.post(f"/api/v1/incidents/{inc['id']}/reproductions", json={"runs": 3},
@@ -74,8 +85,7 @@ async def test_simulated_result_never_advances_workflow(api, session, lab_db, tm
     r = await api.post(f"/api/v1/incidents/{inc['id']}/reproductions", json={},
                        headers={**AUTH["operator"], "Idempotency-Key": "repro-0000002"})
     job = await session.get(Job, uuid.UUID(r.json()["job_id"]))
-    runs = [RunOutcome(run_index=i, http_status=500, exception_type="KeyError", top_frame_function="build_order_view",
-                       duration_ms=10) for i in range(3)]
+    runs = [failing_run(job, i) for i in range(3)]
     simulated = RunnerResult(execution_mode="simulated", status="succeeded", runs=runs,
                              environment=EnvironmentReport(source_commit=job.payload["manifest"]["source_commit"],
                                                            image_digest="simulated", runner_version="t"))
@@ -94,7 +104,7 @@ async def test_reproduction_classification_logic(api, session, lab_db, tmp_path,
     r = await api.post(f"/api/v1/incidents/{inc['id']}/reproductions", json={},
                        headers={**AUTH["operator"], "Idempotency-Key": "repro-0000003"})
     job = await session.get(Job, uuid.UUID(r.json()["job_id"]))
-    hit = RunOutcome(run_index=0, http_status=500, exception_type="KeyError", top_frame_function="build_order_view", duration_ms=1)
+    hit = failing_run(job, 0)
     flaky = [hit, RunOutcome(run_index=1, http_status=200, duration_ms=1), RunOutcome(run_index=2, http_status=200, duration_ms=1)]
     env = EnvironmentReport(source_commit=job.payload["manifest"]["source_commit"], image_digest="sha256:" + "a" * 64,
                             runner_version="t")
@@ -165,14 +175,14 @@ async def test_reproduction_fails_closed_on_missing_runs_or_environment(api, ses
                                                                          settings) -> None:
     """A real report must contain exactly manifest.runs replays and prove the manifest commit."""
     inc, diag, *_ = await diagnosed(api, session, lab_db, tmp_path, monkeypatch, settings)
-    hit = [RunOutcome(run_index=i, http_status=500, exception_type="KeyError", top_frame_function="build_order_view",
-                      duration_ms=1) for i in range(3)]
     cases = []
-    for key, runs, with_env in (("repro-fc-01", hit[:1], True), ("repro-fc-02", [], True), ("repro-fc-03", hit, False),
-                                ("repro-fc-04", [hit[0], hit[0], hit[2]], True)):
+    for key, picks, with_env in (("repro-fc-01", [0], True), ("repro-fc-02", [], True), ("repro-fc-03", [0, 1, 2], False),
+                                 ("repro-fc-04", [0, 0, 2], True)):
         r = await api.post(f"/api/v1/incidents/{inc['id']}/reproductions", json={},
                            headers={**AUTH["operator"], "Idempotency-Key": key})
         job = await session.get(Job, uuid.UUID(r.json()["job_id"]))
+        hit = [failing_run(job, i) for i in range(3)]
+        runs = [hit[i] for i in picks]
         env = EnvironmentReport(source_commit=job.payload["manifest"]["source_commit"], image_digest="sha256:" + "a" * 64,
                                 runner_version="t") if with_env else None
         await RESULT_HOOKS["repro.run"](session, job, RunnerResult(execution_mode="real", status="succeeded", runs=runs,
@@ -183,3 +193,45 @@ async def test_reproduction_fails_closed_on_missing_runs_or_environment(api, ses
     incident = await session.get(Incident, uuid.UUID(inc["id"]))
     await session.refresh(incident)
     assert incident.workflow_status == "investigating"
+
+
+async def test_reproduction_needs_route_and_frame_file_to_match(api, session, lab_db, tmp_path, monkeypatch,
+                                                                 settings) -> None:
+    """Same status/exception/function but another route or source file is not the recorded failure."""
+    inc, diag, *_ = await diagnosed(api, session, lab_db, tmp_path, monkeypatch, settings)
+    results = []
+    for key, change in (("repro-sig-01", {"route": "/orders/2002"}), ("repro-sig-02", {"top_frame_file": "/app/src/other.py"}),
+                        ("repro-sig-03", {"route": None}), ("repro-sig-04", {})):
+        r = await api.post(f"/api/v1/incidents/{inc['id']}/reproductions", json={},
+                           headers={**AUTH["operator"], "Idempotency-Key": key})
+        job = await session.get(Job, uuid.UUID(r.json()["job_id"]))
+        assert job.payload["manifest"]["expected_failure"]["route"] and job.payload["manifest"]["expected_failure"]["top_frame_file"]
+        runs = [failing_run(job, i).model_copy(update=change) for i in range(3)]
+        env = EnvironmentReport(source_commit=job.payload["manifest"]["source_commit"], image_digest="sha256:" + "a" * 64,
+                                runner_version="t")
+        await RESULT_HOOKS["repro.run"](session, job, RunnerResult(execution_mode="simulated", status="succeeded", runs=runs,
+                                                                   environment=env), None)
+        await session.commit()
+        results.append((await session.get(Reproduction, uuid.UUID(r.json()["resource_id"]))).result)
+    assert results == ["not_reproduced", "not_reproduced", "not_reproduced", "reproduced"]
+
+
+async def test_post_failure_without_a_known_body_is_not_replayed(api, session, lab_db, tmp_path, monkeypatch,
+                                                                  settings) -> None:
+    """Bodies are never recorded, so a failing POST with no catalogue body must be refused, not replayed empty."""
+    from sqlalchemy import update
+
+    from ghosttrace.db.models import Event
+
+    inc, diag, *_ = await diagnosed(api, session, lab_db, tmp_path, monkeypatch, settings)
+    incident = await session.get(Incident, uuid.UUID(inc["id"]))
+    events = (await session.execute(Event.__table__.select().where(Event.trace_id == incident.trace_id))).all()
+    for row in events:
+        if row.type in ("http.request.failed", "http.unavailable"):
+            await session.execute(update(Event).where(Event.id == row.id)
+                                  .values(payload={**(row.payload or {}), "http_method": "POST"}))
+    await session.commit()
+    r = await api.post(f"/api/v1/incidents/{inc['id']}/reproductions", json={},
+                       headers={**AUTH["operator"], "Idempotency-Key": "repro-post-01"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "manifest_unavailable"
+    assert "JSON body was not recorded" in r.json()["error"]["message"]

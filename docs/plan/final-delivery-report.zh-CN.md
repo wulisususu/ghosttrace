@@ -88,7 +88,15 @@
 已同时采用两项措施：配置加载时（所有环境，不只生产）拒绝重复 `actor_id`、跨 actor 复用的密钥与格式错误的条目；
 会话 Cookie 写入该令牌的**带密钥凭据 ID**（以会话密钥做 HMAC，不是可离线爆破的明文哈希），每次请求都按「actor + 凭据 ID」重新解析，
 令牌被移除或轮换后旧会话立即失效，Cookie 中的角色不被信任，旧格式（只有 actor）的 Cookie 一律拒绝。
-本地 336 passed（`/opt` 与 `$HOME` 全新克隆两处）；远端 CI 结果以推送后的运行为准。
+本地 336 passed（`/opt` 与 `$HOME` 全新克隆两处）；远端 CI（`30aecb0`，[run 42497436888](https://github.com/wulisususu/ghosttrace/actions/runs/42497436888)）**PASS**，336 passed。
+
+### 3.4 评审修复批次（2026-11-08）
+
+- P0：实验 PostgreSQL 获得有大小上限、随容器销毁的可写 tmpfs（`PGDATA`），并以 TCP `pg_isready` 就绪门禁；失败立即停止并清理。
+- P1：所有 Docker/git 步骤校验退出码并在失败时清理；POST 回放必须携带精确 body（来源只能是故障目录，未知则拒绝）；
+  Diff 白名单按整段路径匹配；故障签名的 `route`、`top_frame_file` 参与匹配；补丁后仍以其他形式报错判 FAILED。
+- P2：作业目录、worktree、bundle、每补丁镜像在作业后清理；请求体上限按实际收到的字节执行。
+- 以上在真实 Docker 上的行为仍为 **NOT_RUN**（RL-06/RL-08）：控制流以记录式 `docker` 替身验证。本地 392 passed（两处）。
 
 测试隔离说明：Mock/Fake 只用于隔离外部依赖——模型厂商（`httpx.MockTransport`）、LayerTrace 在线实例（以其 vendored 响应模型构造）、Docker（模拟 Runner 与 subprocess 记录器）。模拟结果在数据库、API、UI 中均标为 `simulated`，永远不能被批准。
 

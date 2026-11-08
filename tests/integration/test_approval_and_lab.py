@@ -43,10 +43,15 @@ def ok(n: int, selection: list[str]) -> TestRunReport:
     return TestRunReport(selection=selection, exit_code=0, passed=n, failed=0, errors=0, skipped=0, duration_ms=5)
 
 
-def real_replays(n: int = 3) -> list[RunOutcome]:
-    before = [RunOutcome(run_index=i, http_status=500, exception_type="KeyError", top_frame_function="build_order_view",
-                         duration_ms=5) for i in range(n)]
-    after = [RunOutcome(run_index=100 + i, http_status=200, duration_ms=5) for i in range(n)]
+def real_replays(manifest: dict) -> list[RunOutcome]:  # type: ignore[type-arg]
+    """Replays as the real probe reports them: route, status and the top application frame."""
+
+    n, sig, route = int(manifest["runs"]), manifest["expected_failure"], manifest["input"]["path"]
+    frame_file = "/app/" + sig["top_frame_file"] if sig.get("top_frame_file") else None
+    before = [RunOutcome(run_index=i, route=route, http_status=500, exception_type="KeyError",
+                         top_frame_function="build_order_view", top_frame_file=frame_file, duration_ms=5)
+              for i in range(n)]
+    after = [RunOutcome(run_index=100 + i, route=route, http_status=200, duration_ms=5) for i in range(n)]
     return before + after
 
 
@@ -60,7 +65,7 @@ def real_verified_result(payload: dict) -> RunnerResult:  # type: ignore[type-ar
     """A complete real verify.run result for exactly what the job asked (counts, tests, commit, lock)."""
 
     tests, manifest = payload["tests"], payload["manifest"]
-    return RunnerResult(execution_mode="real", status="succeeded", runs=real_replays(int(manifest["runs"])),
+    return RunnerResult(execution_mode="real", status="succeeded", runs=real_replays(manifest),
                         before=ok(1, ["/checks/" + tests["failure_test"]]),
                         after=ok(2, ["/checks/" + tests["verification_test"]]),
                         regression=ok(5, ["/checks/" + t for t in tests["regression_suite"]]),
@@ -73,7 +78,7 @@ async def verified_patch(api, session, lab_db, tmp_path, monkeypatch, settings):
                            headers={**AUTH["operator"], "Idempotency-Key": f"rp-{uuid.uuid4().hex[:10]}"})
     rjob = await session.get(Job, uuid.UUID(repro.json()["job_id"]))
     manifest = rjob.payload["manifest"]
-    real_repro = RunnerResult(execution_mode="real", status="succeeded", runs=real_replays(int(manifest["runs"]))[:int(manifest["runs"])],
+    real_repro = RunnerResult(execution_mode="real", status="succeeded", runs=real_replays(manifest)[:int(manifest["runs"])],
                               environment=real_env(manifest["source_commit"], manifest.get("lock_digest")))
     await RESULT_HOOKS["repro.run"](session, rjob, real_repro, None)
     await session.commit()

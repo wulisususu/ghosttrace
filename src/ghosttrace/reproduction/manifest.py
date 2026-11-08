@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace.db.models import Diagnosis, Event, Incident, LabExperiment, Target
 from ghosttrace.lab.repository import GitError, LabRepo
+from ghosttrace.reproduction.scenarios import load_scenarios
 from ghosttrace.runner.protocol import FailureSignature, HttpRequestSpec, ReproductionManifest
 
 STEPS = [
@@ -49,6 +50,23 @@ async def failing_request(session: AsyncSession, incident: Incident) -> tuple[Ev
                    "http_status": p.get("http_status"), "exception_type": p.get("exception_type")}
 
 
+def replay_body(scenario_id: str | None, method: str, path: str) -> dict[str, Any] | None:
+    """The exact JSON body to replay, from the trusted fault catalogue (never from telemetry).
+
+    Only a scenario that declares the same method and path *and* an explicit ``json_body``
+    supplies one; anything else returns ``None`` and the POST is refused.
+    """
+
+    scenario = load_scenarios().get(scenario_id or "") if scenario_id else None
+    if scenario is None:
+        return None
+    req = scenario.request
+    if str(req.get("method", "")).upper() != method or req.get("path") != path:
+        return None
+    body = req.get("json_body")
+    return dict(body) if isinstance(body, dict) else None
+
+
 async def build_manifest(session: AsyncSession, incident: Incident, diagnosis: Diagnosis, target: Target,
                          *, runs: int = 3) -> ReproductionManifest:
     if not target.lab_repo_path:
@@ -76,9 +94,24 @@ async def build_manifest(session: AsyncSession, incident: Incident, diagnosis: D
     top = (diagnosis.hypotheses or [{}])[0]
     loc = top.get("code_location") or {}
     identity = str((target.repair_scope or {}).get("repro_identity") or "demo-ada")
+    method = str(request["method"]).upper()
+    body: dict[str, Any] | None = None
+    if method == "POST":
+        body = replay_body(experiment.scenario_id if experiment else None, method, str(request["path"]))
+        if body is None:
+            raise ManifestError("the failing request is a POST whose JSON body was not recorded (ingestion redacts "
+                                "request bodies); it cannot be replayed faithfully. Declare request.json_body in the "
+                                "fault scenario to make it replayable.")
+    elif method != "GET":
+        raise ManifestError(f"replay supports GET and POST only, not {method}")
+    try:
+        replay = HttpRequestSpec.model_validate({"method": method, "path": request["path"],
+                                                 "identity_ref": f"seed:{identity}", "json_body": body})
+    except ValueError as exc:
+        raise ManifestError(f"failing request cannot be replayed: {exc}") from exc
     return ReproductionManifest(
         target_id=str(target.id), source_commit=commit, lock_digest=lock, mode="live_execution",
-        input=HttpRequestSpec(method=request["method"], path=request["path"], identity_ref=f"seed:{identity}"),
+        input=replay,
         fault_condition={"type": "code_at_commit" if experiment is None or (experiment.scenario_id in ("GT-F001", "GT-F002"))
                          else "lab_experiment", "experiment_id": str(experiment.id) if experiment else None,
                          "scenario_id": experiment.scenario_id if experiment else None},

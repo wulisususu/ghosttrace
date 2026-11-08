@@ -11,10 +11,11 @@ verified facts.
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 PROTOCOL_VERSION = "1.0"
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -29,14 +30,32 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
+MAX_REPLAY_BODY_BYTES = 16_384
+
+
 class HttpRequestSpec(_Strict):
-    """A replayable business request (no bodies with secrets; identity is a seed reference)."""
+    """A replayable business request (no bodies with secrets; identity is a seed reference).
+
+    ``json_body`` is replayed verbatim. A POST must carry its body: ingestion never records
+    request bodies (L11 redaction), so a POST whose body is unknown cannot be replayed
+    faithfully and is refused when the manifest is built.
+    """
 
     service: Literal["order-api"] = "order-api"
     method: Literal["GET", "POST"]
     path: str = Field(pattern=r"^/[A-Za-z0-9_\-/]{1,200}$")
     identity_ref: str = Field(pattern=r"^seed:[a-z0-9\-]{1,64}$", description="fictional seeded identity key")
     json_body: dict[str, Any] | None = None
+
+    @model_validator(mode="after")
+    def _body_matches_method(self) -> HttpRequestSpec:
+        if self.method == "GET" and self.json_body is not None:
+            raise ValueError("GET replays carry no body")
+        if self.method == "POST" and self.json_body is None:
+            raise ValueError("POST replays need the exact JSON body")
+        if self.json_body is not None and len(json.dumps(self.json_body, separators=(",", ":")).encode()) > MAX_REPLAY_BODY_BYTES:
+            raise ValueError(f"replay body exceeds {MAX_REPLAY_BODY_BYTES} bytes")
+        return self
 
 
 class FailureSignature(_Strict):
@@ -182,6 +201,7 @@ REQUIRED_CAPABILITY = {kind: kind for kind in JOB_KINDS}
 class RunOutcome(_Strict):
     run_index: int = Field(ge=0)
     exit_code: int | None = None
+    route: str | None = Field(default=None, max_length=200)  # path the replay actually requested
     http_status: int | None = None
     exception_type: str | None = None
     top_frame_function: str | None = None

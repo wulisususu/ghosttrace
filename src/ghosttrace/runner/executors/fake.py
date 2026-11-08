@@ -43,9 +43,11 @@ class FakeLabExecutor:
             sig = p["manifest"]["expected_failure"]
             n = int(p["manifest"]["runs"])
             fail = mode != "not_reproduced"
-            runs = [RunOutcome(run_index=i, http_status=sig.get("http_status") if fail else 200,
+            route = p["manifest"]["input"]["path"]
+            runs = [RunOutcome(run_index=i, route=route, http_status=sig.get("http_status") if fail else 200,
                                exception_type=sig.get("exception_type") if fail else None,
                                top_frame_function=sig.get("top_frame_function") if fail else None,
+                               top_frame_file=sig.get("top_frame_file") if fail else None,
                                duration_ms=12, log_excerpt="simulated replay") for i in range(n)]
             await ctx.upload_artifact("replay_log", "replay.json", json.dumps([r.model_dump() for r in runs]).encode())
             return RunnerResult(execution_mode="simulated", status="succeeded",
@@ -54,11 +56,15 @@ class FakeLabExecutor:
         if job.kind == "verify.run":
             sig = p["manifest"]["expected_failure"]
             n = int(p["manifest"]["runs"])
-            before = [RunOutcome(run_index=i, http_status=sig.get("http_status"), exception_type=sig.get("exception_type"),
-                                 top_frame_function=sig.get("top_frame_function"), duration_ms=10) for i in range(n)]
+            route = p["manifest"]["input"]["path"]
+            before = [RunOutcome(run_index=i, route=route, http_status=sig.get("http_status"),
+                                 exception_type=sig.get("exception_type"), top_frame_function=sig.get("top_frame_function"),
+                                 top_frame_file=sig.get("top_frame_file"), duration_ms=10) for i in range(n)]
             after_fail = mode == "after_fails"
-            after = [RunOutcome(run_index=100 + i, http_status=sig.get("http_status") if after_fail else 200,
-                                exception_type=sig.get("exception_type") if after_fail else None, duration_ms=9)
+            after = [RunOutcome(run_index=100 + i, route=route, http_status=sig.get("http_status") if after_fail else 200,
+                                exception_type=sig.get("exception_type") if after_fail else None,
+                                top_frame_function=sig.get("top_frame_function") if after_fail else None,
+                                top_frame_file=sig.get("top_frame_file") if after_fail else None, duration_ms=9)
                      for i in range(n)]
             tests = p["tests"]
             return RunnerResult(

@@ -66,3 +66,38 @@ def test_malformed_hunk_rejected() -> None:
 def test_model_preamble_is_ignored_but_never_applied(policy) -> None:
     files, violations = validate_patch("Here is the fix:\n" + GOOD, policy)
     assert violations == [] and len(files) == 1
+
+
+# ------------------------------------------------------------------ path-segment scope (no prefix matching)
+@pytest.mark.parametrize("path, entries, allowed", [
+    ("src/service/x.py", ["src/service"], True),
+    ("src/service/x.py", ["src/service/"], True),
+    ("src/service_evil.py", ["src/service"], False),          # the reported prefix bypass
+    ("src/serviceX/x.py", ["src/service/"], False),
+    ("src/service", ["src/service"], True),                   # an entry may name one file
+    ("deploy/lab.env", ["deploy/lab.env"], True),
+    ("deploy/lab.env.bak", ["deploy/lab.env"], False),
+    ("src/app/repo.py", ["./src/app"], True),
+    ("src/app/../../etc/passwd", ["src/app"], False),
+    ("/src/app/repo.py", ["src/app"], False),
+    ("src/app/repo.py", [""], False),                          # empty / whole-repo / wildcard entries grant nothing
+    ("src/app/repo.py", ["."], False),
+    ("src/app/repo.py", ["src/*"], False),
+    ("src/app/repo.py", ["/src/app"], False),
+])
+def test_path_in_scope_compares_whole_segments(path: str, entries: list[str], allowed: bool) -> None:
+    from ghosttrace.repair.diff import path_in_scope
+
+    assert path_in_scope(path, entries) is allowed
+
+
+def test_prefix_sibling_file_is_outside_allowed_paths(tmp_path: Path) -> None:
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/service_evil.py").write_text('def view(row):\n    return row["shipping_status"]\n# end\n')
+    policy = PatchPolicy(code_root=tmp_path, allowed_paths=["src/service"], allow_new_files=["tests"])
+    _, violations = validate_patch(GOOD.replace("src/app/repo.py", "src/service_evil.py"), policy)
+    assert any("outside the target's allowed paths" in v for v in violations)
+    new_file = ("diff --git a/tests_evil.py b/tests_evil.py\nnew file mode 100644\n--- /dev/null\n+++ b/tests_evil.py\n"
+                "@@ -0,0 +1,1 @@\n+x = 1\n")
+    _, violations = validate_patch(new_file, policy)
+    assert any("new files are only allowed" in v for v in violations)

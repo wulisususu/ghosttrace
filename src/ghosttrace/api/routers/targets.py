@@ -42,8 +42,10 @@ async def create_target(
 ) -> TargetOut:
     await ensure_default_project(session)
     for path in body.allowed_paths:
-        if path.startswith("/") or ".." in Path(path).parts:
-            raise api_error(422, "invalid_allowed_path", f"allowed path must be relative and inside the repo: {path}")
+        if not path.strip() or path.strip() in (".", "./") or path.startswith("/") or ".." in Path(path).parts \
+                or any(ch in path for ch in "*?["):
+            raise api_error(422, "invalid_allowed_path",
+                            f"allowed path must be a relative file or directory inside the repo (no wildcards): {path}")
     if body.environment == "production" and body.lab_repo_path:
         raise api_error(422, "production_lab_repo", "production targets cannot declare a writable lab repository")
     exists = (await session.execute(select(Target).where(Target.project_id == principal.project_id,

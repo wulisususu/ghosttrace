@@ -14,7 +14,7 @@ import fnmatch
 import hashlib
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from aegis.utils.security import PathTraversalError, secure_path_join
@@ -159,6 +159,29 @@ def parse_unified_diff(text: str) -> list[FilePatch]:
     return files
 
 
+def path_in_scope(path: str, entries: list[str] | tuple[str, ...]) -> bool:
+    """Whole-path-segment scope check (never a raw string prefix).
+
+    An entry names a directory (``src/service`` or ``src/service/``) or one file; ``path`` is in
+    scope when it equals the entry or lies underneath it. ``src/service`` therefore does NOT cover
+    ``src/service_evil.py``. Empty, ``.``, absolute, ``..`` or wildcard entries grant nothing.
+    """
+
+    candidate = PurePosixPath(path)
+    if not path or candidate.is_absolute() or ".." in candidate.parts:
+        return False
+    for raw in entries:
+        entry = str(raw).strip()
+        if not entry or any(ch in entry for ch in "*?[") or entry.startswith("/"):
+            continue
+        scope = PurePosixPath(entry)
+        if scope == PurePosixPath(".") or ".." in scope.parts:
+            continue
+        if candidate == scope or scope in candidate.parents:
+            return True
+    return False
+
+
 @dataclass
 class PatchPolicy:
     code_root: Path
@@ -217,9 +240,9 @@ def validate_patch(text: str, policy: PatchPolicy) -> tuple[list[FilePatch], lis
             violations.append(f"{path}: symlinks are not allowed")
         if any(fnmatch.fnmatch(path, g) or fnmatch.fnmatch("/" + path, g) for g in policy.deny_globs):
             violations.append(f"{path}: matches a denied pattern")
-        in_allowed = any(path.startswith(p) for p in policy.allowed_paths)
+        in_allowed = path_in_scope(path, policy.allowed_paths)
         if f.is_new:
-            if not any(path.startswith(p) for p in policy.allow_new_files):
+            if not path_in_scope(path, policy.allow_new_files):
                 violations.append(f"{path}: new files are only allowed under {policy.allow_new_files}")
         elif not in_allowed:
             violations.append(f"{path}: outside the target's allowed paths")

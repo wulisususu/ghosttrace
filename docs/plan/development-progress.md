@@ -423,4 +423,24 @@ Evidence-based log. Test counts come from actual runs in this environment
   同 actor 轮换为管理员令牌后旧会话失效、角色收回生效、令牌移除失效、伪造角色/张冠李戴的 cred、旧格式 Cookie、凭据 ID 带密钥、
   只有用户令牌可建会话）——在修复前的代码上 15 项失败；`tests/integration/test_session_api.py` 2 项（真实 API：只读会话写操作 403、旧格式 Cookie 401）。
 - 结果：`/opt` 检出 336 PASS / 0 FAIL / 0 SKIP；`$HOME` 下全新克隆按 CI 步骤：ruff、mypy、336 PASS、沙箱步骤 22 PASS、台账、dry run（2）、
-  密钥扫描通过。远端 CI：待推送。
+  密钥扫描通过。远端 CI（`30aecb0`，[run 42497436888](https://github.com/wulisususu/ghosttrace/actions/runs/42497436888)）：**PASS**，336 passed。
+
+## 评审修复批次：Docker Runner、回放保真、Diff 范围、清理、请求体上限（2026-11-08）
+
+外部评审 1 项 P0 + 4 项 P1 + 2 项 P2，逐项处理（真实 Docker 上的行为仍为 RL-06/RL-08 NOT_RUN，本批只用记录式 `docker` 替身验证控制流）：
+
+| 级别 | 问题 | 修复 |
+|---|---|---|
+| P0 | 实验 PostgreSQL 在 `--read-only` 根文件系统下无可写 `PGDATA`；未检查启动、未等就绪就跑种子 | `hardened_run_args(writable_tmpfs=…)`：容器生命周期内、有大小上限（默认 512m，硬上限 1 GiB）、属主为非 root 沙箱用户（70:70，mode 0700，noexec/nosuid/nodev）的 tmpfs 挂到 `PGDATA` 与 socket 目录；`_wait_for_db` 用 TCP `pg_isready`（避开首次初始化时只监听 socket 的临时服务）并检查容器仍在运行；超时 `database_not_ready`、退出 `database_exited`，立即停止并清理 |
+| P1 | 构建/启动返回码未校验 | 网络创建、数据库/API 启动、种子、镜像构建、bundle 获取、worktree 都检查退出码，失败抛 `StackError` → `status=failed` + 错误码；`_start_stack` 失败时拆除已创建的容器与网络；API 另有 `/health` 就绪门禁；网络名加随机后缀（原 before/after 两轨同名） |
+| P1 | 回放忽略 JSON body，probe 不发 body | `HttpRequestSpec`：POST 必须带 body、GET 不得带、≤16 KiB；执行器以 `--json-b64` 传给 probe（无 shell），probe 原样发送；遥测从不记录请求体，故 POST 的 body 只能来自故障目录中同方法同路径并显式声明 `request.json_body` 的场景，否则拒绝生成 Manifest（`manifest_unavailable`），不回放空 body |
+| P1 | Diff 白名单字符串前缀匹配 | `path_in_scope()` 按整段路径比较：`src/service` 不再覆盖 `src/service_evil.py`；空、`.`、绝对路径、`..`、通配符条目不授予任何权限；补丁校验、基线文件筛选、新文件白名单都改用它；创建 Target 时拒绝此类条目 |
+| P1 | 签名中 `route`、`top_frame_file` 未参与匹配 | `matches()` 匹配签名设置的全部字段，回放未上报的字段视为不匹配；路由忽略查询串和尾部 `/`；文件按尾部路径段比较（覆盖较短路径或至少 3 段，避免仅文件名碰撞）；`RunOutcome.route` 由 probe 上报。另外：补丁后回放即使不再匹配签名，只要仍为 5xx/异常/无响应即判 FAILED（故障只是换了形态） |
+| P2 | Runner 工作区与 worktree 未清理 | 每个作业结束后删除作业目录（`run_job` finally）；执行器移除本作业的 worktree（`git worktree remove --force` + `prune`）、bundle 文件与每补丁镜像；Lab 栈的源码检出改放持久目录，只保留当前一份 |
+| P2 | 请求大小只看 Content-Length | 新增 ASGI `BodySizeLimitMiddleware`，按实际收到的字节计数，超过上限即 413（分块传输、声明偏小都拦住）；原 Content-Length 检查保留为快速路径 |
+
+- 测试：`test_docker_executor_stack.py` 17（tmpfs 参数与校验、TCP 就绪探测、body 编码、种子在 pg_isready 之后、4 种栈失败停止并清理、构建失败、验证清理与双镜像 digest、两轨网络不同名）；
+  `test_replay_fidelity.py` 17（签名全字段、跨根路径文件匹配、路由/文件不符不算复现、POST body 规则与目录来源、probe 发送 body 与参数校验）；
+  `test_diff_policy.py` +15（整段路径范围，含 `src/service_evil.py`）；`test_verification_verdict.py` +1（补丁后换形态失败）；
+  集成：POST 无 body 拒绝复现、路由/文件不符、分块与声明偏小的请求体 413（修复前两项失败）、Runner 作业目录清理。
+- 结果：`/opt` 检出与 `$HOME` 全新克隆均 392 PASS / 0 FAIL / 0 SKIP；`-m security` 123 PASS；ruff、mypy、沙箱步骤 22 PASS、台账（全树 63.0%、核心 71.6%）、dry run（2）、密钥扫描通过。远端 CI：待推送。
