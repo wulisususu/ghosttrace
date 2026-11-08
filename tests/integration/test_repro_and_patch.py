@@ -77,7 +77,8 @@ async def test_simulated_result_never_advances_workflow(api, session, lab_db, tm
     runs = [RunOutcome(run_index=i, http_status=500, exception_type="KeyError", top_frame_function="build_order_view",
                        duration_ms=10) for i in range(3)]
     simulated = RunnerResult(execution_mode="simulated", status="succeeded", runs=runs,
-                             environment=EnvironmentReport(source_commit="x" * 40, image_digest="simulated", runner_version="t"))
+                             environment=EnvironmentReport(source_commit=job.payload["manifest"]["source_commit"],
+                                                           image_digest="simulated", runner_version="t"))
     await RESULT_HOOKS["repro.run"](session, job, simulated, None)
     await session.commit()
     repro = await session.get(Reproduction, uuid.UUID(r.json()["resource_id"]))
@@ -93,9 +94,12 @@ async def test_reproduction_classification_logic(api, session, lab_db, tmp_path,
     r = await api.post(f"/api/v1/incidents/{inc['id']}/reproductions", json={},
                        headers={**AUTH["operator"], "Idempotency-Key": "repro-0000003"})
     job = await session.get(Job, uuid.UUID(r.json()["job_id"]))
-    flaky = [RunOutcome(run_index=0, http_status=500, exception_type="KeyError", top_frame_function="build_order_view", duration_ms=1),
-             RunOutcome(run_index=1, http_status=200, duration_ms=1)]
-    await RESULT_HOOKS["repro.run"](session, job, RunnerResult(execution_mode="real", status="succeeded", runs=flaky), None)
+    hit = RunOutcome(run_index=0, http_status=500, exception_type="KeyError", top_frame_function="build_order_view", duration_ms=1)
+    flaky = [hit, RunOutcome(run_index=1, http_status=200, duration_ms=1), RunOutcome(run_index=2, http_status=200, duration_ms=1)]
+    env = EnvironmentReport(source_commit=job.payload["manifest"]["source_commit"], image_digest="sha256:" + "a" * 64,
+                            runner_version="t")
+    await RESULT_HOOKS["repro.run"](session, job, RunnerResult(execution_mode="real", status="succeeded", runs=flaky,
+                                                               environment=env), None)
     repro = await session.get(Reproduction, uuid.UUID(r.json()["resource_id"]))
     assert repro.result == "flaky"
     incident = await session.get(Incident, uuid.UUID(inc["id"]))
@@ -155,3 +159,27 @@ async def test_patch_generation_requires_model(api, session, lab_db, tmp_path, m
     inc, diag, *_ = await diagnosed(api, session, lab_db, tmp_path, monkeypatch, settings)
     r = await api.post(f"/api/v1/diagnoses/{diag['id']}/patches", headers={**AUTH["operator"], "Idempotency-Key": "patch-nomodel-1"})
     assert r.status_code == 409 and r.json()["error"]["code"] == "model_unavailable"
+
+
+async def test_reproduction_fails_closed_on_missing_runs_or_environment(api, session, lab_db, tmp_path, monkeypatch,
+                                                                         settings) -> None:
+    """A real report must contain exactly manifest.runs replays and prove the manifest commit."""
+    inc, diag, *_ = await diagnosed(api, session, lab_db, tmp_path, monkeypatch, settings)
+    hit = [RunOutcome(run_index=i, http_status=500, exception_type="KeyError", top_frame_function="build_order_view",
+                      duration_ms=1) for i in range(3)]
+    cases = []
+    for key, runs, with_env in (("repro-fc-01", hit[:1], True), ("repro-fc-02", [], True), ("repro-fc-03", hit, False),
+                                ("repro-fc-04", [hit[0], hit[0], hit[2]], True)):
+        r = await api.post(f"/api/v1/incidents/{inc['id']}/reproductions", json={},
+                           headers={**AUTH["operator"], "Idempotency-Key": key})
+        job = await session.get(Job, uuid.UUID(r.json()["job_id"]))
+        env = EnvironmentReport(source_commit=job.payload["manifest"]["source_commit"], image_digest="sha256:" + "a" * 64,
+                                runner_version="t") if with_env else None
+        await RESULT_HOOKS["repro.run"](session, job, RunnerResult(execution_mode="real", status="succeeded", runs=runs,
+                                                                   environment=env), None)
+        await session.commit()  # release row locks before the next API request
+        cases.append(await session.get(Reproduction, uuid.UUID(r.json()["resource_id"])))
+    assert [c.result for c in cases] == ["inconclusive"] * 4
+    incident = await session.get(Incident, uuid.UUID(inc["id"]))
+    await session.refresh(incident)
+    assert incident.workflow_status == "investigating"

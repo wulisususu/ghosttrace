@@ -207,7 +207,8 @@ class TestRunReport(_Strict):
 
 class EnvironmentReport(_Strict):
     source_commit: str
-    image_digest: str
+    image_digest: str  # image the (patched) build ran in
+    baseline_image_digest: str | None = None  # verify.run: image of the unpatched baseline track
     lock_digest: str | None = None
     resource_limits: dict[str, str] = Field(default_factory=dict)
     network: Literal["none", "internal"] = "internal"

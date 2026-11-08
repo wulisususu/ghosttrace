@@ -74,6 +74,13 @@
   选项注入、空/过宽白名单）；CI 新增独立步骤显式运行该文件与上述两项测试，出现 skipped/deselected 即失败。
 - 复现方式：在 `$HOME` 下全新克隆仓库，修复前两项测试失败（与远端一致），修复后通过。修复后远端 CI（`d8cd894`，[run 42493717252](https://github.com/wulisususu/ghosttrace/actions/runs/42493717252)）：backend、web、dependency-audit 三个作业全部成功；`pytest` **309 passed**，沙箱挂载策略步骤 **22 passed**（在 `/home/runner/work/ghosttrace/ghosttrace` 检出下执行，无跳过），dry run 输出 NOT_RUN（按设计），密钥扫描 419 个文件 0 发现。
 
+### 3.2 P0 修复：验证判定 fail closed（2026-11-08）
+
+外部评审指出：回放为空时 `verdict()` 跳过回放校验，三份绿色报告即可得到 `PASSED`，真实模式下写成 `verified=True`。
+已修复为：回放次数必须等于 Manifest 约定（两轨索引精确）、before 每次匹配故障签名、after 每次不匹配、三份报告执行了所选测试、
+环境证明完整（基线提交、两个镜像 sha256 digest、锁摘要一致、资源限制、Runner 版本）；任一缺失返回 `INCONCLUSIVE`。复现分类同样要求精确次数与环境。
+本地 318 passed（`/opt` 与 `$HOME` 全新克隆两处）；远端 CI 结果以推送后的运行为准。细节见 `development-progress.md`。
+
 测试隔离说明：Mock/Fake 只用于隔离外部依赖——模型厂商（`httpx.MockTransport`）、LayerTrace 在线实例（以其 vendored 响应模型构造）、Docker（模拟 Runner 与 subprocess 记录器）。模拟结果在数据库、API、UI 中均标为 `simulated`，永远不能被批准。
 
 ## 4. 扫描发现与处理

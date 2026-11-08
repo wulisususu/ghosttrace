@@ -43,6 +43,11 @@ class SandboxLimits:
     pids: int = 256
     tmpfs_size: str = "64m"
 
+    def report(self) -> dict[str, str]:
+        """The limits actually applied, as reported in EnvironmentReport (string values)."""
+
+        return {"cpus": self.cpus, "memory": self.memory, "pids": str(self.pids), "tmpfs_size": self.tmpfs_size}
+
 
 # --------------------------------------------------------------------------- bind-mount policy
 # Host paths are judged after normalisation (absolute, symlinks resolved), never by raw string
@@ -355,7 +360,7 @@ class DockerLabExecutor:
             finally:
                 await self._teardown(stack)
             env = EnvironmentReport(source_commit=m["source_commit"], image_digest=await self._image_digest(tag),
-                                    lock_digest=m.get("lock_digest"), resource_limits=self.limits.__dict__ | {},
+                                    lock_digest=m.get("lock_digest"), resource_limits=self.limits.report(),
                                     network="internal", runner_version=ctx.runner_version)
             return RunnerResult(execution_mode="real", status="succeeded", environment=env, runs=runs)
         if job.kind == "verify.run":
@@ -391,7 +396,8 @@ class DockerLabExecutor:
             finally:
                 await self._teardown(after_stack)
             env = EnvironmentReport(source_commit=p["baseline_sha"], image_digest=await self._image_digest(patched_tag),
-                                    lock_digest=m.get("lock_digest"), resource_limits=dict(p.get("resource_limits") or {}),
+                                    baseline_image_digest=await self._image_digest(base_tag),
+                                    lock_digest=m.get("lock_digest"), resource_limits=self.limits.report(),
                                     network="internal", runner_version=ctx.runner_version)
             return RunnerResult(execution_mode="real", status="succeeded", environment=env,
                                 runs=before_runs + after_runs, before=before, after=after, regression=regression)

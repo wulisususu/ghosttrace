@@ -7,55 +7,138 @@ from ghosttrace.runner.executors.docker import (
     hardened_run_args,
     parse_pytest_summary,
 )
-from ghosttrace.runner.protocol import FailureSignature, RunnerResult, RunOutcome, TestRunReport
-from ghosttrace.verification.service import verdict
+from ghosttrace.runner.protocol import (
+    EnvironmentReport,
+    FailureSignature,
+    RunnerResult,
+    RunOutcome,
+    TestRunReport,
+    TestSelection,
+)
+from ghosttrace.verification.service import VerificationExpectation, verdict
 
 SIG = FailureSignature(exception_type="KeyError", http_status=500, top_frame_function="build_order_view")
+SHA = "a" * 40
+LOCK = "sha256:" + "1" * 64
+TESTS = TestSelection(failure_test="faults/GT-F001/test_failure.py", verification_test="faults/GT-F001/test_fixed.py",
+                      regression_suite=["regression/test_orders.py", "regression/test_refunds.py"])
+EXP = VerificationExpectation(signature=SIG, runs=3, baseline_sha=SHA, lock_digest=LOCK, tests=TESTS)
 
 
-def report(ok: bool) -> TestRunReport:
-    return TestRunReport(selection=["t"], exit_code=0 if ok else 1, passed=2 if ok else 0, failed=0 if ok else 1,
+def report(ok: bool, selection: list[str]) -> TestRunReport:
+    return TestRunReport(selection=selection, exit_code=0 if ok else 1, passed=2 if ok else 0, failed=0 if ok else 1,
                          errors=0, skipped=0, duration_ms=1)
 
 
-def runs(before_fail: int, after_fail: int, n: int = 3) -> list[RunOutcome]:
+def runs(before_fail: int, after_fail: int, n: int = 3, n_after: int | None = None) -> list[RunOutcome]:
     out = [RunOutcome(run_index=i, http_status=500 if i < before_fail else 200,
                       exception_type="KeyError" if i < before_fail else None,
                       top_frame_function="build_order_view" if i < before_fail else None, duration_ms=1) for i in range(n)]
     out += [RunOutcome(run_index=100 + i, http_status=500 if i < after_fail else 200,
                        exception_type="KeyError" if i < after_fail else None,
-                       top_frame_function="build_order_view" if i < after_fail else None, duration_ms=1) for i in range(n)]
+                       top_frame_function="build_order_view" if i < after_fail else None, duration_ms=1)
+            for i in range(n if n_after is None else n_after)]
     return out
 
 
+def env(**kw) -> EnvironmentReport:  # type: ignore[no-untyped-def]
+    base = dict(source_commit=SHA, image_digest="sha256:" + "b" * 64, baseline_image_digest="sha256:" + "c" * 64,
+                lock_digest=LOCK, resource_limits={"cpus": "1", "memory": "768m", "pids": "256"}, runner_version="0.1")
+    base.update(kw)
+    return EnvironmentReport(**base)
+
+
 def result(**kw) -> RunnerResult:  # type: ignore[no-untyped-def]
-    base = dict(execution_mode="real", status="succeeded", runs=runs(3, 0), before=report(True), after=report(True),
-                regression=report(True))
+    base = dict(execution_mode="real", status="succeeded", runs=runs(3, 0),
+                before=report(True, ["/checks/" + TESTS.failure_test]),
+                after=report(True, ["/checks/" + TESTS.verification_test]),
+                regression=report(True, ["/checks/" + t for t in TESTS.regression_suite]), environment=env())
     base.update(kw)
     return RunnerResult(**base)
 
 
 def test_passed_requires_everything() -> None:
-    assert verdict(result(), SIG)[0] == "PASSED"
+    outcome, reasons, facts = verdict(result(), EXP)
+    assert (outcome, reasons, facts["evidence_gaps"]) == ("PASSED", [], [])
+
+
+def test_p0_empty_replays_with_green_reports_is_never_passed() -> None:
+    """The reported P0: no replays at all + three green reports + succeeded + real."""
+
+    outcome, reasons, _ = verdict(result(runs=[]), EXP)
+    assert outcome == "INCONCLUSIVE"
+    assert any("baseline replays" in r for r in reasons) and any("patched replays" in r for r in reasons)
+    assert verdict(result(runs=[], environment=None), EXP)[0] == "INCONCLUSIVE"
+
+
+def test_only_one_track_replayed_is_inconclusive() -> None:
+    assert verdict(result(runs=runs(3, 0, n_after=0)), EXP)[0] == "INCONCLUSIVE"   # no after replays
+    assert verdict(result(runs=runs(3, 0)[3:]), EXP)[0] == "INCONCLUSIVE"           # no before replays
+
+
+def test_replay_count_must_equal_manifest_runs() -> None:
+    assert verdict(result(runs=runs(2, 0, n=2)), EXP)[0] == "INCONCLUSIVE"          # 2 of 3 per track
+    assert verdict(result(runs=runs(4, 0, n=4)), EXP)[0] == "INCONCLUSIVE"          # extra runs
+    assert verdict(result(runs=runs(3, 0, n_after=2)), EXP)[0] == "INCONCLUSIVE"
+    dup = runs(3, 0)
+    dup[1] = dup[0]                                                                   # duplicate index 0
+    assert verdict(result(runs=dup), EXP)[0] == "INCONCLUSIVE"
+
+
+def test_missing_environment_proof_is_inconclusive() -> None:
+    for broken in (None, env(source_commit="d" * 40), env(image_digest="unknown"), env(baseline_image_digest=None),
+                   env(lock_digest=None), env(lock_digest="sha256:" + "9" * 64), env(resource_limits={}),
+                   env(runner_version="")):
+        assert verdict(result(environment=broken), EXP)[0] == "INCONCLUSIVE", broken
+
+
+def test_manifest_without_lock_digest_cannot_prove_comparable_environment() -> None:
+    exp = VerificationExpectation(signature=SIG, runs=3, baseline_sha=SHA, lock_digest=None, tests=TESTS)
+    assert verdict(result(environment=env(lock_digest=None)), exp)[0] == "INCONCLUSIVE"
+
+
+def test_reports_must_be_present_and_run_the_selected_tests() -> None:
+    for field in ("before", "after", "regression"):
+        assert verdict(result(**{field: None}), EXP)[0] == "INCONCLUSIVE", field
+    assert verdict(result(after=report(True, ["/checks/other_test.py"])), EXP)[0] == "INCONCLUSIVE"
+    assert verdict(result(regression=report(True, ["/checks/regression/test_orders.py"])), EXP)[0] == "INCONCLUSIVE"
+
+
+def test_vague_signature_or_empty_regression_selection_is_inconclusive() -> None:
+    vague = VerificationExpectation(signature=FailureSignature(top_frame_function="build_order_view"), runs=3,
+                                    baseline_sha=SHA, lock_digest=LOCK, tests=TESTS)
+    assert verdict(result(), vague)[0] == "INCONCLUSIVE"
+    no_reg = VerificationExpectation(signature=SIG, runs=3, baseline_sha=SHA, lock_digest=LOCK,
+                                     # the protocol already rejects this; model_construct checks the verdict's own guard
+                                     tests=TestSelection.model_construct(failure_test=TESTS.failure_test,
+                                                         verification_test=TESTS.verification_test, regression_suite=[]))
+    assert verdict(result(regression=report(True, [])), no_reg)[0] == "INCONCLUSIVE"
 
 
 def test_fix_not_proven_without_before_failure() -> None:
-    assert verdict(result(before=report(False)), SIG)[0] == "INCONCLUSIVE"
-    assert verdict(result(runs=runs(0, 0)), SIG)[0] == "INCONCLUSIVE"
+    assert verdict(result(before=report(False, ["/checks/" + TESTS.failure_test])), EXP)[0] == "INCONCLUSIVE"
+    assert verdict(result(runs=runs(0, 0)), EXP)[0] == "INCONCLUSIVE"
 
 
 def test_failed_when_after_or_regression_fail() -> None:
-    assert verdict(result(after=report(False)), SIG)[0] == "FAILED"
-    assert verdict(result(regression=report(False)), SIG)[0] == "FAILED"
-    assert verdict(result(runs=runs(3, 3)), SIG)[0] == "FAILED"
+    assert verdict(result(after=report(False, ["/checks/" + TESTS.verification_test])), EXP)[0] == "FAILED"
+    assert verdict(result(regression=report(False, ["/checks/" + t for t in TESTS.regression_suite])), EXP)[0] == "FAILED"
+    assert verdict(result(runs=runs(3, 3)), EXP)[0] == "FAILED"
 
 
-def test_flaky_and_blocked_and_missing_regression() -> None:
-    assert verdict(result(runs=runs(2, 0)), SIG)[0] == "FLAKY"
-    assert verdict(result(runs=runs(3, 1)), SIG)[0] == "FLAKY"
-    assert verdict(result(status="failed", error={"code": "x"}), SIG)[0] == "BLOCKED"
-    assert verdict(result(side_effects={"blocking": True}), SIG)[0] == "BLOCKED"
-    assert verdict(result(regression=None), SIG)[0] == "INCONCLUSIVE"
+def test_flaky_and_blocked() -> None:
+    assert verdict(result(runs=runs(2, 0)), EXP)[0] == "FLAKY"
+    assert verdict(result(runs=runs(3, 1)), EXP)[0] == "FLAKY"
+    assert verdict(result(status="failed", error={"code": "x"}), EXP)[0] == "BLOCKED"
+    assert verdict(result(side_effects={"blocking": True}), EXP)[0] == "BLOCKED"
+
+
+def test_simulated_results_need_the_same_evidence() -> None:
+    sim_env = env(image_digest="simulated", baseline_image_digest="simulated")
+    assert verdict(result(execution_mode="simulated", environment=sim_env), EXP)[0] == "PASSED"
+    assert verdict(result(execution_mode="simulated", environment=sim_env, runs=[]), EXP)[0] == "INCONCLUSIVE"
+    # a real run may not use the simulated placeholder digest
+    assert verdict(result(environment=sim_env), EXP)[0] == "INCONCLUSIVE"
 
 
 def test_hardened_docker_args() -> None:

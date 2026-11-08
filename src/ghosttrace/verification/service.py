@@ -9,7 +9,10 @@
      and the replay no longer matches the signature,
   3. the frozen regression suite (taken from the baseline commit) passes,
   4. no side effects / security block were reported,
-  5. before and after ran in a comparable environment (same image/lock).
+  5. before and after ran in a comparable environment (same baseline commit and lock,
+     both image digests, resource limits and runner version reported),
+and the runner returned exactly ``manifest.runs`` replays per track. Any missing
+evidence is INCONCLUSIVE, never PASSED (``evidence_gaps``).
 Otherwise: FAILED, BLOCKED, FLAKY or INCONCLUSIVE. Simulated runs are recorded
 with ``execution_mode=simulated`` and can never be ``verified`` (also enforced
 by a database CHECK constraint).
@@ -17,7 +20,9 @@ by a database CHECK constraint).
 
 from __future__ import annotations
 
+import re
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -39,7 +44,13 @@ from ghosttrace.reproduction.manifest import digest
 from ghosttrace.reproduction.scenarios import load_scenarios
 from ghosttrace.reproduction.service import matches
 from ghosttrace.runner.dispatch import RunnerDispatcher, on_result
-from ghosttrace.runner.protocol import FailureSignature, RunnerResult, TestRunReport, TestSelection
+from ghosttrace.runner.protocol import (
+    FailureSignature,
+    RunnerResult,
+    RunOutcome,
+    TestRunReport,
+    TestSelection,
+)
 
 
 class VerificationRefused(ValueError):
@@ -52,40 +63,142 @@ def _ok(report: TestRunReport | None) -> bool:
     return bool(report and report.exit_code == 0 and report.failed == 0 and report.errors == 0 and report.passed > 0)
 
 
-def verdict(result: RunnerResult, signature: FailureSignature) -> tuple[str, list[str], dict[str, Any]]:
-    """Pure verdict function (unit-testable). Returns (result, reasons, facts)."""
+AFTER_RUN_OFFSET = 100  # runners number post-patch replays from 100 (manifest.runs <= 10)
+_IMAGE_DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
+_REQUIRED_LIMITS = ("cpus", "memory", "pids")
 
-    reasons: list[str] = []
+
+@dataclass(frozen=True)
+class VerificationExpectation:
+    """What the verification job asked for; the runner's result must prove every part of it."""
+
+    signature: FailureSignature
+    runs: int
+    baseline_sha: str
+    lock_digest: str | None
+    tests: TestSelection
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> VerificationExpectation:
+        manifest = payload["manifest"]
+        return cls(signature=FailureSignature.model_validate(manifest["expected_failure"]), runs=int(manifest["runs"]),
+                   baseline_sha=str(payload["baseline_sha"]), lock_digest=manifest.get("lock_digest"),
+                   tests=TestSelection.model_validate(payload["tests"]))
+
+
+def signature_is_specific(sig: FailureSignature) -> bool:
+    """A signature with no status and no exception type matches every run and proves nothing."""
+
+    return sig.http_status is not None or sig.exception_type is not None
+
+
+def _selected(report: TestRunReport, test: str) -> bool:
+    return any(item == test or item.endswith("/" + test) for item in report.selection)
+
+
+def _replay_gaps(runs: list[RunOutcome], expected: int, offset: int, label: str) -> list[str]:
+    indices = [r.run_index for r in runs]
+    want = list(range(offset, offset + expected))
+    if sorted(indices) != want:
+        return [f"{label} replays: expected exactly {expected} runs with indices {want[0]}..{want[-1]}, "
+                f"got {len(indices)} ({sorted(indices)[:12]})"]
+    return []
+
+
+def _environment_gaps(result: RunnerResult, exp: VerificationExpectation) -> list[str]:
+    env = result.environment
+    if env is None:
+        return ["no execution environment report"]
+    gaps: list[str] = []
+    if env.source_commit != exp.baseline_sha:
+        gaps.append(f"environment source_commit {env.source_commit[:12]} is not the patch baseline {exp.baseline_sha[:12]}")
+    simulated = result.execution_mode == "simulated"
+    for name, value in (("patched image", env.image_digest), ("baseline image", env.baseline_image_digest)):
+        if not value or not (_IMAGE_DIGEST.fullmatch(value) or (simulated and value == "simulated")):
+            gaps.append(f"{name} digest missing or not a sha256 image id")
+    if exp.lock_digest is None and not simulated:
+        gaps.append("manifest has no dependency lock digest; environments cannot be shown comparable")
+    elif env.lock_digest != exp.lock_digest:
+        gaps.append("environment lock digest differs from the reproduction manifest")
+    missing_limits = [k for k in _REQUIRED_LIMITS if not env.resource_limits.get(k)]
+    if missing_limits:
+        gaps.append(f"resource limits not reported: {missing_limits}")
+    if not env.runner_version:
+        gaps.append("runner version not reported")
+    return gaps
+
+
+def evidence_gaps(result: RunnerResult, exp: VerificationExpectation) -> list[str]:
+    """Every missing or mismatched piece of evidence. Any gap means INCONCLUSIVE, never PASSED."""
+
+    gaps: list[str] = []
+    if not signature_is_specific(exp.signature):
+        gaps.append("failure signature has neither HTTP status nor exception type")
+    if not exp.tests.regression_suite:
+        gaps.append("no frozen regression suite selected")
+    before_runs = [r for r in result.runs if r.run_index < AFTER_RUN_OFFSET]
+    after_runs = [r for r in result.runs if r.run_index >= AFTER_RUN_OFFSET]
+    gaps += _replay_gaps(before_runs, exp.runs, 0, "baseline")
+    gaps += _replay_gaps(after_runs, exp.runs, AFTER_RUN_OFFSET, "patched")
+    for label, report, wanted in (("baseline failure test", result.before, [exp.tests.failure_test]),
+                                  ("patched verification test", result.after, [exp.tests.verification_test]),
+                                  ("regression suite", result.regression, list(exp.tests.regression_suite))):
+        if report is None:
+            gaps.append(f"{label} report missing")
+            continue
+        not_run = [t for t in wanted if not _selected(report, t)]
+        if not_run:
+            gaps.append(f"{label} did not run the selected tests {not_run[:5]}")
+    gaps += _environment_gaps(result, exp)
+    return gaps
+
+
+def verdict(result: RunnerResult, expectation: VerificationExpectation) -> tuple[str, list[str], dict[str, Any]]:
+    """Pure verdict function (unit-testable). Returns (result, reasons, facts).
+
+    Fail closed: PASSED needs the exact number of baseline replays all matching the failure
+    signature, the exact number of patched replays none matching it, the three test reports for
+    the selected tests, and a complete environment proof. Any missing evidence is INCONCLUSIVE.
+    """
+
+    signature = expectation.signature
     if result.status != "succeeded":
         return "BLOCKED", [f"runner reported failure: {(result.error or {}).get('code', 'unknown')}"], {}
     before_present = _ok(result.before)
     after_ok = _ok(result.after)
     regression_ok = _ok(result.regression)
     replays = list(result.runs)
-    after_runs = [r for r in replays if r.run_index >= 100]  # runner numbers post-patch replays from 100
-    before_runs = [r for r in replays if r.run_index < 100]
+    after_runs = [r for r in replays if r.run_index >= AFTER_RUN_OFFSET]
+    before_runs = [r for r in replays if r.run_index < AFTER_RUN_OFFSET]
     still_failing = [r for r in after_runs if matches(r, signature)]
     before_matching = [r for r in before_runs if matches(r, signature)]
+    gaps = evidence_gaps(result, expectation)
     facts = {"before_failure_present": before_present, "after_verification_passed": after_ok,
-             "regression_passed": regression_ok, "after_replays_still_failing": len(still_failing),
-             "before_replays_matching": len(before_matching), "side_effects": result.side_effects}
+             "regression_passed": regression_ok, "expected_runs_per_track": expectation.runs,
+             "before_replays": len(before_runs), "before_replays_matching": len(before_matching),
+             "after_replays": len(after_runs), "after_replays_still_failing": len(still_failing),
+             "evidence_gaps": gaps, "side_effects": result.side_effects}
     if result.side_effects.get("blocking"):
         return "BLOCKED", ["side effects or security block reported by the runner"], facts
-    if not before_present or (before_runs and not before_matching):
-        reasons.append("the failure was not present on the unpatched baseline; the fix cannot be proven")
-        return "INCONCLUSIVE", reasons, facts
-    if before_runs and 0 < len(before_matching) < len(before_runs):
+    if gaps:
+        return "INCONCLUSIVE", ["required verification evidence is missing or does not match the job", *gaps], facts
+    if not before_present or not before_matching:
+        return "INCONCLUSIVE", ["the failure was not present on the unpatched baseline; the fix cannot be proven"], facts
+    if len(before_matching) < len(before_runs):
         return "FLAKY", ["the baseline failure did not reproduce in every run"], facts
     if still_failing and len(still_failing) < len(after_runs):
         return "FLAKY", ["the patched build still failed in some runs"], facts
+    reasons: list[str] = []
     if not after_ok or still_failing:
         reasons.append("the patched build still fails the verification test or replay")
-    if result.regression is None:
-        return "INCONCLUSIVE", ["independent regression suite was not run"], facts
     if not regression_ok:
         reasons.append("frozen regression suite failed")
     if reasons:
         return "FAILED", reasons, facts
+    # Final guard: the PASSED facts must hold exactly (defence against future edits above).
+    if not (len(before_matching) == len(before_runs) == expectation.runs and not still_failing
+            and len(after_runs) == expectation.runs and after_ok and regression_ok and before_present):
+        return "INCONCLUSIVE", ["internal consistency check failed"], facts
     return "PASSED", [], facts
 
 
@@ -150,8 +263,7 @@ async def apply_verification_result(session: AsyncSession, job: Job, result: Run
         run.status, run.result, run.verified = "completed", "BLOCKED", False
         run.reasons = [f"runner job {job.status}: {(error or {}).get('code', 'unknown')}"]
     else:
-        signature = FailureSignature.model_validate(job.payload["manifest"]["expected_failure"])
-        outcome, reasons, facts = verdict(result, signature)
+        outcome, reasons, facts = verdict(result, VerificationExpectation.from_payload(job.payload))
         run.execution_mode = result.execution_mode
         run.result = outcome
         run.verified = outcome == "PASSED" and result.execution_mode == "real"

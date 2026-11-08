@@ -25,8 +25,10 @@ class FakeLabExecutor:
         self.behaviour = behaviour or {}
         self.delay_seconds = delay_seconds
 
-    def _env(self, sha: str, ctx: ExecutionContext) -> EnvironmentReport:
-        return EnvironmentReport(source_commit=sha, image_digest="simulated", lock_digest=None,
+    def _env(self, sha: str, ctx: ExecutionContext, lock_digest: str | None = None,
+             baseline_image: str | None = None) -> EnvironmentReport:
+        return EnvironmentReport(source_commit=sha, image_digest="simulated", baseline_image_digest=baseline_image,
+                                 lock_digest=lock_digest,
                                  resource_limits={"cpus": "1", "memory": "768m", "pids": "256"},
                                  network="internal", runner_version=ctx.runner_version)
 
@@ -47,18 +49,21 @@ class FakeLabExecutor:
                                duration_ms=12, log_excerpt="simulated replay") for i in range(n)]
             await ctx.upload_artifact("replay_log", "replay.json", json.dumps([r.model_dump() for r in runs]).encode())
             return RunnerResult(execution_mode="simulated", status="succeeded",
-                                environment=self._env(p["manifest"]["source_commit"], ctx), runs=runs)
+                                environment=self._env(p["manifest"]["source_commit"], ctx,
+                                                      p["manifest"].get("lock_digest")), runs=runs)
         if job.kind == "verify.run":
             sig = p["manifest"]["expected_failure"]
+            n = int(p["manifest"]["runs"])
             before = [RunOutcome(run_index=i, http_status=sig.get("http_status"), exception_type=sig.get("exception_type"),
-                                 top_frame_function=sig.get("top_frame_function"), duration_ms=10) for i in range(3)]
+                                 top_frame_function=sig.get("top_frame_function"), duration_ms=10) for i in range(n)]
             after_fail = mode == "after_fails"
             after = [RunOutcome(run_index=100 + i, http_status=sig.get("http_status") if after_fail else 200,
                                 exception_type=sig.get("exception_type") if after_fail else None, duration_ms=9)
-                     for i in range(3)]
+                     for i in range(n)]
             tests = p["tests"]
             return RunnerResult(
-                execution_mode="simulated", status="succeeded", environment=self._env(p["baseline_sha"], ctx),
+                execution_mode="simulated", status="succeeded",
+                environment=self._env(p["baseline_sha"], ctx, p["manifest"].get("lock_digest"), "simulated"),
                 runs=before + after,
                 before=TestRunReport(selection=[tests["failure_test"]], exit_code=0, passed=1, failed=0, errors=0,
                                      skipped=0, duration_ms=50),

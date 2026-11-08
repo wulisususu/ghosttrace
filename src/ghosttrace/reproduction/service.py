@@ -34,9 +34,13 @@ def matches(run: RunOutcome, sig: FailureSignature) -> bool:
     return all(checks)
 
 
-def classify(runs: list[RunOutcome], sig: FailureSignature) -> str:
-    if not runs:
+def classify(runs: list[RunOutcome], sig: FailureSignature, expected_runs: int) -> str:
+    """Fail closed: exactly ``expected_runs`` replays (indices 0..n-1) and a specific signature."""
+
+    if not runs or sorted(r.run_index for r in runs) != list(range(expected_runs)):
         return "inconclusive"
+    if sig.http_status is None and sig.exception_type is None:
+        return "inconclusive"  # a signature that matches every run proves nothing
     hits = sum(1 for r in runs if matches(r, sig))
     if hits == len(runs):
         return "reproduced"
@@ -98,7 +102,10 @@ async def apply_reproduction_result(session: AsyncSession, job: Job, result: Run
     repro.execution_mode = result.execution_mode
     repro.runs = [r.model_dump(mode="json") for r in result.runs]
     repro.environment_digest = digest(result.environment.model_dump(mode="json")) if result.environment else None
-    repro.result = classify(list(result.runs), sig)
+    repro.result = classify(list(result.runs), sig, int(repro.manifest["runs"]))
+    env = result.environment
+    if repro.result == "reproduced" and (env is None or env.source_commit != repro.manifest["source_commit"]):
+        repro.result = "inconclusive"  # no proof the replays ran the manifest's commit
     repro.status = "completed"
     await chain.append(session, actor_id="ghosttrace:runner", action="reproduction.completed", entity_type="reproduction",
                        entity_id=repro.id, decision=repro.result,

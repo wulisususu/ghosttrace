@@ -39,17 +39,32 @@ def lab_db(pg_server) -> str:  # type: ignore[no-untyped-def]
     return pg_server.create_database("gt_approval_lab")
 
 
-def ok(n: int) -> TestRunReport:
-    return TestRunReport(selection=["t"], exit_code=0, passed=n, failed=0, errors=0, skipped=0, duration_ms=5)
+def ok(n: int, selection: list[str]) -> TestRunReport:
+    return TestRunReport(selection=selection, exit_code=0, passed=n, failed=0, errors=0, skipped=0, duration_ms=5)
 
 
-def real_verified_result(sha: str) -> RunnerResult:
+def real_replays(n: int = 3) -> list[RunOutcome]:
     before = [RunOutcome(run_index=i, http_status=500, exception_type="KeyError", top_frame_function="build_order_view",
-                         duration_ms=5) for i in range(3)]
-    after = [RunOutcome(run_index=100 + i, http_status=200, duration_ms=5) for i in range(3)]
-    return RunnerResult(execution_mode="real", status="succeeded", runs=before + after, before=ok(1), after=ok(2),
-                        regression=ok(5), environment=EnvironmentReport(source_commit=sha, image_digest="sha256:" + "a" * 64,
-                                                                       runner_version="test"))
+                         duration_ms=5) for i in range(n)]
+    after = [RunOutcome(run_index=100 + i, http_status=200, duration_ms=5) for i in range(n)]
+    return before + after
+
+
+def real_env(sha: str, lock: str | None) -> EnvironmentReport:
+    return EnvironmentReport(source_commit=sha, image_digest="sha256:" + "a" * 64,
+                             baseline_image_digest="sha256:" + "b" * 64, lock_digest=lock,
+                             resource_limits={"cpus": "1", "memory": "768m", "pids": "256"}, runner_version="test")
+
+
+def real_verified_result(payload: dict) -> RunnerResult:  # type: ignore[type-arg]
+    """A complete real verify.run result for exactly what the job asked (counts, tests, commit, lock)."""
+
+    tests, manifest = payload["tests"], payload["manifest"]
+    return RunnerResult(execution_mode="real", status="succeeded", runs=real_replays(int(manifest["runs"])),
+                        before=ok(1, ["/checks/" + tests["failure_test"]]),
+                        after=ok(2, ["/checks/" + tests["verification_test"]]),
+                        regression=ok(5, ["/checks/" + t for t in tests["regression_suite"]]),
+                        environment=real_env(payload["baseline_sha"], manifest.get("lock_digest")))
 
 
 async def verified_patch(api, session, lab_db, tmp_path, monkeypatch, settings):  # type: ignore[no-untyped-def]
@@ -57,14 +72,16 @@ async def verified_patch(api, session, lab_db, tmp_path, monkeypatch, settings):
     repro = await api.post(f"/api/v1/incidents/{inc['id']}/reproductions", json={},
                            headers={**AUTH["operator"], "Idempotency-Key": f"rp-{uuid.uuid4().hex[:10]}"})
     rjob = await session.get(Job, uuid.UUID(repro.json()["job_id"]))
-    real_repro = RunnerResult(execution_mode="real", status="succeeded", runs=real_verified_result(faulty).runs[:3])
+    manifest = rjob.payload["manifest"]
+    real_repro = RunnerResult(execution_mode="real", status="succeeded", runs=real_replays(int(manifest["runs"]))[:int(manifest["runs"])],
+                              environment=real_env(manifest["source_commit"], manifest.get("lock_digest")))
     await RESULT_HOOKS["repro.run"](session, rjob, real_repro, None)
     await session.commit()
     patch = (await api.post(f"/api/v1/diagnoses/{diag['id']}/patches/manual", headers=AUTH["operator"],
                             json={"diff": FIX, "rationale": "reviewed fix"})).json()
     v = await api.post(f"/api/v1/patches/{patch['id']}/verifications", headers={**AUTH["operator"], "Idempotency-Key": f"vf-{uuid.uuid4().hex[:10]}"})
     vjob = await session.get(Job, uuid.UUID(v.json()["job_id"]))
-    await RESULT_HOOKS["verify.run"](session, vjob, real_verified_result(faulty), None)
+    await RESULT_HOOKS["verify.run"](session, vjob, real_verified_result(vjob.payload), None)
     await session.commit()
     return inc, patch, repo, faulty
 

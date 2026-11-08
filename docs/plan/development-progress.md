@@ -385,3 +385,24 @@ Evidence-based log. Test counts come from actual runs in this environment
 - 结果：`/opt` 检出 309 PASS / 0 FAIL / 0 SKIP；`$HOME` 下全新克隆 + `uv sync --locked` 按 CI 步骤逐条执行：ruff、mypy、309 PASS、
   沙箱步骤 22 PASS、台账、dry run（退出码 2）、密钥扫描（418 文件 0 发现）全部通过。修复前在同一克隆中复现出与远端相同的 2 项失败。
 - 远端 CI（`d8cd894`，[run 42493717252](https://github.com/wulisususu/ghosttrace/actions/runs/42493717252)）：**PASS**——backend / web / dependency-audit 全部成功；309 passed，沙箱步骤 22 passed（`/home/runner` 检出，无跳过）。
+
+## P0 修复：验证判定在证据缺失时不得为 PASSED（2026-11-08）
+
+- 问题（外部评审）：`verification.service.verdict()` 对回放采用条件判断，`runs=[]` 时 before/after 回放校验都被跳过；
+  Runner 只要返回三份绿色测试报告 + `status=succeeded` + `execution_mode=real`，就会得到 `PASSED` 并写成 `verified=True`。
+  `RunnerResult` 协议允许回放与环境为空，判定也没有核对环境。复现侧 `classify()` 同样只看「返回了几次」：1 次命中即 `reproduced`。
+- 修复（fail closed，任一证据缺失 → `INCONCLUSIVE`）：
+  - `VerificationExpectation.from_payload`：判定以作业本身的要求为准（Manifest `runs`、基线 SHA、锁摘要、测试选择、故障签名）。
+  - `evidence_gaps()`：before 回放索引必须恰为 `0..runs-1`、after 恰为 `100..100+runs-1`（不多、不少、不重复）；
+    三份测试报告必须存在且执行了所选测试（回归集逐项覆盖）；故障签名必须含 HTTP 状态或异常类型；
+    环境证明：`source_commit == baseline_sha`，基线与补丁两个镜像 digest 均为 `sha256:<64hex>`（模拟模式只允许占位符 `simulated`，真实模式不允许），
+    锁摘要与 Manifest 相同（Manifest 无锁摘要时真实模式不可比，INCONCLUSIVE），资源限制 cpus/memory/pids 与 Runner 版本必须上报。
+  - before 每次匹配签名、after 每次都不匹配才可能 PASSED；部分匹配为 FLAKY；最后再做一次一致性断言。
+  - 复现：`classify(runs, sig, expected_runs)` 要求恰好 `runs` 次且签名具体；真实结果缺环境或 `source_commit` 不符 → `inconclusive`。
+  - 协议：`EnvironmentReport.baseline_image_digest`（新增可选字段）；Docker 执行器上报基线镜像 digest 与实际应用的 `SandboxLimits`
+    （原复现路径把 int 型 pids 放进 `dict[str,str]`，真实运行会校验失败，一并修正）；模拟执行器按 Manifest 次数回放并回显锁摘要。
+- 测试：`test_verification_verdict.py` 重写（15 项，含评审描述的「空回放 + 三份绿报告」场景、单轨缺失、次数不符、重复索引、
+  8 种环境缺失、未执行所选测试、空签名/空回归集、模拟模式同样要求证据）；新增复现 fail-closed 集成测试（4 种缺失 → inconclusive，工作流不前进）；
+  真实结果夹具改为按作业载荷构造完整证据。
+- 结果：`/opt` 检出 318 PASS / 0 FAIL / 0 SKIP；`$HOME` 下全新克隆按 CI 步骤：ruff、mypy、318 PASS、沙箱步骤 22 PASS、台账、dry run（2）、
+  密钥扫描（419 文件 0 发现）通过。沿用比例全树 63.2%、核心 71.8%（新增原创判定代码）。远端 CI：待推送。
