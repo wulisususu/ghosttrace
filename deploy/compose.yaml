@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: Apache-2.0
+# GhostTrace platform stack (control plane): PostgreSQL, migrations, API + web
+# console, worker, optional AI Aegis engine sidecar.
+#
+# Status: authored, NOT_RUN (RL-02). Run from the repository root:
+#   docker compose --env-file .env -f deploy/compose.yaml up -d --build   (= make up)
+#
+# Security properties (PRD §11, project rules §7):
+# - No container mounts the Docker socket, the host HOME, SSH agents or real credentials.
+# - The API is published on 127.0.0.1 only; put an HTTPS reverse proxy in front for any remote access.
+# - Containers run as non-root with a read-only root filesystem and no capabilities.
+# - `make down` keeps the database volume; deleting data is a separate, explicit command.
+# - Lab execution never happens here: real sandboxes run on the separate lab host
+#   (deploy/lab-host/), driven by a registered runner over the pull protocol.
+
+name: ghosttrace
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,size=64m
+
+x-app: &app
+  image: ghosttrace:dev
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+  env_file: ../.env
+  environment:
+    DATABASE_URL: postgresql+asyncpg://ghosttrace:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/ghosttrace
+    AEGIS_BASE_URL: http://aegis-engine:8741
+  volumes:
+    - ghosttrace-data:/var/lib/ghosttrace
+  networks: [backend]
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:16.4-alpine
+    environment:
+      POSTGRES_DB: ghosttrace
+      POSTGRES_USER: ghosttrace
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - ghosttrace-pg:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ghosttrace -d ghosttrace"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  migrate:
+    <<: [*app, *hardening]
+    command: ["ghosttrace", "migrate"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: "no"
+
+  api:
+    <<: [*app, *hardening]
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  worker:
+    <<: [*app, *hardening]
+    command: ["ghosttrace-worker"]
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  # Optional: AI Aegis runtime-pipeline route as a separate process (AEGIS_MODE=sidecar).
+  # Enable with: docker compose --profile sidecar ... up -d   (RL-05)
+  aegis-engine:
+    <<: [*app, *hardening]
+    profiles: ["sidecar"]
+    command: ["python", "-m", "ghosttrace.security.aegis_engine"]
+    healthcheck:
+      disable: true
+
+networks:
+  backend: {}
+
+volumes:
+  ghosttrace-pg: {}
+  ghosttrace-data: {}

@@ -1,0 +1,20 @@
+# syntax=docker/dockerfile:1.7
+# SPDX-License-Identifier: Apache-2.0
+# Lab image for ONE commit of the support target, built by the lab runner from
+# the authorized lab repository (`docker build --pull=false`). The same image
+# runs the Order API, the MCP server, the agent, the seed job, replay probes
+# and the in-sandbox pytest checks (different commands).
+#
+# Dependencies come from the base image (deploy/lab-host/Dockerfile.target-base
+# in the GhostTrace repository); this layer only adds src/, so patches cannot
+# change dependencies. Status: authored, NOT_RUN (RL-06).
+
+ARG TARGET_BASE=ghosttrace-lab/target-base:1
+FROM ${TARGET_BASE}
+WORKDIR /app
+COPY src/ /app/src/
+ENV PYTHONPATH=/app/src
+EXPOSE 8101
+HEALTHCHECK --interval=10s --timeout=3s --retries=6 \
+  CMD ["python", "-c", "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8101/health', timeout=2).status == 200 else 1)"]
+CMD ["python", "-c", "from support_target.order_api.app import run; run()"]

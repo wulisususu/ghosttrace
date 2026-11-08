@@ -38,6 +38,12 @@ class TargetSettings(BaseSettings):
     sentinel_dir: str = "./var/support-sentinels"
     policy_file: str = ""  # defaults to <repo>/policies/tools.yaml
 
+    def otlp_headers(self) -> dict[str, str]:
+        """GhostTrace's OTLP endpoint needs the same ingest token as the task-event API."""
+
+        token = self.ghosttrace_token.get_secret_value() if self.ghosttrace_token else ""
+        return {"Authorization": f"Bearer {token}"} if token else {}
+
 
 @lru_cache(maxsize=1)
 def get_target_settings() -> TargetSettings:

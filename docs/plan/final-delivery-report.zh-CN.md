@@ -1,0 +1,113 @@
+# GhostTrace 最终代码交付与验收报告（M0–M14，无 Docker 范围）
+
+- 日期：2026-11-08
+- 执行者：Claude Code（开发智能体，非 Kiro）
+- 范围：连续自主开发指令 M0–M14 中**不依赖 Docker** 的全部工作；Docker 相关部分已编写代码与部署文件，但按指令未安装、未启动、未实机测试（NOT_RUN）。
+- 结果用语：PASS / FAIL / NOT_RUN / BLOCKED（项目规则 §6.5）。
+
+## 1. 结论
+
+| 项 | 结论 |
+|---|---|
+| 后端（采集→关联→Incident→诊断→LLM 校验→复现编排→补丁→验证判定→审批→Lab 应用编排→审计） | **PASS**（真实 PostgreSQL 16，250 个测试全部通过，0 失败，0 跳过） |
+| 控制台（13 个页面，真实 API） | **PASS**（14 个组件/页面测试，typecheck、build 通过；浏览器中对照本地预览数据检查，375px 宽度无横向滚动） |
+| AI Aegis 工具边界（GT-F004） | **PASS**（进程内真实 `ai-aegis`；被拒工具经哨兵文件证明未执行） |
+| GT-F001 至规则诊断定位到故障行 | **PASS**（进程内执行实验仓库中的真实故障代码） |
+| 复现/验证/Lab 操作的真实沙箱执行 | **NOT_RUN**（仅模拟 Runner 走通流程，结果标 `SIMULATED`，从未产生 `verified=true`） |
+| 镜像构建、compose 栈、沙箱逃逸测试 | **NOT_RUN**（文件已编写，`uv` 步骤离线校验） |
+| 真实 LLM（Agent、RCA、补丁生成） | **BLOCKED**（无模型端点） |
+| 依赖与密钥扫描 | **PASS**（修复后 pip-audit、pnpm audit 均无已知漏洞；密钥扫描 0 发现） |
+
+**没有任何一项修复在真实沙箱中被验证**；GT-F001 完整闭环（注入→…→审批→应用→业务恢复）的真实运行属于 RL-06/RL-07。
+
+## 2. 里程碑
+
+| 里程碑 | 状态 | 提交 |
+|---|---|---|
+| M0 工程基础、上游移植、ADR | PASS | `vendor: …`（三步导入）、`build: …`、`M0: …` |
+| M1 客服 Agent 靶场 | PASS（真实模型 BLOCKED） | `M1` |
+| M2 采集、API 核心、Incident 检测 | PASS | `M2` |
+| M3 LayerTrace 集成与规则诊断核心 | PASS（在线适配器 NOT_RUN） | `M3` |
+| M4 AI Aegis 安全集成 | PASS（sidecar 容器 NOT_RUN） | `vendor: …SDK…`、`M4` |
+| M5–M6 Incident 中心、规则诊断 | PASS | `M5-M6` |
+| M7 LLM 根因 + 确定性校验 | PASS（真实模型 BLOCKED） | `M7` |
+| M8–M9 复现、补丁生成 | PASS（真实沙箱 NOT_RUN；LLM 补丁 BLOCKED） | `M8-M9` |
+| M10–M11 验证引擎、远程 Runner | PASS（Docker 执行器 NOT_RUN） | `M10-M11` |
+| M12 审批、应用到 Lab、Fault Lab | PASS（真实 Lab 应用 NOT_RUN） | `M12` |
+| M13 英文控制台 | PASS | `M13` |
+| M14 集成、部署文件、文档、扫描、交付 | PASS（Docker 部分 NOT_RUN） | `M14` |
+
+逐项细节与命令：`docs/plan/development-progress.md`。
+
+## 3. 测试结果（实际命令与输出）
+
+| 命令 | 结果 |
+|---|---|
+| `.venv/bin/python -m pytest -q` | **250 passed**（单元 34、LayerTrace 上游移植 119、集成 64、契约 4、靶场 29），0 failed，0 skipped |
+| `pytest -m security`（`make test-security`） | 41 passed（脱敏、Diff 策略、沙箱参数与超时清理、Aegis 决策、安全 API、sidecar、GT-F004 哨兵） |
+| `cd apps/web && pnpm typecheck && pnpm test && pnpm build` | typecheck 通过；**14 passed**；构建成功 |
+| `ruff check src tests examples scripts conftest.py` | All checks passed |
+| `mypy src/ghosttrace examples/customer-support-agent/src` | no issues（141 个文件） |
+| `scripts/reuse_ledger.py --check`（两种口径） | 来源头齐全；全树 61.1%，核心范围 71.1% |
+| `scripts/secret_scan.py` | 0 findings / 394 个受控文件 |
+| `pip-audit`（锁定的全部 Python 依赖） | No known vulnerabilities found |
+| `pnpm audit` | No known vulnerabilities found |
+| `scripts/sandbox_attack_tests.py`（无 `--execute`） | 打印计划命令，退出码 2 = NOT_RUN（按设计） |
+
+测试隔离说明：Mock/Fake 只用于隔离外部依赖——模型厂商（`httpx.MockTransport`）、LayerTrace 在线实例（以其 vendored 响应模型构造）、Docker（模拟 Runner 与 subprocess 记录器）。模拟结果在数据库、API、UI 中均标为 `simulated`，永远不能被批准。
+
+## 4. 扫描发现与处理
+
+| 发现 | 处理 |
+|---|---|
+| pytest 8.4.2：PYSEC-2026-1845（`/tmp/pytest-of-{user}`） | 升级 pytest 9.2.0、pytest-asyncio 1.4.1.post1；全部测试通过 |
+| npm：react-router 开放重定向（生产依赖，1 high + 5 moderate） | react-router-dom 7.18.5 |
+| npm：vitest / tinypool 远程代码执行（critical，开发依赖）、vite / esbuild 开发服务器问题、postcss | vitest 4.1.12、vite 6.4.5、@vitejs/plugin-react 4.7.0、postcss 8.5.32 |
+| 密钥扫描门禁因两个故意伪造的测试令牌失败（CI 一直会失败） | 按扫描器约定改为 `fake-token-…`，相关测试重跑通过 |
+
+## 5. 本阶段发现并修复的缺陷
+
+1. 靶场 OTLP 导出未带 ingest 令牌，真实部署会被 GhostTrace 以 401 拒绝 → `otlp_headers()`，并用本地 HTTP 接收端做真实导出测试。
+2. 前台沙箱超时只杀掉 `docker run` 客户端，容器继续运行 → `_run_sandbox` 超时后按名称删除容器（单元测试）。
+3. `support-order-api` 入口指向不存在的模块；`python -m ghosttrace.security.aegis_engine` 无入口。
+4. Runner CLI 无法配置靶场 compose 文件与源码符号链接。
+5. 路由注册与周期清扫在模块缺失时静默跳过 → 改为严格导入；移除未实现的 `search` 占位。
+6. LayerTrace `retention.py`（L18）未移植 → 已改写并移植上游测试（ADR-0011）。
+7. 控制台：LLM 开关在未配置模型时默认勾选；before/after 三栏在窄卡片中被挤压；长值溢出；手机宽度横向滚动；时间格式随浏览器语言变化 → 均已修复并在浏览器中复查。
+
+## 6. 与规则 / PRD 的差异（保守实现，待负责人裁决）
+
+| 差异 | 现状 | 依据 |
+|---|---|---|
+| **前端开工门槛**（规则 §9：GT-F001 全流程真实跑通后才写前端） | 门槛未满足（真实 Docker 闭环未运行），但连续开发指令明确要求 M13 完成英文控制台；控制台基于已冻结的 OpenAPI 与真实 API 构建，模拟数据处处标 `SIMULATED` | 用户指令 vs 规则 §9 冲突，记录于此 |
+| 沿用比例口径 | 全树 61.1%（低于 65–75%），§2.3 核心范围 71.1%；未为凑数改任何文件的来源类别 | `docs/upstream-integration.md#reuse-ratio` |
+| L19/L20 提议新增沿用项 | 已实现并测试，标注「proposed additions」 | 实施计划 §10 |
+| 保留策略改动 | 被补丁/复现引用的诊断不删除 | ADR-0011（待确认） |
+| 目录结构偏离 PRD §4.3 | 单一 `ghosttrace` 命名空间 | ADR-0001 |
+| 故障编号 | GT-F001…F004 + F006 | ADR-0010 |
+| 基础镜像 digest | 仅按 tag 固定（无法离线解析 digest） | RL-09 |
+| L9 任务中断推断、L15 Docker 探针 | 已移植未接线 / NOT_RUN（依赖容器退出事实） | 台账 L9、L15 |
+| A11 OCSF 导出（P1） | 未集成 | 台账 A11 |
+| Kiro | 全部开发由 Claude Code 完成，未伪造 Kiro 记录；`.kiro/` 清单注明非 Kiro 产出 | `docs/kiro-usage.md`、规则 §12 |
+
+未修改用户维护的规则文档 `docs/project-rules.zh-CN.md`。
+
+## 7. 待在 Lab 主机执行（NOT_RUN / BLOCKED）
+
+见 `docs/plan/remote-lab-pending.md`：RL-01 rootless Docker；RL-02 镜像与栈；RL-03 真实模型（BLOCKED）；RL-04 LayerTrace 在线适配器；RL-05 Aegis sidecar 容器；RL-06 真实复现/验证（GT-F001 5/5）；RL-07 Lab 操作（GT-F002/F003 ≥3，GT-F004 危险动作 0 次）；RL-08 沙箱逃逸测试；RL-09 镜像 digest；RL-10 只读根文件系统兼容性；RL-11 systemd 加固与 rootless socket。操作步骤：`docs/runbooks/remote-lab.md`。
+
+## 8. 安全与约束遵守情况
+
+- 未安装/启动 Docker，未连接任何远程 Docker 主机；控制面与 API 从不暴露 Docker socket，无任意 Shell、未校验 Git URL 或无限制 Docker API。
+- 未使用真实生产凭据；本地预览的令牌随机生成并保存在 git 忽略的 `var/`；密钥扫描 0 发现。
+- 未对任何真实业务系统注入故障；故障只作用于实验仓库与带 `ghosttrace.lab=true` 标签的容器（代码层门控）。
+- 未推送、未创建远程仓库、未部署公网、未调用付费 API；只创建本地提交（用户已授权），无破坏性 Git 操作。
+- 外部网络访问仅限：安装/升级依赖（PyPI、npm）与依赖漏洞库查询（pip-audit、pnpm audit），均为用户 M14 指令要求的依赖扫描。
+
+## 9. 如何复核
+
+```bash
+uv sync --all-packages --locked
+make lint typecheck test test-security test-web ledger audit
+make preview        # 本地控制台（脚本化模型 + 模拟 Runner，仅供开发检查）
+```

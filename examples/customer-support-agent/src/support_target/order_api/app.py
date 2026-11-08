@@ -45,7 +45,7 @@ def create_app(
     engine: AsyncEngine | None = None,
 ) -> FastAPI:
     settings = settings or get_target_settings()
-    setup_tracing(SERVICE, otlp_endpoint=settings.otlp_endpoint)
+    setup_tracing(SERVICE, otlp_endpoint=settings.otlp_endpoint, headers=settings.otlp_headers())
     state: dict[str, Any] = {}
 
     @asynccontextmanager

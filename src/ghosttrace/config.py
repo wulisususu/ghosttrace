@@ -129,7 +129,12 @@ class Settings(BaseSettings):
     tenant_id: str = "00000000-0000-0000-0000-000000000001"
     project_id: str = "00000000-0000-0000-0000-000000000001"
     prometheus_url: str = ""
+    # LayerTrace retention policy (same names and defaults as upstream apps/control_plane/config.py).
+    retention_metrics_days: int = Field(default=7, gt=0)
+    retention_span_days: int = Field(default=3, gt=0)
     retention_event_days: int = Field(default=30, gt=0)
+    retention_diagnosis_days: int = Field(default=30, gt=0)
+    retention_sweep_seconds: int = Field(default=3600, gt=0)
     incident_recovery_stable_seconds: int = 60
     baseline_window_seconds: int = 900
     baseline_min_samples: int = 30

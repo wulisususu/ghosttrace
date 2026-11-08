@@ -81,7 +81,7 @@ class SupportAgentRuntime:
         security: AegisSecurityProvider | None = None,
     ) -> None:
         self.settings = settings
-        setup_tracing(SERVICE, otlp_endpoint=settings.otlp_endpoint)
+        setup_tracing(SERVICE, otlp_endpoint=settings.otlp_endpoint, headers=settings.otlp_headers())
         self.model = model if model is not None else build_chat_model(settings)
         self.backend = backend or MCPToolBackend(settings.mcp_url)
         self.events = events or TaskEventClient(

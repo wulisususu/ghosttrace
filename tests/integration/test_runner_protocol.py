@@ -145,7 +145,7 @@ async def test_artifact_upload_is_redacted_and_typed(api, session, lab_db, tmp_p
     a = agent("r-art")
     await a.register()
     j = await a.claim()
-    out = await a.upload_artifact(j, "log", "run.txt", b"Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123456789\nok")
+    out = await a.upload_artifact(j, "log", "run.txt", b"Authorization: Bearer fake-token-abcdefghijklmnopqrstuvwxyz0123456789\nok")
     assert out["redacted"] is True
     cred = {"Authorization": f"Bearer {a.credential}"}
     bad = await api.post(f"/api/v1/runner/jobs/{j.job_id}/artifacts", headers=cred,

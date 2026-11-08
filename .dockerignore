@@ -1,0 +1,24 @@
+# Keep build contexts small and free of secrets / reference mirrors.
+.git
+.env
+.env.*
+!.env.example
+*.key
+var/
+.venv/
+.tools/
+**/__pycache__/
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+apps/web/node_modules/
+apps/web/dist/
+apps/web/coverage/
+ai-aegis/
+LayerTrace/
+evidence/
+.claude/
+# The fault oracle is for independent acceptance tests only and never enters
+# the platform image (the control plane reads scenario.yaml only).
+examples/customer-support-agent/faults/**/expected.yaml
+examples/customer-support-agent/faults/**/expected.yml

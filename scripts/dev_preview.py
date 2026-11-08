@@ -54,7 +54,7 @@ def start_postgres(fresh: bool) -> tuple[object, str, str]:
     if fresh and data.exists():
         shutil.rmtree(data)
     data.mkdir(parents=True, exist_ok=True)
-    server = pgserver.get_server(str(data), cleanup_mode=None)
+    server = pgserver.get_server(str(data), cleanup_mode="stop")  # stop PostgreSQL when the preview exits
     for name in ("ghosttrace_dev", "support_lab_dev"):
         exists = server.psql(f"SELECT 1 FROM pg_database WHERE datname='{name}';")  # noqa: S608 - constant names
         if "1 row" not in exists:

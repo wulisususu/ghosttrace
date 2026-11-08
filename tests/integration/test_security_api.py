@@ -6,7 +6,7 @@ import pytest
 
 from tests.conftest import AUTH
 
-pytestmark = [pytest.mark.pg, pytest.mark.integration]
+pytestmark = [pytest.mark.pg, pytest.mark.integration, pytest.mark.security]
 
 
 async def test_decide_endpoint_records_security_event(api) -> None:

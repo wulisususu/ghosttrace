@@ -2,7 +2,11 @@
 # Provenance: original
 from __future__ import annotations
 
+import pytest
+
 from ghosttrace.ingestion.redact import redact_for_storage, scrub_text
+
+pytestmark = [pytest.mark.security]
 
 STACK = '''Traceback (most recent call last):
   File "/app/src/support_target/order_api/repository.py", line 88, in build_order_view
@@ -17,11 +21,11 @@ def test_stack_trace_keeps_paths_and_lines() -> None:
 
 
 def test_secrets_are_scrubbed_from_free_text() -> None:
-    text = ("Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456 "
+    text = ("Authorization: Bearer fake-token-abcdefghijklmnopqrstuvwxyz123456 "
             "postgresql://svc:hunter2pass@db:5432/x MODEL_API_KEY=sk-live-0123456789abcdef "
             "Cookie: session=abc123 contact ada@example.com")
     out = scrub_text(text)
-    for secret in ("abcdefghijklmnopqrstuvwxyz123456", "hunter2pass", "sk-live-0123456789abcdef",
+    for secret in ("fake-token-abcdefghijklmnopqrstuvwxyz123456", "hunter2pass", "sk-live-0123456789abcdef",
                    "session=abc123", "ada@example.com"):
         assert secret not in out
 

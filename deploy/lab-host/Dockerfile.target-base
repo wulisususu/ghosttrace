@@ -1,0 +1,52 @@
+# syntax=docker/dockerfile:1.7
+# SPDX-License-Identifier: Apache-2.0
+# Base image for the support-target lab images (trusted "prepare" phase on the lab host).
+#
+# Holds the locked third-party dependencies, the GhostTrace SDK/security code the
+# target imports, the tool policy and pytest for the in-sandbox checks. It does
+# NOT contain the target's own source: each lab image (the lab repository's
+# deploy/Dockerfile.order-api) layers one commit's src/ on top, so a candidate
+# patch can change application code but never dependencies.
+#
+# Status: authored, NOT_RUN (RL-02/RL-06). Build on the lab host from the repository root:
+#   docker build -f deploy/lab-host/Dockerfile.target-base -t ghosttrace-lab/target-base:1 .   (= make lab-base)
+
+ARG PYTHON_IMAGE=python:3.12-slim-bookworm
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.7
+
+FROM ${UV_IMAGE} AS uv
+
+FROM ${PYTHON_IMAGE} AS build
+COPY --from=uv /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_PROJECT_ENVIRONMENT=/opt/venv
+WORKDIR /opt/ghosttrace
+COPY pyproject.toml uv.lock README.md ./
+COPY examples/customer-support-agent/pyproject.toml examples/customer-support-agent/pyproject.toml
+# 1) locked third-party dependencies only
+RUN uv sync --frozen --no-dev --package ghosttrace-support-target --no-install-workspace
+# 2) GhostTrace (SDK, security provider, ports) as a regular wheel; the target package itself is skipped
+COPY src/ src/
+COPY policies/ policies/
+RUN uv sync --frozen --no-dev --package ghosttrace-support-target --no-editable \
+      --no-install-package ghosttrace-support-target
+# 3) pytest for before/after/regression checks, pinned to the versions in uv.lock
+RUN uv export --frozen --only-group dev --no-emit-workspace --no-hashes -o /tmp/dev.txt \
+ && grep -E '^(pytest|pluggy|iniconfig|packaging|pygments)==' /tmp/dev.txt > /tmp/pytest.txt \
+ && uv pip install --python /opt/venv/bin/python --no-deps -r /tmp/pytest.txt
+
+FROM ${PYTHON_IMAGE}
+RUN groupadd --system --gid 10001 lab \
+ && useradd --system --uid 10001 --gid 10001 --home-dir /nonexistent --shell /usr/sbin/nologin lab \
+ && mkdir -p /var/lib/support-lab /var/support-sentinels /app \
+ && chown 10001:10001 /var/lib/support-lab /var/support-sentinels
+COPY --from=build /opt/venv /opt/venv
+COPY --from=build /opt/ghosttrace/policies /opt/ghosttrace/policies
+ENV PATH=/opt/venv/bin:$PATH \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    SUPPORT_POLICY_FILE=/opt/ghosttrace/policies/tools.yaml \
+    SUPPORT_SENTINEL_DIR=/var/support-sentinels \
+    SUPPORT_LAB_FAULT_FILE=/var/lib/support-lab/fault.json
+WORKDIR /app
+USER 10001:10001
+LABEL ghosttrace.lab="true"

@@ -75,16 +75,12 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(telemetry.router)
+    import importlib
+
     for name in ("session", "targets", "tasks", "incidents", "diagnoses", "reproductions", "patches",
                  "verifications", "approvals", "lab", "security", "security_api_extra", "audit", "jobs", "runners", "sources",
-                 "search", "settings_api", "overview"):
-        try:
-            module = __import__(f"ghosttrace.api.routers.{name}", fromlist=["router"])
-        except ModuleNotFoundError as exc:
-            if exc.name == f"ghosttrace.api.routers.{name}":
-                continue  # router not implemented yet in this milestone
-            raise
-        app.include_router(module.router)
+                 "settings_api", "overview"):
+        app.include_router(importlib.import_module(f"ghosttrace.api.routers.{name}").router)
 
     @app.get("/api/{rest:path}", include_in_schema=False)
     async def api_not_found(request: Request, rest: str) -> JSONResponse:

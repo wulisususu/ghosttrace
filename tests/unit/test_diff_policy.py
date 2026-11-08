@@ -8,6 +8,8 @@ import pytest
 
 from ghosttrace.repair.diff import DiffError, PatchPolicy, parse_unified_diff, validate_patch
 
+pytestmark = [pytest.mark.security]
+
 GOOD = """diff --git a/src/app/repo.py b/src/app/repo.py
 --- a/src/app/repo.py
 +++ b/src/app/repo.py

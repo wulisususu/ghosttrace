@@ -37,7 +37,7 @@ def build_server(
     settings: TargetSettings | None = None, *, client_factory: ClientFactory | None = None
 ) -> MCPServer:
     settings = settings or get_target_settings()
-    setup_tracing(SERVICE, otlp_endpoint=settings.otlp_endpoint)
+    setup_tracing(SERVICE, otlp_endpoint=settings.otlp_endpoint, headers=settings.otlp_headers())
     server: MCPServer = MCPServer(
         "support-order-tools",
         instructions="Order lookup, shipping tracking and refund requests for the support lab.",

@@ -127,6 +127,19 @@ async def _run(args: list[str], *, limit_seconds: float, cwd: Path | None = None
     return process.returncode or 0, out.decode("utf-8", errors="replace")
 
 
+async def _run_sandbox(args: list[str], *, limit_seconds: float) -> tuple[int, str]:
+    """Run a foreground sandbox container with a hard deadline.
+
+    Killing the ``docker run`` client on timeout does not stop the container,
+    so a timed-out sandbox is removed explicitly by its (unique) name.
+    """
+
+    code, out = await _run(args, limit_seconds=limit_seconds)
+    if code == 124 and "--name" in args:
+        await _run([DOCKER, "rm", "-f", args[args.index("--name") + 1]], limit_seconds=60)
+    return code, out
+
+
 def _repoint(link: Path, target: Path) -> None:
     if link.is_symlink():
         link.unlink()
@@ -177,7 +190,7 @@ class DockerLabExecutor:
                                      env={"POSTGRES_PASSWORD": db_password}, labels={"ghosttrace.job": job_id},
                                      user="70:70"), limit_seconds=60)
         db_url = f"postgresql+asyncpg://postgres:{db_password}@{db}:5432/postgres"
-        await _run(hardened_run_args(name=f"{db}-seed", image=tag, network=network, limits=self.limits, detach=False,
+        await _run_sandbox(hardened_run_args(name=f"{db}-seed", image=tag, network=network, limits=self.limits, detach=False,
                                      env={"SUPPORT_DATABASE_URL": db_url}, labels={"ghosttrace.job": job_id},
                                      command=["python", "-m", "support_target.order_api.seed"]), limit_seconds=180)
         api = f"gt-api-{job_id[:12]}-{secrets.token_hex(2)}"
@@ -200,7 +213,7 @@ class DockerLabExecutor:
         out: list[RunOutcome] = []
         for i in range(runs):
             started = time.monotonic()
-            code, text = await _run(hardened_run_args(
+            code, text = await _run_sandbox(hardened_run_args(
                 name=f"gt-probe-{secrets.token_hex(4)}", image=tag, network=stack["network"], limits=self.limits,
                 detach=False, labels={"ghosttrace.role": "probe"},
                 env={"SUPPORT_TEST_BASE_URL": stack["base_url"], "SUPPORT_TEST_SERVICE_TOKEN": self.service_token},
@@ -220,7 +233,7 @@ class DockerLabExecutor:
 
     async def _pytest(self, stack: dict[str, str], tag: str, mounts: dict[str, str], paths: list[str]) -> TestRunReport:
         started = time.monotonic()
-        code, text = await _run(hardened_run_args(
+        code, text = await _run_sandbox(hardened_run_args(
             name=f"gt-tests-{secrets.token_hex(4)}", image=tag, network=stack["network"], limits=self.limits,
             detach=False, labels={"ghosttrace.role": "tests"}, read_only_mounts=mounts,
             env={"SUPPORT_TEST_BASE_URL": stack["base_url"], "SUPPORT_TEST_SERVICE_TOKEN": self.service_token},

@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: Apache-2.0
+# systemd unit for the GhostTrace lab runner on the dedicated lab host (RL-01/RL-06).
+# Status: authored, NOT_RUN.
+#
+# The runner is the only component that talks to Docker. It runs as an
+# unprivileged user that owns a *rootless* Docker daemon (no root socket, no
+# docker group membership on a shared host). It pulls jobs from GhostTrace over
+# HTTPS; GhostTrace never connects to this host's Docker API.
+#
+# Install (as root):
+#   useradd --system --create-home --home-dir /var/lib/ghosttrace-runner ghosttrace-runner
+#   (set up rootless Docker for that user: dockerd-rootless-setuptool.sh install)
+#   install -m 0644 deploy/lab-host/ghosttrace-runner.service /etc/systemd/system/
+#   install -m 0600 -o ghosttrace-runner /dev/null /etc/ghosttrace/runner.env   # then fill it in
+#   systemctl daemon-reload && systemctl enable --now ghosttrace-runner
+
+[Unit]
+Description=GhostTrace lab runner (pull protocol)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ghosttrace-runner
+Group=ghosttrace-runner
+# runner.env: GHOSTTRACE_API=https://…, RUNNER_REGISTRATION_SECRET=… (the runner registers itself and
+# keeps the scoped credential in memory) or GHOSTTRACE_RUNNER_CREDENTIAL=…,
+# DOCKER_HOST=unix:///run/user/<uid>/docker.sock,
+# GHOSTTRACE_LAB_SRC=/var/lib/ghosttrace-runner/lab-src
+EnvironmentFile=/etc/ghosttrace/runner.env
+WorkingDirectory=/opt/ghosttrace
+ExecStart=/opt/ghosttrace/.venv/bin/ghosttrace-runner --executor docker \
+  --catalogue /opt/ghosttrace/examples/customer-support-agent \
+  --lab-mirror /var/lib/ghosttrace-runner/lab-mirror \
+  --lab-compose-file /opt/ghosttrace/deploy/lab-host/compose.lab.yaml
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/ghosttrace-runner
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

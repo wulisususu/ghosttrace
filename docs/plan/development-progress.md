@@ -278,3 +278,48 @@ Evidence-based log. Test counts come from actual runs in this environment
 - Tests: backend 241 PASS (`pytest -q`, includes overview/CLI/OpenAPI-drift
   tests); frontend 14 PASS (`pnpm test`); `pnpm typecheck` clean;
   `pnpm build` OK; ruff + mypy clean.
+
+## M14 — Integration, deploy files, docs, scans, delivery — DONE (Docker-free scope); Docker parts NOT_RUN
+
+- Deploy files (authored, never built — RL-02): `deploy/Dockerfile` (control
+  plane: web build stage + locked `uv sync`, non-root, read-only-friendly),
+  `deploy/compose.yaml` (postgres, migrate, api on 127.0.0.1, worker, Aegis
+  sidecar profile; no Docker socket anywhere), `deploy/lab-host/`
+  (`Dockerfile.target-base`, `compose.lab.yaml` with `ghosttrace.lab=true` +
+  service labels on every container, `env.example`, runner systemd unit,
+  sandbox escape suite), target `deploy/Dockerfile.order-api` (per-commit layer
+  over the base image, so patches cannot change dependencies), `.dockerignore`
+  (fault oracle excluded from images). Dockerfile `uv` steps checked offline
+  into scratch environments (both images' dependency sets install and import).
+- Fixes found while wiring deployment: support target exported OTLP without
+  the ingest token (would be rejected with 401) → `TargetSettings.otlp_headers()`
+  + real local-HTTP export test; timed-out foreground sandboxes left containers
+  running → `_run_sandbox` removes them by name (unit-tested); broken console
+  script `support-order-api`; `python -m ghosttrace.security.aegis_engine` did
+  nothing; runner CLI could not configure the lab compose file / source symlink;
+  router registration and periodic sweeps silently skipped missing modules
+  (now strict); empty `tests/security` made `make test-security` fail (now
+  marker-based, 41 tests).
+- L18 completed: LayerTrace `retention.py` adapted (`worker/retention.py`,
+  hourly sweep, upstream defaults) with the upstream test ported; diagnoses
+  referenced by patches/reproductions are kept (ADR-0011, awaiting the rules
+  owner).
+- Security/dependency scans: `pip-audit` found PYSEC-2026-1845 in pytest 8.4.2
+  → pytest 9.2.0 / pytest-asyncio 1.4.1.post1; `pnpm audit` found 35 advisories
+  (6 in production deps, incl. react-router open redirects; critical vitest /
+  tinypool RCEs in dev deps) → react-router-dom 7.18.5, vite 6.4.5, vitest
+  4.1.12, @vitejs/plugin-react 4.7.0, postcss 8.5.32. Re-run: no known
+  vulnerabilities in either. The secret scan had been failing on two
+  intentionally fake test tokens → renamed to the documented `fake-…`
+  convention; 0 findings in 394 tracked files.
+- CI: pnpm 10.17.1 / Node 24, ledger both scopes, sandbox dry-run, new
+  `dependency-audit` job.
+- Docs: English `README.md`, `README.zh-CN.md`, `docs/architecture.zh-CN.md`,
+  `docs/limitations.md`, `docs/api/README.md`, `docs/runbooks/remote-lab.md`,
+  `docs/runbooks/local-development.md`, ADR-0011, refreshed upstream ledger
+  (L9, L15, L16, L18, A8–A11), remote-lab-pending RL-01…RL-11, Kiro checklist
+  and usage log, final report `docs/plan/final-delivery-report.zh-CN.md`.
+- Tests: backend 250 PASS / 0 FAIL / 0 SKIP (`pytest -q`: unit 34, LayerTrace
+  upstream 119, integration 64, contracts 4, lab target 29); frontend 14 PASS;
+  ruff, mypy (141 files), `pnpm typecheck`, `pnpm build`, ledger, secret scan,
+  pip-audit, pnpm audit all clean. Reuse share: 61.1 % whole tree, 71.1 % core.

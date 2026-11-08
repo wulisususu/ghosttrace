@@ -29,7 +29,7 @@ dependencies = [
 ghosttrace = { workspace = true }
 
 [project.scripts]
-support-order-api = "support_target.order_api.main:run"
+support-order-api = "support_target.order_api.app:run"
 support-order-mcp = "support_target.order_mcp.server:main"
 support-agent = "support_target.agent.service:run"
 support-client = "support_target.client.cli:main"

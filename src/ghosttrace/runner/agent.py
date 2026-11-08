@@ -219,6 +219,10 @@ def main() -> None:  # pragma: no cover - process entry
     parser.add_argument("--executor", choices=["docker", "simulated"], default=os.environ.get("GHOSTTRACE_RUNNER_EXECUTOR", "docker"))
     parser.add_argument("--catalogue", default=os.environ.get("GHOSTTRACE_FAULT_CATALOGUE", "examples/customer-support-agent"))
     parser.add_argument("--lab-mirror", default=os.environ.get("GHOSTTRACE_LAB_MIRROR", "/var/lib/ghosttrace-runner/lab-mirror"))
+    # Lab stack operations: the stable source symlink that compose.lab.yaml builds from, and the compose file.
+    parser.add_argument("--lab-src-dir", default=os.environ.get("GHOSTTRACE_LAB_SRC", "/var/lib/ghosttrace-runner/lab-src"))
+    parser.add_argument("--lab-compose-file",
+                        default=os.environ.get("GHOSTTRACE_LAB_COMPOSE_FILE", "deploy/lab-host/compose.lab.yaml"))
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
     if args.executor == "docker":
@@ -236,7 +240,8 @@ def main() -> None:  # pragma: no cover - process entry
     config = RunnerConfig(api_base=args.api, name=args.name, capabilities=caps,
                           registration_secret=os.environ.get("RUNNER_REGISTRATION_SECRET"),
                           credential=os.environ.get("GHOSTTRACE_RUNNER_CREDENTIAL"),
-                          catalogue_root=Path(args.catalogue))
+                          catalogue_root=Path(args.catalogue),
+                          extras={"lab_src_dir": args.lab_src_dir, "lab_compose_file": args.lab_compose_file})
     asyncio.run(RunnerAgent(config, executor).run_forever())
 
 

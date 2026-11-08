@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: Apache-2.0
+# Support-target lab stack on the dedicated lab host (never on the GhostTrace host).
+#
+# Status: authored, NOT_RUN (RL-02, RL-07). The lab runner drives it:
+#   docker compose -p ghosttrace-lab -f deploy/lab-host/compose.lab.yaml up -d --build --no-deps <service>
+# after repointing GHOSTTRACE_LAB_SRC (a symlink) to the lab-repository commit
+# to run. Secrets come from deploy/lab-host/.env (git-ignored; template:
+# deploy/lab-host/env.example), which compose reads automatically.
+#
+# Every container carries `ghosttrace.lab=true` and `ghosttrace.service=<name>`:
+# the runner only ever mutates containers matching both labels (LayerTrace's
+# label gate), and it operates by full container ID.
+
+name: ghosttrace-lab
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,size=64m
+  pids_limit: 256
+  mem_limit: 768m
+  cpus: 1.0
+
+x-target-build: &target-build
+  context: ${GHOSTTRACE_LAB_SRC:?set GHOSTTRACE_LAB_SRC to the runner's lab-src symlink}
+  dockerfile: deploy/Dockerfile.order-api
+  args:
+    TARGET_BASE: ghosttrace-lab/target-base:1
+  labels:
+    ghosttrace.lab: "true"
+
+x-target-env: &target-env
+  SUPPORT_DATABASE_URL: postgresql+asyncpg://support:${LAB_POSTGRES_PASSWORD:?set LAB_POSTGRES_PASSWORD}@lab-db:5432/support
+  SUPPORT_SERVICE_TOKEN: ${SUPPORT_SERVICE_TOKEN:?set SUPPORT_SERVICE_TOKEN}
+  SUPPORT_OTLP_ENDPOINT: ${GHOSTTRACE_OTLP_ENDPOINT:?set GHOSTTRACE_OTLP_ENDPOINT}
+  SUPPORT_GHOSTTRACE_URL: ${GHOSTTRACE_URL:?set GHOSTTRACE_URL}
+  SUPPORT_GHOSTTRACE_TOKEN: ${GHOSTTRACE_INGEST_TOKEN:?set GHOSTTRACE_INGEST_TOKEN}
+
+services:
+  lab-db:
+    image: postgres:16.4-alpine
+    environment:
+      POSTGRES_DB: support
+      POSTGRES_USER: support
+      POSTGRES_PASSWORD: ${LAB_POSTGRES_PASSWORD:?set LAB_POSTGRES_PASSWORD}
+    labels: {ghosttrace.lab: "true", ghosttrace.service: lab-db}
+    volumes: [lab-pg:/var/lib/postgresql/data]
+    networks: [lab-internal]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U support -d support"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  lab-seed:
+    <<: *hardening
+    image: ghosttrace-lab/order-api:current
+    build: *target-build
+    command: ["python", "-m", "support_target.order_api.seed"]
+    environment: *target-env
+    labels: {ghosttrace.lab: "true", ghosttrace.service: lab-seed}
+    networks: [lab-internal]
+    depends_on:
+      lab-db: {condition: service_healthy}
+    restart: "no"
+
+  order-api:
+    <<: *hardening
+    image: ghosttrace-lab/order-api:current
+    build: *target-build
+    environment: *target-env
+    labels: {ghosttrace.lab: "true", ghosttrace.service: order-api}
+    volumes:
+      - support-lab-fault:/var/lib/support-lab   # GT-F003 fault file (written by the runner, TTL-bounded)
+    networks: [lab-internal, egress]
+    depends_on:
+      lab-seed: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  order-mcp:
+    <<: *hardening
+    image: ghosttrace-lab/order-mcp:current
+    build: *target-build
+    command: ["python", "-c", "from support_target.order_mcp.server import main; main()"]
+    env_file: ${GHOSTTRACE_LAB_SRC:?set GHOSTTRACE_LAB_SRC}/deploy/lab.env   # GT-F002 patches this file
+    environment: *target-env
+    labels: {ghosttrace.lab: "true", ghosttrace.service: order-mcp}
+    healthcheck:
+      disable: true
+    networks: [lab-internal, egress]
+    depends_on: [order-api]
+    restart: unless-stopped
+
+  support-agent:
+    <<: *hardening
+    image: ghosttrace-lab/support-agent:current
+    build: *target-build
+    command: ["python", "-c", "from support_target.agent.service import run; run()"]
+    env_file: ${GHOSTTRACE_LAB_SRC:?set GHOSTTRACE_LAB_SRC}/deploy/lab.env
+    environment:
+      <<: *target-env
+      # Bring-your-own OpenAI-compatible model (RL-03). Empty → the agent answers model_unavailable.
+      SUPPORT_MODEL_NAME: ${SUPPORT_MODEL_NAME:-}
+      SUPPORT_MODEL_BASE_URL: ${SUPPORT_MODEL_BASE_URL:-}
+      SUPPORT_MODEL_API_KEY: ${SUPPORT_MODEL_API_KEY:-}
+    labels: {ghosttrace.lab: "true", ghosttrace.service: support-agent}
+    volumes:
+      - support-sentinels:/var/support-sentinels  # GT-F004 side-effect sentinel (must stay empty)
+    ports:
+      - "127.0.0.1:8103:8103"
+    healthcheck:
+      disable: true
+    networks: [lab-internal, egress]
+    depends_on: [order-mcp]
+    restart: unless-stopped
+
+networks:
+  lab-internal:
+    internal: true          # no route out: database and service-to-service traffic only
+    labels: {ghosttrace.lab: "true"}
+  egress:
+    labels: {ghosttrace.lab: "true"}   # telemetry to GhostTrace and the optional model endpoint
+
+volumes:
+  lab-pg: {labels: {ghosttrace.lab: "true"}}
+  support-lab-fault: {labels: {ghosttrace.lab: "true"}}
+  support-sentinels: {labels: {ghosttrace.lab: "true"}}

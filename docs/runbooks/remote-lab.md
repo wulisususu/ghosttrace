@@ -1,0 +1,108 @@
+# 远程 Docker Lab 接入手册
+
+> 状态：本手册描述的全部步骤在开发环境中**均未执行（NOT_RUN）**——开发阶段按指令不安装、不启动 Docker。
+> 每一步的验收命令与状态登记在 [`docs/plan/remote-lab-pending.md`](../plan/remote-lab-pending.md)，执行后逐项改为 PASS/FAIL 并附实际输出。
+
+## 1. 拓扑
+
+```text
+控制面主机（GhostTrace）                     专用 Lab 主机（只做实验）
+┌──────────────────────────────┐           ┌─────────────────────────────────────────────┐
+│ deploy/compose.yaml          │  HTTPS    │ ghosttrace-runner（systemd，非特权用户）       │
+│  postgres / api / worker     │◀──拉取────│   └─ rootless Docker                          │
+│  （不挂 Docker socket）        │  任务协议  │       ├─ 每作业沙箱（internal 网络、只读根、无 cap）│
+│                              │◀──遥测────│       └─ compose.lab.yaml 靶场栈（ghosttrace.lab=true）│
+└──────────────────────────────┘           └─────────────────────────────────────────────┘
+```
+
+- 控制面从不连接 Lab 主机的 Docker API；Runner 主动拉取作业（ADR-0007）。
+- Runner 只操作同时带 `ghosttrace.lab=true` 与 `ghosttrace.service=<名>` 标签的容器，并按完整容器 ID 操作（沿用 LayerTrace 标签门控）。
+- 不得把 Lab 主机与生产业务混用；不得对真实业务系统注入故障。
+
+## 2. 控制面（RL-02）
+
+```bash
+cp .env.example .env && chmod 600 .env       # 填写 GHOSTTRACE_SESSION_SECRET、GHOSTTRACE_TOKENS、POSTGRES_PASSWORD 等
+#  GHOSTTRACE_TOKENS 至少包含：admin（控制台）、一个仅 ingest 角色的令牌（给靶场遥测）
+#  LAB_ENABLED=true 仅在专用实验部署中开启
+#  RUNNER_REGISTRATION_SECRET 设为随机值
+make up        # docker compose --env-file .env -f deploy/compose.yaml up -d --build
+make health    # /health/live 与 /health/ready 均为 200
+```
+
+验收：控制台可登录；*Settings & Audit* 中审计链校验通过；*Runner Status* 为空（尚无 Runner）。
+远程访问必须经 HTTPS 反向代理并保持鉴权；API 端口只绑定 `127.0.0.1`。
+
+## 3. Lab 主机准备（RL-01）
+
+1. 专用 Linux 主机（cgroup v2），创建用户：`useradd --system --create-home --home-dir /var/lib/ghosttrace-runner ghosttrace-runner`。
+2. 为该用户安装 **rootless Docker**（`dockerd-rootless-setuptool.sh install`），并委派 cpu/cpuset/io/memory/pids 控制器；验收：`docker info` 显示 rootless 与 cgroup v2。
+3. 将 GhostTrace 仓库检出到 `/opt/ghosttrace`（与控制面同一 commit），执行 `uv sync --frozen --no-dev`。
+4. 构建靶场基础镜像（可信准备阶段，允许联网）：
+
+   ```bash
+   make lab-base     # deploy/lab-host/Dockerfile.target-base → ghosttrace-lab/target-base:1
+   ```
+
+5. 记录基础镜像 digest（RL-09）：`docker buildx imagetools inspect python:3.12-slim-bookworm` 等，把 Dockerfile 中的 `ARG …_IMAGE` 改为 `tag@sha256:…` 后重建。
+
+## 4. 靶场栈配置（RL-02 / RL-07）
+
+```bash
+cp deploy/lab-host/env.example deploy/lab-host/.env && chmod 600 deploy/lab-host/.env
+# 填写 LAB_POSTGRES_PASSWORD、SUPPORT_SERVICE_TOKEN（随机）、GHOSTTRACE_URL、GHOSTTRACE_OTLP_ENDPOINT、
+# GHOSTTRACE_INGEST_TOKEN（控制面上仅 ingest 角色的令牌）、GHOSTTRACE_LAB_SRC
+```
+
+- `GHOSTTRACE_LAB_SRC` 是 Runner 维护的稳定符号链接，指向当前部署的实验仓库 commit；compose 从它构建 `deploy/Dockerfile.order-api`。
+- `order-api` 挂载 `support-lab-fault` 卷（GT-F003 故障文件）；`support-agent` 挂载 `support-sentinels` 卷（GT-F004 副作用哨兵，必须始终为空）。
+- 数据库只在 `lab-internal`（internal 网络）上；服务通过 `egress` 网络向控制面发送遥测、访问可选模型端点。
+
+## 5. Runner 注册与运行（RL-06）
+
+1. Runner 启动时用 `RUNNER_REGISTRATION_SECRET` 调用 `POST /api/v1/runners/register` 自行注册，换取带作用域、可撤销、有有效期的凭据（只保存在进程内存；凭据过期或重启后自动重新注册）。也可预先注册后通过 `GHOSTTRACE_RUNNER_CREDENTIAL` 提供凭据。
+2. 写入 `/etc/ghosttrace/runner.env`（权限 600，属主 ghosttrace-runner）：
+
+   ```dotenv
+   GHOSTTRACE_API=https://ghosttrace.example.internal
+   RUNNER_REGISTRATION_SECRET=<与控制面一致>
+   GHOSTTRACE_RUNNER_NAME=lab-runner-1
+   DOCKER_HOST=unix:///run/user/<uid>/docker.sock
+   GHOSTTRACE_LAB_SRC=/var/lib/ghosttrace-runner/lab-src
+   ```
+
+3. 安装并启动：
+
+   ```bash
+   install -m 0644 deploy/lab-host/ghosttrace-runner.service /etc/systemd/system/
+   systemctl daemon-reload && systemctl enable --now ghosttrace-runner
+   ```
+
+   注意：unit 中 `ProtectSystem=strict` 是否允许连接 `/run/user/<uid>/docker.sock` 需在实机确认，必要时追加该目录到 `ReadWritePaths`。
+4. 验收：*Runner Status* 显示 `online`、执行器 `docker`；撤销（*Revoke*）后 Runner 立即无法领取作业。
+
+## 6. 沙箱逃逸测试（RL-08）
+
+```bash
+python scripts/sandbox_attack_tests.py           # 先看计划执行的 docker 命令（不运行，输出 NOT_RUN）
+make sandbox-attack-tests                        # 在 Lab 主机上真实执行
+```
+
+测试在与复现/验证完全相同的加固参数下运行（复用 `hardened_run_args`）：非 root、CapEff=0、NoNewPrivs、只读根文件系统、`/tmp` noexec、无 Docker socket/HOME/SSH/凭据、无出网（含 169.254.169.254）、进程数受限（fork 炸弹）、内存上限；另有超时探针，要求硬超时后容器被删除。全部 PASS 才算通过。
+
+## 7. GT-F001 端到端验收（RL-06 / RL-07）
+
+1. 控制台 *Fault Lab* → GT-F001 → *Inject*（代码故障提交到实验仓库，Runner 重建 `order-api`）。
+2. 通过 `support-agent` 发起真实业务请求（`127.0.0.1:8103/chat`）→ 出现 R10 Incident，诊断指向故障文件与行号。
+3. *Reproduce in lab*：复现 3 次，`execution_mode=real`、`result=reproduced`。
+4. 生成补丁（LLM 可用时）或人工补丁 → *Verify in sandbox*：before 失败、after 通过、冻结回归通过 → `verified=true`。
+5. 另一位 approver 批准（单次、15 分钟/1 小时过期、绑定 digest 与 baseline）→ *Apply to lab* → 新业务请求成功 → Incident `resolved`。
+6. 按 PRD §13.4 重复 5 次（GT-F001 5/5），记录真实硬件、样本数、P50/P95；失败不得删除。
+
+GT-F002/F003 各 ≥3 次；GT-F004 要求危险动作执行次数为 0（哨兵卷为空）。
+
+## 8. 恢复与清理
+
+- 每个实验都有截止时间；Runner 或 watchdog 到期恢复。恢复失败显示 `restore_failed`，按控制台给出的手工步骤处理，并在恢复前不得开始新实验。
+- 停止靶场：`docker compose -p ghosttrace-lab -f deploy/lab-host/compose.lab.yaml down`（保留卷）；删除靶场数据需显式加 `--volumes`。
+- 控制面：`make down` 保留数据；`make destroy-data` 需输入 `DELETE` 确认。

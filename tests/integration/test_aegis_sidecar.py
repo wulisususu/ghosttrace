@@ -18,7 +18,7 @@ from ghosttrace.security.aegis_engine import create_engine_app
 from ghosttrace.security.policy import PolicySet
 from ghosttrace.security.sidecar import AegisSidecarSecurityProvider, AegisUnreachable
 
-pytestmark = [pytest.mark.integration]
+pytestmark = [pytest.mark.integration, pytest.mark.security]
 POLICY = Path(__file__).resolve().parents[2] / "policies" / "tools.yaml"
 
 

@@ -34,3 +34,7 @@ def main() -> None:  # pragma: no cover
     import uvicorn
 
     uvicorn.run(create_engine_app(), host="0.0.0.0", port=8741)  # noqa: S104 (container port)
+
+
+if __name__ == "__main__":  # pragma: no cover
+    main()
