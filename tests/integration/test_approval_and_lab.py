@@ -221,6 +221,96 @@ async def test_expiry_and_failed_apply_rollback(api, session, lab_db, tmp_path, 
     assert 'row["shipping_status"]' in (repo.path / "src/support_target/order_api/repository.py").read_text()
 
 
+async def _approve(api, patch, key: str) -> dict:  # type: ignore[no-untyped-def,type-arg]
+    r = await api.post(f"/api/v1/patches/{patch['id']}/approvals", headers={**AUTH["approver"], "Idempotency-Key": key},
+                       json={"decision": "approved", "patch_digest": patch["diff_digest"], "patch_version": patch["version"]})
+    assert r.status_code == 201, r.text
+    return r.json()  # type: ignore[no-any-return]
+
+
+async def _apply_jobs(session) -> list[Job]:  # type: ignore[no-untyped-def]
+    return list((await session.execute(select(Job).where(Job.kind == "lab.apply_patch"))).scalars())
+
+
+async def test_reject_after_approval_revokes_approval_and_blocks_apply(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    """real verified → approved → operator rejects → the approval is dead and nothing reaches the lab."""
+
+    inc, patch, repo, faulty = await verified_patch(api, session, lab_db, tmp_path, monkeypatch, settings)
+    approval = await _approve(api, patch, "ap-rej-000001")
+    current = (await api.get(f"/api/v1/patches/{patch['id']}", headers=AUTH["viewer"])).json()
+    assert current["status"] == "approved_for_lab"
+
+    # A stale rejection changes nothing: the approval stays active and the patch stays approved.
+    stale = await api.post(f"/api/v1/patches/{patch['id']}/reject", headers=AUTH["operator"],
+                           json={"reason": "stale view", "expected_version": current["row_version"] - 1})
+    assert stale.status_code == 409 and stale.json()["error"]["code"] == "version_conflict"
+    listed = (await api.get(f"/api/v1/patches/{patch['id']}/approvals", headers=AUTH["viewer"])).json()
+    assert [a["status"] for a in listed] == ["active"]
+
+    r = await api.post(f"/api/v1/patches/{patch['id']}/reject", headers=AUTH["operator"],
+                       json={"reason": "regression risk found in review", "expected_version": current["row_version"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "rejected" and r.json()["row_version"] == current["row_version"] + 1
+    listed = (await api.get(f"/api/v1/patches/{patch['id']}/approvals", headers=AUTH["viewer"])).json()
+    assert [(a["id"], a["status"], a["consumed_at"]) for a in listed] == [(approval["id"], "revoked", None)]
+    detail = (await api.get(f"/api/v1/incidents/{inc['id']}", headers=AUTH["viewer"])).json()
+    assert detail["workflow_status"] == "patch_proposed"
+    assert [t["to"] for t in detail["transitions"]][-2:] == ["awaiting_approval", "patch_proposed"]
+
+    applied = await api.post(f"/api/v1/patches/{patch['id']}/apply-to-lab",
+                             headers={**AUTH["approver"], "Idempotency-Key": "apply-rej-0001"})
+    assert applied.status_code == 409 and applied.json()["error"]["code"] == "invalid_patch_state"
+    assert LabRepo(repo.path).head() == faulty
+    assert 'row["shipping_status"]' in (repo.path / "src/support_target/order_api/repository.py").read_text()
+    assert await _apply_jobs(session) == []
+    a = await session.get(Approval, uuid.UUID(approval["id"]))
+    await session.refresh(a)
+    assert a.status == "revoked" and a.consumed_at is None and a.consumed_by_job is None
+
+    from ghosttrace.db.models import AuditEvent
+    trail = (await session.execute(select(AuditEvent.action, AuditEvent.entity_id, AuditEvent.details)
+                                   .where(AuditEvent.entity_id.in_([patch["id"], approval["id"]]))
+                                   .order_by(AuditEvent.seq))).all()
+    actions = [row.action for row in trail]
+    assert actions.index("approval.revoked") < actions.index("patch.rejected")
+    assert "patch.apply_requested" not in actions
+    rejected = next(row for row in trail if row.action == "patch.rejected")
+    assert rejected.details["revoked_approvals"] == [approval["id"]]
+    assert (await api.get("/api/v1/audit/integrity", headers=AUTH["admin"])).json()["ok"] is True
+
+
+async def test_apply_refuses_patch_no_longer_approved_even_with_active_approval(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    """apply-to-lab checks the patch itself, not only the approval (e.g. rows written before the fix)."""
+
+    inc, patch, repo, faulty = await verified_patch(api, session, lab_db, tmp_path, monkeypatch, settings)
+    approval = await _approve(api, patch, "ap-div-000001")
+    await session.execute(update(PatchCandidate).where(PatchCandidate.id == uuid.UUID(patch["id"])).values(status="rejected"))
+    await session.commit()
+    r = await api.post(f"/api/v1/patches/{patch['id']}/apply-to-lab",
+                       headers={**AUTH["approver"], "Idempotency-Key": "apply-div-0001"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "invalid_patch_state"
+    a = await session.get(Approval, uuid.UUID(approval["id"]))
+    await session.refresh(a)
+    assert a.status == "active" and a.consumed_at is None  # not consumed by a refused apply
+    assert LabRepo(repo.path).head() == faulty and await _apply_jobs(session) == []
+
+
+async def test_reject_refused_once_apply_was_dispatched(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    inc, patch, repo, faulty = await verified_patch(api, session, lab_db, tmp_path, monkeypatch, settings)
+    approval = await _approve(api, patch, "ap-dsp-000001")
+    applied = await api.post(f"/api/v1/patches/{patch['id']}/apply-to-lab",
+                             headers={**AUTH["approver"], "Idempotency-Key": "apply-dsp-0001"})
+    assert applied.status_code == 202
+    current = (await api.get(f"/api/v1/patches/{patch['id']}", headers=AUTH["viewer"])).json()
+    r = await api.post(f"/api/v1/patches/{patch['id']}/reject", headers=AUTH["operator"],
+                       json={"reason": "too late", "expected_version": current["row_version"]})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "apply_dispatched"
+    after = (await api.get(f"/api/v1/patches/{patch['id']}", headers=AUTH["viewer"])).json()
+    assert after["status"] == "approved_for_lab" and after["row_version"] == current["row_version"]
+    listed = (await api.get(f"/api/v1/patches/{patch['id']}/approvals", headers=AUTH["viewer"])).json()
+    assert [(a["id"], a["status"]) for a in listed] == [(approval["id"], "consumed")]
+
+
 async def test_fault_lab_experiments(api, session, settings) -> None:
     r = await api.post("/api/v1/lab/experiments", json={"scenario_id": "GT-F001"},
                        headers={**AUTH["operator"], "Idempotency-Key": "lab-f001-0001"})

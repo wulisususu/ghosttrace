@@ -8,6 +8,8 @@
 #   never deleted (only status transitions), stale grants auto-expire. GhostTrace tightens the
 #   scope to ONE patch digest + version + target + baseline SHA, consumed exactly once by one
 #   apply-to-lab job, and requires a real verified verification and separation of duties.
+#   Every patch rejection revokes the patch's active approvals in the same transaction, and
+#   apply-to-lab re-reads the locked patch row and refuses unless it is still approved_for_lab.
 """ApprovalService (PRD FR-08, M12)."""
 
 from __future__ import annotations
@@ -44,6 +46,55 @@ class ApprovalError(PermissionError):
 async def _latest_verification(session: AsyncSession, patch: PatchCandidate) -> VerificationRun | None:
     return (await session.execute(select(VerificationRun).where(VerificationRun.patch_id == patch.id)
                                   .order_by(VerificationRun.created_at.desc()).limit(1))).scalar_one_or_none()
+
+
+async def _lock_patch(session: AsyncSession, patch_id: uuid.UUID) -> PatchCandidate:
+    """Re-read the patch row under a row lock so reject and apply-to-lab serialise on it."""
+
+    locked = (await session.execute(select(PatchCandidate).where(PatchCandidate.id == patch_id).with_for_update()
+                                    .execution_options(populate_existing=True))).scalar_one_or_none()
+    if locked is None:
+        raise ApprovalError("not_found", "patch not found", 404)
+    return locked
+
+
+async def _revoke_active_approvals(session: AsyncSession, patch_id: uuid.UUID, *, actor_id: str,
+                                   reason: str) -> list[uuid.UUID]:
+    revoked = list((await session.execute(
+        update(Approval).where(Approval.patch_id == patch_id, Approval.status == "active")
+        .values(status="revoked").returning(Approval.id).execution_options(synchronize_session=False))).scalars())
+    for approval_id in revoked:
+        await chain.append(session, actor_id=actor_id, action="approval.revoked", entity_type="approval",
+                           entity_id=approval_id, decision="revoked", details={"reason": reason})
+    return revoked
+
+
+async def reject_patch(session: AsyncSession, patch: PatchCandidate, *, actor_id: str, reason: str,
+                       expected_version: int) -> PatchCandidate:
+    """Reject a patch; its active approvals are revoked in the same transaction."""
+
+    patch = await _lock_patch(session, patch.id)
+    if patch.row_version != expected_version:
+        raise ApprovalError("version_conflict", "patch was modified; reload and retry")
+    if patch.status in ("applied_to_lab", "rejected", "superseded"):
+        raise ApprovalError("invalid_state", f"patch is {patch.status}")
+    if patch.status == "approved_for_lab":
+        dispatched = (await session.execute(select(Approval.id).where(
+            Approval.patch_id == patch.id, Approval.status == "consumed").limit(1))).scalar_one_or_none()
+        if dispatched is not None:
+            raise ApprovalError("apply_dispatched", "the patch was already committed to the lab repository under "
+                                                    f"approval {dispatched}; restore the lab instead of rejecting")
+    revoked = await _revoke_active_approvals(session, patch.id, actor_id=actor_id, reason="patch rejected")
+    patch.status, patch.row_version = "rejected", patch.row_version + 1
+    await chain.append(session, actor_id=actor_id, action="patch.rejected", entity_type="patch", entity_id=patch.id,
+                       decision="rejected", details={"reason": reason, "revoked_approvals": [str(a) for a in revoked]})
+    await session.flush()
+    incident = await session.get(Incident, patch.incident_id)
+    if incident is not None and incident.workflow_status in ("awaiting_approval", "verified"):
+        await workflow.transition(session, incident, "patch_proposed", actor_id=actor_id,
+                                  reason=f"patch v{patch.version} rejected: {reason[:200]}",
+                                  basis={"patch_id": str(patch.id), "revoked_approvals": [str(a) for a in revoked]})
+    return patch
 
 
 async def decide(
@@ -94,6 +145,8 @@ async def decide(
         await session.flush()
     except IntegrityError as exc:  # partial unique index: one active approval per patch
         raise ApprovalError("concurrent_decision", "an active approval already exists for this patch") from exc
+    if decision == "rejected":  # a proposed patch has no active approval; revoke defensively all the same
+        await _revoke_active_approvals(session, patch.id, actor_id=actor_id, reason="patch rejected")
     await session.refresh(patch)
     await chain.append(session, actor_id=actor_id, action=f"approval.{decision}", entity_type="patch", entity_id=patch.id,
                        decision=decision, details={"approval_id": str(approval.id), "patch_digest": patch.diff_digest,
@@ -143,6 +196,10 @@ async def apply_to_lab(session: AsyncSession, patch: PatchCandidate, *, actor_id
 
     if "approver" not in roles and "admin" not in roles:
         raise ApprovalError("forbidden", "approver role required", 403)
+    # The approval alone is not enough: the patch itself must still be approved (a rejection may have won).
+    patch = await _lock_patch(session, patch.id)
+    if patch.status != "approved_for_lab":
+        raise ApprovalError("invalid_patch_state", f"patch is {patch.status}; only an approved patch can be applied")
     approval = (await session.execute(select(Approval).where(Approval.patch_id == patch.id, Approval.status == "active")
                                       .order_by(Approval.created_at.desc()).limit(1))).scalar_one_or_none()
     now = datetime.now(UTC)

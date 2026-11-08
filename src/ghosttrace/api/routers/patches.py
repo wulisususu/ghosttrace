@@ -15,7 +15,7 @@ from ghosttrace.api import idempotency
 from ghosttrace.api.auth import Principal, require_role
 from ghosttrace.api.errors import api_error
 from ghosttrace.api.routers.incidents import _incident
-from ghosttrace.audit import chain
+from ghosttrace.approval import service as approvals
 from ghosttrace.db.models import Diagnosis, Incident, PatchCandidate
 from ghosttrace.db.session import get_session
 from ghosttrace.jobs import queue
@@ -149,12 +149,9 @@ async def reject_patch(
     principal: Annotated[Principal, Depends(require_role("operator"))],
 ) -> PatchOut:
     p = await _patch(session, principal, patch_id)
-    if p.row_version != body.expected_version:
-        raise api_error(409, "version_conflict", "patch was modified; reload and retry")
-    if p.status in ("applied_to_lab", "rejected", "superseded"):
-        raise api_error(409, "invalid_state", f"patch is {p.status}")
-    p.status, p.row_version = "rejected", p.row_version + 1
-    await chain.append(session, actor_id=principal.actor_id, action="patch.rejected", entity_type="patch",
-                       entity_id=p.id, decision="rejected", details={"reason": body.reason})
-    await session.flush()
+    try:
+        p = await approvals.reject_patch(session, p, actor_id=principal.actor_id, reason=body.reason,
+                                         expected_version=body.expected_version)
+    except approvals.ApprovalError as exc:
+        raise api_error(exc.status, exc.code, str(exc)) from exc
     return patch_out(p)
