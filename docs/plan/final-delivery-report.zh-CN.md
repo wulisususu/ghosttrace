@@ -10,7 +10,7 @@
 | 项 | 结论 |
 |---|---|
 | 后端（采集→关联→Incident→诊断→LLM 校验→复现编排→补丁→验证判定→审批→Lab 应用编排→审计） | **PASS**（真实 PostgreSQL 16，289 个测试全部通过，0 失败，0 跳过） |
-| 控制台（13 个页面，真实 API） | **PASS**（15 个组件/页面测试，typecheck、build 通过；浏览器中对照本地预览数据检查，375px 宽度无横向滚动） |
+| 控制台（17 个画面，真实 API，中英双语，方向 C「Lab Report」设计） | **PASS**（23 个组件/页面/词典测试，typecheck、build 通过；浏览器中对照本地预览数据检查，375px 宽度无横向滚动） |
 | AI Aegis 工具边界（GT-F004） | **PASS**（进程内真实 `ai-aegis`；被拒工具经哨兵文件证明未执行） |
 | GT-F001 至规则诊断定位到故障行 | **PASS**（进程内执行实验仓库中的真实故障代码） |
 | Lab 主机容器探针 → GhostTrace（库存、容器退出→任务中断→R0 Incident、未解析身份确认）与 OCSF 导出 | **PASS**（移植的探针代码 ↔ 真实应用 + PostgreSQL；Docker Engine API 以录制响应替代；在真实 Docker 上运行为 RL-12 NOT_RUN） |
@@ -47,7 +47,7 @@
 |---|---|
 | `.venv/bin/python -m pytest -q` | **289 passed**（LayerTrace 上游移植 143，其余为单元、集成、契约、迁移与靶场测试），0 failed，0 skipped |
 | `pytest -m security`（`make test-security`） | 49 passed（脱敏、Diff 策略、沙箱参数与超时清理、Aegis 决策、安全 API、sidecar、GT-F004 哨兵、OCSF 导出、Docker 代理只读白名单、部署文件边界） |
-| `cd apps/web && pnpm typecheck && pnpm test && pnpm build` | typecheck 通过；**15 passed**；构建成功 |
+| `cd apps/web && pnpm typecheck && pnpm test && pnpm build` | typecheck 通过；**23 passed**；构建成功 |
 | `ruff check src tests examples scripts conftest.py` | All checks passed |
 | `mypy src/ghosttrace examples/customer-support-agent/src` | no issues（144 个文件） |
 | `scripts/reuse_ledger.py --check`（两种口径） | 来源头齐全；全树 63.4%，核心范围 72.2% |

@@ -1,39 +1,55 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { post } from "../api/client";
-import { ErrorState } from "../components/ui";
+import { Logo } from "../components/Layout";
+import { ErrorState, buttonClass } from "../components/ui";
+import { LanguageSwitch, useI18n } from "../i18n";
 
 export function LoginPage() {
+  const { t } = useI18n();
   const [token, setToken] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const client = useQueryClient();
   return (
-    <div className="grid min-h-full place-items-center p-4">
-      <form className="w-full max-w-sm space-y-4 rounded-lg border border-line bg-panel p-6" onSubmit={async (e) => {
-        e.preventDefault();
-        setBusy(true);
-        setError(null);
-        try {
-          await post("/api/v1/session", { token });
-          setToken("");
-          await client.invalidateQueries();
-        } catch (err) { setError(err); } finally { setBusy(false); }
-      }}>
+    <div className="flex min-h-screen flex-wrap">
+      <div className="flex min-h-[360px] flex-[1_1_520px] flex-col justify-between gap-10 bg-fg p-8 text-bg sm:p-12">
+        <Logo inverted />
         <div>
-          <h1 className="text-lg font-semibold">Sign in to GhostTrace</h1>
-          <p className="text-sm text-muted">Use an API token configured in <code>GHOSTTRACE_TOKENS</code>. The token is exchanged for an HttpOnly session cookie and is not stored by the browser.</p>
+          <div className="mb-3 font-mono text-xs uppercase opacity-70">{t("app.tagline")}</div>
+          <p className="font-wide text-5xl font-black leading-[1.05] tracking-tight sm:text-6xl">{t("login.headline1")}<br />{t("login.headline2")}</p>
+          <p className="mt-4 max-w-md opacity-80">{t("login.pitch")}</p>
         </div>
-        <label className="block text-sm">
-          API token
-          <input type="password" autoComplete="off" required minLength={16} value={token} onChange={(e) => setToken(e.target.value)}
-            className="mt-1 w-full rounded-md border border-line bg-sunken px-2 py-1.5" />
-        </label>
-        {error ? <ErrorState error={error} /> : null}
-        <button type="submit" disabled={busy} className="w-full rounded-md bg-accent px-3 py-2 text-sm font-medium text-white disabled:opacity-50">
-          {busy ? "Signing in…" : "Sign in"}
-        </button>
-      </form>
+        <div className="font-mono text-xs opacity-60">{t("app.builtOn")}</div>
+      </div>
+      <div className="flex flex-[1_1_420px] flex-col justify-center gap-6 p-8 sm:p-12">
+        <div className="flex items-center justify-between gap-3">
+          <span className="font-mono text-xs uppercase">{t("login.kicker")}</span>
+          <LanguageSwitch />
+        </div>
+        <h1 className="font-wide text-4xl font-black tracking-tight">{t("login.title")}</h1>
+        <form className="flex max-w-md flex-col gap-4" onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError(null);
+          try {
+            await post("/api/v1/session", { token });
+            setToken("");
+            await client.invalidateQueries();
+          } catch (err) { setError(err); } finally { setBusy(false); }
+        }}>
+          <label className="flex flex-col gap-1.5">
+            <span className="font-mono text-xs uppercase">{t("login.tokenLabel")}</span>
+            <input type="password" autoComplete="off" required minLength={16} value={token} onChange={(e) => setToken(e.target.value)}
+              className="field-input min-h-[48px]" />
+          </label>
+          <p className="font-mono text-xs leading-relaxed text-muted">{t("login.tokenHelp")}</p>
+          {error ? <ErrorState error={error} /> : null}
+          <button type="submit" disabled={busy} className={`${buttonClass("primary")} min-h-[48px] text-[15px]`}>
+            {busy ? t("login.submitting") : `${t("login.submit")} →`}
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

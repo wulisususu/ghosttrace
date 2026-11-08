@@ -1,4 +1,5 @@
 import type { Span } from "../api/hooks";
+import { useI18n } from "../i18n";
 import { ms } from "../lib/format";
 import { Badge } from "./ui";
 
@@ -35,22 +36,23 @@ export function layoutSpans(spans: Span[]): Row[] {
 
 export function TraceWaterfall({ spans, onSelect }: { spans: Span[]; onSelect?: (s: Span) => void }) {
   const rows = layoutSpans(spans);
+  const { t } = useI18n();
   return (
-    <div className="space-y-1" role="list" aria-label="Trace waterfall">
+    <div className="flex flex-col" role="list" aria-label={t("waterfall.label")}>
       {rows.map(({ span, depth, offset, width }) => {
         const failed = span.status === "error" || (span.http_status ?? 0) >= 500 || (span.exceptions ?? []).length > 0;
         return (
           <button key={span.span_id} role="listitem" onClick={() => onSelect?.(span)}
-            className="grid w-full grid-cols-1 items-center gap-2 rounded px-1 py-1 text-left text-xs hover:bg-sunken md:grid-cols-[minmax(220px,38%)_1fr]">
+            className="grid w-full grid-cols-1 items-center gap-2 border-b border-hair py-1.5 text-left text-xs hover:bg-sunken md:grid-cols-[minmax(220px,38%)_1fr]">
             <div className="flex min-w-0 items-center gap-1" style={{ paddingLeft: depth * 14 }}>
-              <span className="shrink-0 rounded bg-sunken px-1 text-muted">{span.service}</span>
+              <span className="shrink-0 font-mono text-muted">{span.service}</span>
               <span className="truncate">{span.name}</span>
               {failed && <Badge tone="bad">{span.http_status ?? "error"}</Badge>}
             </div>
-            <div className="relative h-4 rounded bg-sunken" title={`${ms(span.duration_ms)}`}>
-              <div className={`absolute h-4 rounded ${failed ? "bg-bad/70" : "bg-accent/60"}`}
+            <div className="relative h-4 bg-sunken" title={`${ms(span.duration_ms)}`}>
+              <div className={`absolute h-4 ${failed ? "bg-accent" : "bg-fg"}`}
                 style={{ left: `${offset}%`, width: `${width}%` }} />
-              <span className="absolute right-1 top-0 text-[10px] text-muted">{ms(span.duration_ms)}</span>
+              <span className="absolute right-1 top-0 bg-bg/80 px-0.5 font-mono text-[10px]">{ms(span.duration_ms)}</span>
             </div>
           </button>
         );

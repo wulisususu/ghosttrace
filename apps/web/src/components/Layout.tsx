@@ -1,22 +1,23 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { api } from "../api/client";
 import { useMe } from "../api/hooks";
+import { LanguageSwitch, useI18n, type Key } from "../i18n";
 import { Badge } from "./ui";
 
-const NAV: { to: string; label: string; section: string }[] = [
-  { to: "/", label: "Dashboard", section: "Observe" },
-  { to: "/targets", label: "Targets", section: "Observe" },
-  { to: "/traces", label: "Agent Traces", section: "Observe" },
-  { to: "/incidents", label: "Incidents", section: "Diagnose" },
-  { to: "/reproductions", label: "Reproduction Jobs", section: "Repair" },
-  { to: "/patches", label: "AI Patch Review", section: "Repair" },
-  { to: "/verifications", label: "Verification Results", section: "Repair" },
-  { to: "/security", label: "Security Events", section: "Operate" },
-  { to: "/lab", label: "Fault Lab", section: "Operate" },
-  { to: "/runners", label: "Runner Status", section: "Operate" },
-  { to: "/settings", label: "Settings & Audit", section: "Operate" },
+const NAV: { to: string; key: Key; phone?: boolean }[] = [
+  { to: "/", key: "nav.overview", phone: true },
+  { to: "/targets", key: "nav.targets" },
+  { to: "/traces", key: "nav.traces" },
+  { to: "/incidents", key: "nav.incidents", phone: true },
+  { to: "/reproductions", key: "nav.reproductions" },
+  { to: "/patches", key: "nav.patches", phone: true },
+  { to: "/verifications", key: "nav.verifications" },
+  { to: "/security", key: "nav.security" },
+  { to: "/lab", key: "nav.lab", phone: true },
+  { to: "/runners", key: "nav.runners" },
+  { to: "/settings", key: "nav.settings" },
 ];
 
 type Theme = "system" | "light" | "dark";
@@ -34,76 +35,108 @@ function useTheme(): [Theme, (t: Theme) => void] {
   return [theme, setTheme];
 }
 
+export function Logo({ inverted = false }: { inverted?: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-3">
+      <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true" className="shrink-0">
+        <rect width="40" height="40" className={inverted ? "fill-bg" : "fill-fg"} />
+        <path d="M11 28V18a9 9 0 0 1 18 0v10l-3-2-3 2-3-2-3 2-3-2z" fill="none" className="stroke-accent" strokeWidth="2.2" strokeLinejoin="round" />
+      </svg>
+      <span className="font-wide text-2xl font-black tracking-tight">GHOSTTRACE</span>
+    </span>
+  );
+}
+
+function ThemeSelect() {
+  const { t } = useI18n();
+  const [theme, setTheme] = useTheme();
+  return (
+    <label className="inline-flex items-center">
+      <span className="sr-only">{t("theme.label")}</span>
+      <select value={theme} onChange={(e) => setTheme(e.target.value as Theme)} className="min-h-[38px] border-2 border-fg bg-transparent px-2 text-[13px] font-semibold">
+        <option value="system">{t("theme.system")}</option>
+        <option value="light">{t("theme.light")}</option>
+        <option value="dark">{t("theme.dark")}</option>
+      </select>
+    </label>
+  );
+}
+
+const navClass = ({ isActive }: { isActive: boolean }) =>
+  `whitespace-nowrap border-b-[3px] py-1.5 text-[13px] font-bold uppercase tracking-[0.04em] no-underline ${isActive ? "border-accent" : "border-transparent hover:border-fg"}`;
+
 export function Layout({ children }: { children?: ReactNode }) {
   const me = useMe();
   const client = useQueryClient();
-  const [theme, setTheme] = useTheme();
-  const [open, setOpen] = useState(false);
-  const sections = [...new Set(NAV.map((n) => n.section))];
+  const { t } = useI18n();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const location = useLocation();
+  useEffect(() => setMoreOpen(false), [location.pathname]);
   return (
-    <div className="min-h-full md:flex">
-      <aside className={`border-b border-line bg-panel md:sticky md:top-0 md:h-screen md:w-60 md:shrink-0 md:border-b-0 md:border-r ${open ? "" : ""}`}>
-        <div className="flex items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2 font-semibold">
-            <span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-md bg-accent text-white">◗</span>
-            GhostTrace
+    <div className="min-h-full pb-20 md:pb-0">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-4 px-4 pt-5 sm:px-6 lg:px-10">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <NavLink to="/" className="text-fg no-underline" aria-label="GhostTrace"><Logo /></NavLink>
+            <Badge tone="hot" icon="" title={t("header.labOnlyHint")}>{t("header.labOnly")}</Badge>
           </div>
-          <button className="rounded border border-line px-2 py-1 text-xs md:hidden" aria-expanded={open}
-            aria-controls="main-nav" onClick={() => setOpen(!open)}>Menu</button>
-        </div>
-        <nav id="main-nav" aria-label="Main" className={`${open ? "block" : "hidden"} px-2 pb-3 md:block`}>
-          {sections.map((section) => (
-            <div key={section} className="mb-3">
-              <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">{section}</div>
-              {NAV.filter((n) => n.section === section).map((n) => (
-                <NavLink key={n.to} to={n.to} end={n.to === "/"} onClick={() => setOpen(false)}
-                  className={({ isActive }) => `block rounded-md px-2 py-1.5 text-sm ${isActive ? "bg-accent/15 font-medium text-accent" : "hover:bg-sunken"}`}>
-                  {n.label}
-                </NavLink>
-              ))}
-            </div>
-          ))}
-        </nav>
-      </aside>
-      <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-bg/90 px-4 py-2 backdrop-blur">
-          <div className="flex items-center gap-2 text-xs">
-            <Badge tone="warn" title="Repairs are only ever applied to the dedicated lab">Lab only</Badge>
-            <span className="hidden text-muted sm:inline">Evidence-driven failure diagnosis, reproduction and verified repair</span>
-          </div>
-          <div className="flex items-center gap-2 text-sm">
-            <label className="text-xs">
-              <span className="sr-only">Theme</span>
-              <select value={theme} onChange={(e) => setTheme(e.target.value as Theme)}
-                className="rounded border border-line bg-panel px-1 py-0.5">
-                <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
-              </select>
-            </label>
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <LanguageSwitch />
+            <ThemeSelect />
             {me.data && (
               <>
-                <span className="text-xs"><b>{me.data.actor_id}</b> <span className="text-muted">({me.data.roles.join(", ")})</span></span>
-                <button className="rounded border border-line px-2 py-0.5 text-xs" onClick={async () => {
+                <span className="hidden font-mono text-xs lg:inline" title={me.data.roles.join(", ")}>
+                  {me.data.actor_id} · {me.data.roles.join(" · ")}
+                </span>
+                <button type="button" className="min-h-[38px] border-2 border-fg px-3 text-[13px] font-semibold hover:bg-sunken" onClick={async () => {
                   await api("DELETE", "/api/v1/session");
                   await client.invalidateQueries();
-                }}>Sign out</button>
+                }}>{t("common.signOut")}</button>
               </>
             )}
           </div>
         </header>
-        <main className="mx-auto min-w-0 max-w-[1500px] space-y-4 p-4">{children ?? <Outlet />}</main>
+        <nav aria-label={t("nav.label")} className="hidden flex-wrap gap-x-5 gap-y-1 border-b border-line pb-1 md:flex">
+          {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.to === "/"} className={navClass}>{t(n.key)}</NavLink>)}
+        </nav>
       </div>
+
+      <main className="mx-auto flex min-w-0 max-w-[1440px] flex-col gap-7 px-4 pb-12 pt-6 sm:px-6 lg:px-10">{children ?? <Outlet />}</main>
+
+      {/* Phone: bottom tabs for the four most used areas, "More" opens the full list. */}
+      <nav aria-label={t("nav.label")} className="fixed inset-x-0 bottom-0 z-20 border-t-[3px] border-line bg-bg md:hidden">
+        {moreOpen && (
+          <div id="more-nav" className="grid max-h-[60vh] grid-cols-2 overflow-y-auto border-b border-line">
+            {NAV.filter((n) => !n.phone).map((n) => (
+              <NavLink key={n.to} to={n.to} className={({ isActive }) => `border-b border-r border-hair px-4 py-3 text-sm font-bold no-underline ${isActive ? "bg-fg text-bg" : ""}`}>
+                {t(n.key)}
+              </NavLink>
+            ))}
+          </div>
+        )}
+        <div className="flex">
+          {NAV.filter((n) => n.phone).map((n) => (
+            <NavLink key={n.to} to={n.to} end={n.to === "/"} className={({ isActive }) => `flex min-h-[52px] flex-1 items-center justify-center px-1 text-center text-[13px] font-bold no-underline ${isActive ? "bg-fg text-bg" : ""}`}>
+              {t(n.key)}
+            </NavLink>
+          ))}
+          <button type="button" aria-expanded={moreOpen} aria-controls="more-nav" onClick={() => setMoreOpen(!moreOpen)}
+            className={`min-h-[52px] flex-1 text-[13px] font-bold ${moreOpen ? "bg-fg text-bg" : ""}`}>{t("common.more")}</button>
+        </div>
+      </nav>
     </div>
   );
 }
 
-export function PageTitle({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+export function PageTitle({ title, subtitle, actions, kicker }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; kicker?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-2">
-      <div>
-        <h1 className="text-xl font-semibold">{title}</h1>
-        {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
+    <div className="grid gap-4 lg:grid-cols-12 lg:items-end">
+      <div className="min-w-0 lg:col-span-8">
+        {kicker && <div className="mb-1 font-mono text-xs uppercase">{kicker}</div>}
+        <h1 className="break-words font-wide text-[34px] font-black leading-[1.02] tracking-tight sm:text-5xl">{title}</h1>
+        {subtitle && <div className="mt-2 max-w-3xl text-sm">{subtitle}</div>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 lg:col-span-4 lg:justify-end">{actions}</div>}
     </div>
   );
 }

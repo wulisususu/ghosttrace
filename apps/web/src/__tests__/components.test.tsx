@@ -18,7 +18,7 @@ const DIFF = `diff --git a/src/app/repo.py b/src/app/repo.py
 describe("status semantics", () => {
   it("never relies on colour alone", () => {
     render(<StatusBadge status="restore_failed" />);
-    const badge = screen.getByText("restore failed");
+    const badge = screen.getByText("restore failed").parentElement as HTMLElement;
     expect(badge.textContent).toContain("✕");
   });
 

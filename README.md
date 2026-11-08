@@ -78,7 +78,7 @@ Fault scenarios in the lab target (`examples/customer-support-agent/faults/`):
 
 | Area | State | Evidence |
 |---|---|---|
-| Ingestion, identity, incidents, diagnosis rules, LLM-hypothesis validation, job queue, approvals, audit chain, API, console | Implemented and tested against real PostgreSQL 16 | `pytest` (289 tests), `pnpm test` (15 tests) |
+| Ingestion, identity, incidents, diagnosis rules, LLM-hypothesis validation, job queue, approvals, audit chain, API, bilingual console (English default, 中文 switch) | Implemented and tested against real PostgreSQL 16 | `pytest` (289 tests), `pnpm test` (23 tests) |
 | AI Aegis decisions at the agent's tool boundary (GT-F004) | Tested in-process with the real `ai-aegis` package; denied tools proven not executed by a sentinel file | `examples/customer-support-agent/tests/test_gt_f004_injection.py` |
 | GT-F001 up to a rules diagnosis at the faulty line | Tested in-process with the real faulted code from the lab repository | `tests/integration/test_diagnosis.py` |
 | Lab-host container probe (vendored LayerTrace `vm_probe`) → GhostTrace: inventory, container exit → task interruption → R0 incident; unresolved-identity confirmation; OCSF export of tool decisions (AI Aegis encoder) | Tested with the real probe code against the real app and PostgreSQL; the Docker Engine API is replaced by recorded responses | `tests/integration/test_probe_ingestion.py`, `test_ocsf_export.py`, `tests/unit/test_probe_socket_proxy.py` |
@@ -198,7 +198,7 @@ make lint typecheck test test-web ledger audit
 ```
 
 - Backend: 289 tests (unit, ported LayerTrace upstream tests, integration against real PostgreSQL, API contract, migrations, security).
-- Console: 15 component/page tests (Vitest + Testing Library); `pnpm build`.
+- Console: 23 tests (Vitest + Testing Library), including dictionary completeness for English and Chinese and the language switch; `pnpm build`.
 - `make ledger`: upstream reuse accounting (`scripts/reuse_ledger.py`).
 - `make audit`: `pip-audit`, `pnpm audit`, secret scan. Last run (2026-11-08): no known vulnerabilities.
 

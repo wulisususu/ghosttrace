@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   useAction, useDiagnoses, useDiagnosis, useEvidence, useIncident, useIncidentPatches, useIncidentReproductions,
   useIncidents, useIntegrations, useTimeline, type Accepted, type Diagnosis,
@@ -8,81 +8,135 @@ import { JobStatus } from "../components/JobStatus";
 import { PageTitle, hasRole, useRoles } from "../components/Layout";
 import { Timeline } from "../components/Timeline";
 import {
-  Badge, Card, ConfirmButton, EmptyState, JsonBlock, KeyValue, Mono, QueryState, SourceTag, StatusBadge, Table,
+  Badge, Card, ConfirmButton, EmptyState, JsonBlock, KeyValue, Mono, QueryState, Segmented, Select, SeverityBadge,
+  SourceTag, StatusBadge, Table,
 } from "../components/ui";
-import { ago, shortId, timestamp } from "../lib/format";
+import { useI18n, type Key } from "../i18n";
+import { shortId, timestamp } from "../lib/format";
 
-const WORKFLOW = ["", "detected", "investigating", "reproduced", "patch_proposed", "verifying", "verified",
-  "awaiting_approval", "resolved", "insufficient_evidence", "blocked", "failed", "cancelled"];
+const MAIN_FLOW = ["detected", "investigating", "reproduced", "patch_proposed", "verifying", "verified", "awaiting_approval", "resolved"];
+const WORKFLOW = [...MAIN_FLOW, "insufficient_evidence", "blocked", "failed", "cancelled"];
 
 export function IncidentsPage() {
-  const [filters, setFilters] = useState({ severity: "", workflow_status: "", q: "" });
+  const { t, ago, status, incidentTitle } = useI18n();
+  const [params] = useSearchParams();
+  const [filters, setFilters] = useState({
+    state: params.get("state") ?? (params.get("workflow_status") ? "" : "open"),
+    severity: params.get("severity") ?? "",
+    workflow_status: params.get("workflow_status") ?? "",
+    q: params.get("q") ?? "",
+  });
   const incidents = useIncidents(filters);
   return (
     <>
-      <PageTitle title="Incidents" subtitle="Correlated by explicit trace/task id first, then service instance and verified dependencies." />
-      <Card>
-        <form className="mb-3 flex flex-wrap gap-2 text-sm" onSubmit={(e) => e.preventDefault()} aria-label="Incident filters">
-          <label>Severity{" "}
-            <select value={filters.severity} onChange={(e) => setFilters({ ...filters, severity: e.target.value })}
-              className="rounded border border-line bg-panel px-1 py-0.5">
-              <option value="">all</option><option>P1</option><option>P2</option><option>P3</option>
-            </select>
-          </label>
-          <label>Workflow{" "}
-            <select value={filters.workflow_status} onChange={(e) => setFilters({ ...filters, workflow_status: e.target.value })}
-              className="rounded border border-line bg-panel px-1 py-0.5">
-              {WORKFLOW.map((w) => <option key={w} value={w}>{w || "all"}</option>)}
-            </select>
-          </label>
-          <label>Search{" "}
-            <input value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} placeholder="title, trace id, task id"
-              className="rounded border border-line bg-sunken px-2 py-0.5" />
-          </label>
-        </form>
-        <QueryState query={incidents} empty={(p) => p.items.length ? null : <EmptyState title="No incidents match" />}>{(p) => (
-          <Table head={["Incident", "Severity", "State", "Workflow", "Category", "Alerts", "Trace", "Last seen", "Data reliability"]}
-            rows={p.items.map((i) => [
-              <Link key="t" className="text-accent hover:underline" to={`/incidents/${i.id}`}>{i.title ?? shortId(i.id)}</Link>,
-              <Badge key="s" tone={i.severity === "P1" ? "bad" : i.severity === "P2" ? "warn" : "muted"}>{i.severity}</Badge>,
-              <StatusBadge key="st" status={i.state} />,
-              <StatusBadge key="w" status={i.workflow_status} />,
-              i.category ?? "—",
-              i.alert_count,
-              i.trace_id ? <Mono key="tr">{shortId(i.trace_id, 12)}</Mono> : "—",
-              <span key="l" title={timestamp(i.last_seen)}>{ago(i.last_seen)}</span>,
-              <StatusBadge key="r" status={String(i.data_reliability?.worst_state ?? "unsupported")} />,
-            ])} />
-        )}</QueryState>
-      </Card>
+      <PageTitle kicker={t("incidents.kicker")} title={t("incidents.title")} subtitle={t("incidents.subtitle")} />
+      <form className="flex flex-wrap items-end gap-4 border-t-[3px] border-line pt-4" onSubmit={(e) => e.preventDefault()} aria-label={t("incidents.filters")}>
+        <Segmented label={t("incidents.colState")} value={filters.state} onChange={(v) => setFilters({ ...filters, state: v })}
+          options={[{ value: "open", label: status("open") }, { value: "resolved", label: status("resolved") }, { value: "", label: t("common.all") }]} />
+        <Select label={t("incidents.severity")} value={filters.severity} onChange={(v) => setFilters({ ...filters, severity: v })}
+          options={[{ value: "", label: t("common.any") }, ...["P1", "P2", "P3"].map((s) => ({ value: s, label: s }))]} />
+        <Select label={t("incidents.workflow")} value={filters.workflow_status} onChange={(v) => setFilters({ ...filters, workflow_status: v })}
+          options={[{ value: "", label: t("common.all") }, ...WORKFLOW.map((w) => ({ value: w, label: status(w) }))]} />
+        <label className="flex min-w-[220px] flex-1 flex-col gap-1">
+          <span className="font-mono text-xs uppercase">{t("common.search")}</span>
+          <input type="search" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} placeholder={t("incidents.searchPlaceholder")} className="field-input" />
+        </label>
+      </form>
+      <QueryState query={incidents} empty={(p) => p.items.length ? null : <EmptyState title={t("incidents.empty")} />}>{(p) => (
+        <>
+        {/* Phone: one card per incident, as in the design; wider screens get the table. */}
+        <ul className="flex flex-col md:hidden">
+          {p.items.map((i) => (
+            <li key={i.id} className="border-b border-line py-3.5">
+              <div className="flex items-center justify-between gap-2"><span className="font-mono text-xs">{i.severity} · {shortId(i.id)}</span><StatusBadge status={i.workflow_status} /></div>
+              <Link to={`/incidents/${i.id}`} className="mt-1 block break-words text-xl font-black leading-snug no-underline">{i.title ? incidentTitle(i.title) : shortId(i.id)}</Link>
+              <div className="mt-0.5 break-all font-mono text-xs">{i.category ?? "—"} · {ago(i.last_seen)}</div>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden md:block">
+        <Table minWidth={900} head={[t("incidents.colSeverity"), t("incidents.colIncident"), t("incidents.colWorkflow"), t("incidents.colAlerts"), t("incidents.colLast"), t("incidents.colReliability")]}
+          rows={p.items.map((i) => [
+            <SeverityBadge key="s" severity={i.severity} />,
+            <div key="t" className="min-w-0">
+              <Link className="block break-words font-cond text-[22px] font-extrabold leading-tight no-underline hover:underline" to={`/incidents/${i.id}`} title={i.title ?? undefined}>{i.title ? incidentTitle(i.title) : shortId(i.id)}</Link>
+              <div className="mt-0.5 font-mono text-xs">{i.category ?? "—"}{i.trace_id ? ` · trace ${shortId(i.trace_id, 12)}` : ""}</div>
+            </div>,
+            <StatusBadge key="w" status={i.workflow_status} />,
+            <span key="a" className="font-mono text-xs">{i.alert_count}</span>,
+            <span key="l" className="font-mono text-xs" title={timestamp(i.last_seen)}>{ago(i.last_seen)}</span>,
+            <StatusBadge key="r" status={String(i.data_reliability?.worst_state ?? "unsupported")} />,
+          ])} />
+        </div>
+        </>
+      )}</QueryState>
     </>
   );
 }
 
+/** The incident workflow as a row of segments: ink = done, signal = current, grey = ahead. */
+function FlowBar({ current }: { current: string }) {
+  const { t, status } = useI18n();
+  const index = MAIN_FLOW.indexOf(current);
+  return (
+    <div>
+      <ol aria-label={t("incidents.workflowSteps")} className="grid grid-cols-2 border-b border-line sm:grid-cols-4 lg:grid-cols-8">
+        {MAIN_FLOW.map((step, i) => {
+          const state = index < 0 ? "ahead" : i < index ? "done" : i === index ? "now" : "ahead";
+          return (
+            <li key={step} aria-current={state === "now" ? "step" : undefined}
+              className={`border-t-[6px] py-2 pr-2 font-mono text-[11.5px] uppercase ${state === "done" ? "border-fg" : state === "now" ? "border-accent font-semibold" : "border-hair text-muted"}`}>
+              {state === "now" ? "● " : ""}{status(step)}
+            </li>
+          );
+        })}
+      </ol>
+      {index < 0 && <div className="mt-2"><StatusBadge status={current} /></div>}
+    </div>
+  );
+}
+
 function HypothesisView({ d }: { d: Diagnosis }) {
+  const { t, rule, status } = useI18n();
   if (!d.hypotheses.length) {
-    return <EmptyState title="No root cause asserted">The rules did not find enough evidence. Missing: {d.missing_evidence.slice(0, 5).join("; ") || "—"}</EmptyState>;
+    return <EmptyState title={t("diagnosis.noRootCause")}>{t("diagnosis.noRootCauseBody", { missing: d.missing_evidence.slice(0, 5).join("; ") || "—" })}</EmptyState>;
   }
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-4">
       {d.hypotheses.map((h) => {
         const loc = (h.code_location ?? {}) as Record<string, unknown>;
         const validation = h.validation as { accepted: boolean; reasons: string[] } | undefined;
+        const isLlm = h.source === "llm";
         return (
-          <div key={String(h.id)} className="rounded-md border border-line p-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={h.source === "llm" ? "info" : "accent"}>{h.source === "llm" ? "LLM hypothesis" : `rule ${String(h.rule_id)}`}</Badge>
-              <StatusBadge status={String(h.support_level)} />
-              {validation && <Badge tone={validation.accepted ? "ok" : "bad"}>{validation.accepted ? "validated" : "rejected"}</Badge>}
+          <div key={String(h.id)} className={`flex flex-col gap-2 ${isLlm ? "border-2 border-dotted border-fg p-3" : ""}`}>
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone={isLlm ? "sim" : "progress"} icon="">{isLlm ? t("diagnosis.llmHypothesis") : t("diagnosis.rule", { id: String(h.rule_id) })}</Badge>
+                  {validation && <Badge tone={validation.accepted ? "done" : "hot"}>{validation.accepted ? t("diagnosis.validated") : t("diagnosis.rejected")}</Badge>}
+                </div>
+                {!isLlm && h.rule_id ? <div className="mt-1 font-cond text-[28px] font-extrabold leading-tight">{String(h.rule_id)} — {rule(String(h.rule_id), null)}</div> : null}
+                <p className="mt-1">{String(h.summary)}</p>
+              </div>
+              <div className="ml-auto text-right">
+                <div className="font-mono text-xs uppercase">{t("diagnosis.support")}</div>
+                <div className="font-wide text-3xl font-black uppercase leading-none">{status(String(h.support_level))}</div>
+              </div>
             </div>
-            <p className="mt-1 text-sm">{String(h.summary)}</p>
             {loc.file || loc.runtime_path ? (
-              <p className="mt-1 text-xs">Code location: <Mono>{String(loc.file ?? loc.runtime_path)}:{String(loc.line ?? "?")}</Mono> in <Mono>{String(loc.function ?? "?")}</Mono>{" "}
-                {loc.authorized === false ? <Badge tone="warn">outside allowed paths</Badge> : loc.authorized ? <Badge tone="ok">authorized path</Badge> : null}</p>
+              <div className="flex flex-wrap items-center gap-2 bg-fg px-3 py-2 font-mono text-xs text-bg">
+                <span className="uppercase opacity-70">{t("diagnosis.codeLocation")}</span>
+                <span className="break-all">{String(loc.file ?? loc.runtime_path)}:{String(loc.line ?? "?")}</span>
+                <span className="opacity-70">{t("diagnosis.in")}</span><span>{String(loc.function ?? "?")}</span>
+                {loc.authorized === false ? <Badge tone="hot">{t("diagnosis.outsidePaths")}</Badge> : loc.authorized ? <span className="ml-auto bg-bg px-1.5 text-fg">✓ {t("diagnosis.authorizedPath")}</span> : null}
+              </div>
             ) : null}
-            <p className="mt-1 text-xs text-muted">Supporting evidence: {(h.supporting_evidence_ids as string[]).map((id) => shortId(id)).join(", ") || "—"} · contradicting: {(h.contradicting_evidence_ids as string[]).length}</p>
-            {(h.missing_evidence as string[]).length > 0 && <p className="text-xs text-warn">Missing: {(h.missing_evidence as string[]).join("; ")}</p>}
-            {validation && !validation.accepted && <p className="text-xs text-bad">Rejected because: {validation.reasons.join("; ")}</p>}
+            <p className="font-mono text-xs text-muted">{t("diagnosis.supportingIds", {
+              ids: (h.supporting_evidence_ids as string[]).map((id) => shortId(id)).join(", ") || "—",
+              n: (h.contradicting_evidence_ids as string[]).length,
+            })}</p>
+            {(h.missing_evidence as string[]).length > 0 && <p className="text-xs">{t("diagnosis.missing", { items: (h.missing_evidence as string[]).join("; ") })}</p>}
+            {validation && !validation.accepted && <p className="text-xs text-bad">{t("diagnosis.rejectedBecause", { reasons: validation.reasons.join("; ") })}</p>}
           </div>
         );
       })}
@@ -91,38 +145,50 @@ function HypothesisView({ d }: { d: Diagnosis }) {
 }
 
 export function DiagnosisSummary({ d }: { d: Diagnosis }) {
+  const { t, rule, status } = useI18n();
   const others = d.candidates.slice(1);
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge status={d.assessment} />
-        <Badge>{`revision ${d.revision}`}</Badge>
-        <Badge tone="info">{d.generated_by.replace(/_/g, " ")}</Badge>
-        {d.category && <Badge>{d.category}</Badge>}
-        <Badge tone={d.time_confidence === "trusted" ? "ok" : "warn"}>{`time ${d.time_confidence}`}</Badge>
-        <Link className="text-xs text-accent" to={`/diagnoses/${d.id}`}>full diagnosis →</Link>
+        <Badge icon="">{t("incidents.revision", { n: d.revision })}</Badge>
+        <Badge tone="progress" icon="">{status(d.generated_by)}</Badge>
+        {d.category && <Badge icon="">{d.category}</Badge>}
+        <Badge tone={d.time_confidence === "trusted" ? "done" : "hot"}>{t("diagnosis.time", { value: status(d.time_confidence) })}</Badge>
+        <Link className="ml-auto text-sm font-semibold" to={`/diagnoses/${d.id}`}>{t("diagnosis.full")} →</Link>
       </div>
       <HypothesisView d={d} />
-      <div>
-        <h3 className="text-sm font-semibold">Why not the other candidates</h3>
-        {others.length === 0 ? <p className="text-xs text-muted">No other rule matched the symptom.</p> : (
-          <ul className="mt-1 space-y-1 text-xs">
+      <div className="border-t border-line pt-3">
+        <h3 className="font-wide text-[13px] font-extrabold uppercase">{t("diagnosis.whyNot")}</h3>
+        {others.length === 0 ? <p className="mt-1 text-xs text-muted">{t("diagnosis.noOthers")}</p> : (
+          <ul className="mt-1 flex flex-col">
             {others.map((c) => (
-              <li key={String(c.rule_id)}><Mono>{String(c.rule_id)}</Mono> {String(c.title)} — <StatusBadge status={String(c.support_level)} /> {((c.missing as string[]) ?? []).slice(0, 2).join("; ")}</li>
+              <li key={String(c.rule_id)} className="flex flex-wrap items-baseline gap-2 border-b border-hair py-1.5 text-xs">
+                <Mono>{String(c.rule_id)}</Mono> <span className="font-semibold">{rule(String(c.rule_id), String(c.title ?? ""))}</span>
+                <StatusBadge status={String(c.support_level)} /> <span className="text-muted">{((c.missing as string[]) ?? []).slice(0, 2).join("; ")}</span>
+              </li>
             ))}
           </ul>
         )}
-        <p className="mt-1 text-xs text-muted">Rules not applicable: {d.missing_evidence.filter((m) => m.startsWith("[R")).length}</p>
+        <p className="mt-1 font-mono text-xs text-muted">{t("diagnosis.notApplicable", { n: d.missing_evidence.filter((m) => m.startsWith("[R")).length })}</p>
       </div>
     </div>
   );
 }
 
+type Tab = "timeline" | "evidence" | "diagnosis" | "reproductions" | "patches";
+const TABS: { id: Tab; key: Key }[] = [
+  { id: "timeline", key: "incidents.tabTimeline" }, { id: "evidence", key: "incidents.tabEvidence" },
+  { id: "diagnosis", key: "incidents.tabDiagnosis" }, { id: "reproductions", key: "incidents.tabReproductions" },
+  { id: "patches", key: "incidents.tabPatches" },
+];
+
 export function IncidentDetailPage() {
+  const { t, ago, status, incidentTitle } = useI18n();
   const { id = "" } = useParams();
   const incident = useIncident(id);
   const roles = useRoles();
-  const [tab, setTab] = useState<"timeline" | "evidence" | "diagnosis" | "reproductions" | "patches">("timeline");
+  const [tab, setTab] = useState<Tab>("diagnosis");
   const integrations = useIntegrations();
   const llmStatus = integrations.data?.find((x) => x.name === "llm")?.status;
   const llmAvailable = llmStatus === "connected" || llmStatus === "degraded";
@@ -133,91 +199,111 @@ export function IncidentDetailPage() {
   const reproduce = useAction<{ runs: number }, Accepted>(`/api/v1/incidents/${id}/reproductions`, [["incident-repros", id]]);
   const transition = useAction<{ to_status: string; reason: string; expected_version: number }, unknown>(`/api/v1/incidents/${id}/transitions`, [["incident", id]]);
   return (
-    <QueryState query={incident}>{(i) => (
-      <>
-        <PageTitle title={i.title ?? "Incident"} subtitle={<>
-          <Mono>{i.id}</Mono> · first seen {timestamp(i.first_seen)} · last seen {ago(i.last_seen)}
-        </>} actions={hasRole(roles, "operator") ? <>
-          <label className="flex items-center gap-1 text-xs" title={llmAvailable ? "Adds a validated LLM hypothesis to the rule diagnosis"
-            : "No model is configured; diagnosis uses the deterministic rules only"}>
-            <input type="checkbox" checked={useLlm} disabled={!llmAvailable} onChange={(e) => setUseLlm(e.target.checked)} />
-            {llmAvailable ? "LLM-assisted" : "LLM not configured"}
-          </label>
-          <ConfirmButton label="Run diagnosis" onConfirm={async () => setJob((await diagnose.mutateAsync({ use_llm: useLlm })).job_id)} />
-          <ConfirmButton label="Reproduce in lab" description="runs 3× in an isolated sandbox"
-            onConfirm={async () => setJob((await reproduce.mutateAsync({ runs: 3 })).job_id)} />
-          {!["cancelled", "resolved"].includes(i.workflow_status) && (
-            <ConfirmButton label="Cancel incident" variant="danger" onConfirm={() => transition.mutateAsync(
-              { to_status: "cancelled", reason: "cancelled from console", expected_version: i.row_version })} />
-          )}
-        </> : null} />
-        {job && <JobStatus jobId={job} />}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Card><div className="text-xs text-muted">Severity</div><Badge tone={i.severity === "P1" ? "bad" : "warn"}>{i.severity}</Badge></Card>
-          <Card><div className="text-xs text-muted">Workflow</div><StatusBadge status={i.workflow_status} /></Card>
-          <Card><div className="text-xs text-muted">Category</div><span className="break-all text-sm">{i.category ?? "—"}</span></Card>
-          <Card><div className="text-xs text-muted">Symptom resource</div><span className="break-all text-xs">{String(i.symptom_resource?.source_id ?? "—")}</span></Card>
-        </div>
-        <Card>
-          <KeyValue rows={[
-            ["Trace", i.trace_id ? <Mono key="t">{i.trace_id}</Mono> : "—"],
-            ["Task", i.task_id ? <Link key="k" className="text-accent" to={`/traces/${i.task_id}`}>{i.task_id}</Link> : "—"],
-            ["LayerTrace state", <StatusBadge key="s" status={i.state} />],
-            ["Alerts", <span key="a">{(i.alerts ?? []).length} ({(i.alerts ?? []).filter((a) => a.correlated).length} correlated by trace)</span>],
-            ["Data reliability", <JsonBlock key="r" value={i.data_reliability} />],
-          ]} />
-        </Card>
-        <div role="tablist" aria-label="Incident sections" className="flex flex-wrap gap-1 border-b border-line">
-          {(["timeline", "evidence", "diagnosis", "reproductions", "patches"] as const).map((t) => (
-            <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-              className={`-mb-px border-b-2 px-3 py-1.5 text-sm capitalize ${tab === t ? "border-accent text-accent" : "border-transparent text-muted"}`}>{t}</button>
-          ))}
-        </div>
-        {tab === "timeline" && <TimelineTab id={id} />}
-        {tab === "evidence" && <EvidenceTab id={id} />}
-        {tab === "diagnosis" && <DiagnosisTab id={id} />}
-        {tab === "reproductions" && <ReproductionsTab id={id} />}
-        {tab === "patches" && <PatchesTab id={id} />}
-      </>
-    )}</QueryState>
+    <QueryState query={incident}>{(i) => {
+      const reliability = (i.data_reliability ?? {}) as Record<string, unknown>;
+      const alerts = i.alerts ?? [];
+      return (
+        <>
+          <PageTitle
+            kicker={<><Link to="/incidents">{t("incidents.title")}</Link> / {i.severity} · {i.category ?? "—"}</>}
+            title={i.title ? incidentTitle(i.title) : t("incidents.title")}
+            subtitle={<span className="font-mono text-xs">{shortId(i.id)} · {t("incidents.firstSeen", { at: timestamp(i.first_seen) })} · {t("incidents.lastSeen", { ago: ago(i.last_seen) })}{i.trace_id ? ` · trace ${shortId(i.trace_id, 12)}` : ""}</span>}
+            actions={hasRole(roles, "operator") ? <>
+              <label className="flex items-center gap-2 font-mono text-xs uppercase" title={llmAvailable ? t("incidents.llmOnHint") : t("incidents.llmOffHint")}>
+                <input type="checkbox" className="h-4 w-4" checked={useLlm} disabled={!llmAvailable} onChange={(e) => setUseLlm(e.target.checked)} />
+                {llmAvailable ? t("incidents.llmOn") : t("incidents.llmOff")}
+              </label>
+              <ConfirmButton label={t("incidents.runDiagnosis")} onConfirm={async () => setJob((await diagnose.mutateAsync({ use_llm: useLlm })).job_id)} />
+              <ConfirmButton label={t("incidents.reproduce")} variant="danger" description={t("incidents.reproduceHint")}
+                onConfirm={async () => setJob((await reproduce.mutateAsync({ runs: 3 })).job_id)} />
+              {!["cancelled", "resolved"].includes(i.workflow_status) && (
+                <ConfirmButton label={t("incidents.cancelIncident")} variant="danger" onConfirm={() => transition.mutateAsync(
+                  { to_status: "cancelled", reason: t("incidents.cancelReason"), expected_version: i.row_version })} />
+              )}
+            </> : null} />
+          {job && <JobStatus jobId={job} />}
+          <FlowBar current={i.workflow_status} />
+
+          <div className="grid gap-7 lg:grid-cols-12">
+            <div className="grid grid-cols-2 border-y border-line sm:grid-cols-4 lg:col-span-8">
+              {([
+                [t("incidents.severityLabel"), <SeverityBadge key="s" severity={i.severity} />],
+                [t("incidents.workflowLabel"), <StatusBadge key="w" status={i.workflow_status} />],
+                [t("incidents.alerts"), <span key="a" className="text-sm">{t("incidents.alertsValue", { n: alerts.length, c: alerts.filter((a) => a.correlated).length })}</span>],
+                [t("incidents.symptom"), <span key="r" className="break-all font-mono text-xs">{String(i.symptom_resource?.source_id ?? "—")}</span>],
+              ] as [string, JSX.Element][]).map(([label, value], n) => (
+                <div key={label} className={`min-w-0 p-3 ${n % 4 !== 3 ? "sm:border-r sm:border-line" : ""}`}>
+                  <div className="mb-1 font-mono text-xs uppercase">{label}</div>{value}
+                </div>
+              ))}
+            </div>
+            <Card variant="ink" className="lg:col-span-4">
+              <div className="font-mono text-xs uppercase opacity-70">{t("incidents.reliability")}</div>
+              <div className="font-wide text-3xl font-black uppercase leading-tight">{status(String(reliability.worst_state ?? "unsupported"))}</div>
+              <div className="mt-2 space-y-0.5 font-mono text-xs opacity-90">
+                <div>{t("incidents.trace")}: {i.trace_id ? shortId(i.trace_id, 16) : "—"}</div>
+                <div>{t("incidents.task")}: {i.task_id ? <Link to={`/traces/${i.task_id}`}>{shortId(i.task_id, 16)}</Link> : "—"}</div>
+                <div>{t("incidents.ltState")}: {status(i.state)}</div>
+              </div>
+            </Card>
+          </div>
+
+          <div role="tablist" aria-label={t("incidents.sections")} className="flex flex-wrap gap-x-5 border-b border-line">
+            {TABS.map((tb) => (
+              <button key={tb.id} type="button" role="tab" aria-selected={tab === tb.id} onClick={() => setTab(tb.id)}
+                className={`-mb-px border-b-[3px] py-2 text-[13px] font-bold uppercase tracking-[0.04em] ${tab === tb.id ? "border-accent" : "border-transparent hover:border-fg"}`}>{t(tb.key)}</button>
+            ))}
+          </div>
+          {tab === "timeline" && <TimelineTab id={id} />}
+          {tab === "evidence" && <EvidenceTab id={id} />}
+          {tab === "diagnosis" && <DiagnosisTab id={id} />}
+          {tab === "reproductions" && <ReproductionsTab id={id} />}
+          {tab === "patches" && <PatchesTab id={id} />}
+          <details className="font-mono text-xs"><summary className="cursor-pointer uppercase">{t("incidents.reliability")} · JSON</summary><JsonBlock value={i.data_reliability} /></details>
+        </>
+      );
+    }}</QueryState>
   );
 }
 
 function TimelineTab({ id }: { id: string }) {
+  const { t } = useI18n();
   const timeline = useTimeline(id);
-  return <Card title="Timeline"><QueryState query={timeline} empty={(t) => t.length ? null : <EmptyState title="No events" />}>{(t) => <Timeline items={t} />}</QueryState></Card>;
+  return <QueryState query={timeline} empty={(tl) => tl.length ? null : <EmptyState title={t("incidents.noEvents")} />}>{(tl) => <Timeline items={tl} />}</QueryState>;
 }
 
 function EvidenceTab({ id }: { id: string }) {
+  const { t } = useI18n();
   const evidence = useEvidence(id);
   return (
     <QueryState query={evidence}>{(e) => (
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card title={`Supporting evidence${e.diagnosis_revision ? ` (rev ${e.diagnosis_revision})` : ""}`}>
-          {e.supporting.length === 0 ? <EmptyState title="No cited evidence yet" /> : (
-            <ul className="space-y-2 text-sm">{e.supporting.map((ev) => (
-              <li key={ev.id} className="rounded border border-line p-2">
-                <div className="flex flex-wrap items-center gap-2"><Mono>{shortId(ev.id)}</Mono><Badge>{ev.kind}</Badge><SourceTag sourceType={ev.source_type} />
-                  {ev.source_expired && <Badge tone="warn">source expired</Badge>}</div>
-                <div className="mt-1">{ev.claim ?? ev.source_ref}</div>
-                {ev.location && ev.location.file ? <div className="text-xs">at <Mono>{String(ev.location.file)}:{String(ev.location.line)}</Mono></div> : null}
+      <div className="grid gap-7 lg:grid-cols-12">
+        <Card index="01" className="lg:col-span-8" title={e.diagnosis_revision ? t("incidents.supportingRev", { n: e.diagnosis_revision }) : t("incidents.supporting")}>
+          {e.supporting.length === 0 ? <EmptyState title={t("incidents.noCited")} /> : (
+            <ul className="flex flex-col">{e.supporting.map((ev) => (
+              <li key={ev.id} className="grid gap-x-4 gap-y-1 border-b border-hair py-3 sm:grid-cols-[150px_minmax(0,1fr)]">
+                <div className="flex flex-wrap gap-1"><SourceTag sourceType={ev.source_type} />{ev.source_expired && <Badge tone="off">{t("incidents.sourceExpired")}</Badge>}</div>
+                <div className="min-w-0">
+                  <div className="font-semibold">{ev.claim ?? ev.source_ref}</div>
+                  <div className="font-mono text-xs text-muted">{shortId(ev.id)} · {ev.kind}{ev.location && ev.location.file ? ` · ${t("incidents.at")} ${String(ev.location.file)}:${String(ev.location.line)}` : ""}</div>
+                </div>
               </li>))}</ul>
           )}
         </Card>
-        <div className="space-y-4">
-          <Card title="Contradicting evidence">
-            {e.contradicting.length === 0 ? <p className="text-sm text-muted">None found.</p> : (
+        <div className="flex flex-col gap-7 lg:col-span-4">
+          <Card index="02" title={t("incidents.contradicting")}>
+            {e.contradicting.length === 0 ? <p className="text-sm text-muted">{t("incidents.noneFound")}</p> : (
               <ul className="space-y-1 text-sm">{e.contradicting.map((ev) => <li key={ev.id}><Mono>{shortId(ev.id)}</Mono> {ev.claim ?? ev.kind}</li>)}</ul>
             )}
           </Card>
-          <Card title="Missing evidence">
-            {e.missing.length === 0 ? <p className="text-sm text-muted">Nothing reported missing.</p> : (
+          <Card index="03" title={t("incidents.missing")}>
+            {e.missing.length === 0 ? <p className="text-sm text-muted">{t("incidents.nothingMissing")}</p> : (
               <ul className="list-disc space-y-1 pl-5 text-sm">{e.missing.map((m) => <li key={m}>{m}</li>)}</ul>
             )}
           </Card>
-          <Card title="Related error events">
-            <ul className="space-y-1 text-xs">{e.related_events.map((r, k) => (
-              <li key={k}><Mono>{String(r.type)}</Mono> {String(r.service ?? "")} {timestamp(String(r.occurred_at))}</li>
+          <Card index="04" title={t("incidents.relatedEvents")}>
+            <ul className="space-y-1 font-mono text-xs">{e.related_events.map((r, k) => (
+              <li key={k} className="break-all">{String(r.type)} {String(r.service ?? "")} {timestamp(String(r.occurred_at))}</li>
             ))}</ul>
           </Card>
         </div>
@@ -227,16 +313,17 @@ function EvidenceTab({ id }: { id: string }) {
 }
 
 function DiagnosisTab({ id }: { id: string }) {
+  const { t, status } = useI18n();
   const diagnoses = useDiagnoses(id);
   return (
-    <QueryState query={diagnoses} empty={(d) => d.length ? null : <EmptyState title="No diagnosis yet">Run a diagnosis to evaluate the rules (and the optional LLM).</EmptyState>}>{(list) => (
-      <div className="space-y-4">
-        <Card title="Latest diagnosis"><DiagnosisSummary d={list[0]} /></Card>
+    <QueryState query={diagnoses} empty={(d) => d.length ? null : <EmptyState title={t("incidents.noDiagnosis")}>{t("incidents.noDiagnosisBody")}</EmptyState>}>{(list) => (
+      <div className="flex flex-col gap-7">
+        <Card index="01" title={t("incidents.latest")}><DiagnosisSummary d={list[0]} /></Card>
         {list.length > 1 && (
-          <Card title="Revision history">
-            <Table head={["Revision", "Assessment", "Generated by", "Created"]} rows={list.map((d) => [
-              <Link key="r" className="text-accent" to={`/diagnoses/${d.id}`}>rev {d.revision}</Link>,
-              <StatusBadge key="a" status={d.assessment} />, d.generated_by, timestamp(String(d.created_at)),
+          <Card index="02" title={t("incidents.history")}>
+            <Table head={[t("incidents.colRevision"), t("incidents.colAssessment"), t("incidents.colGeneratedBy"), t("incidents.colCreated")]} rows={list.map((d) => [
+              <Link key="r" className="font-semibold" to={`/diagnoses/${d.id}`}>{t("incidents.revision", { n: d.revision })}</Link>,
+              <StatusBadge key="a" status={d.assessment} />, status(d.generated_by), <span key="c" className="font-mono text-xs">{timestamp(String(d.created_at))}</span>,
             ])} />
           </Card>
         )}
@@ -246,49 +333,49 @@ function DiagnosisTab({ id }: { id: string }) {
 }
 
 function ReproductionsTab({ id }: { id: string }) {
+  const { t } = useI18n();
   const repros = useIncidentReproductions(id);
   return (
-    <Card title="Reproductions">
-      <QueryState query={repros} empty={(r) => r.length ? null : <EmptyState title="Not reproduced yet" />}>{(list) => (
-        <Table head={["Reproduction", "Result", "Execution", "Runs", "Commit", "Created"]} rows={list.map((r) => [
-          <Mono key="i">{shortId(r.id)}</Mono>, <StatusBadge key="r" status={r.result} />,
-          <SourceTag key="e" sourceType={r.mode} executionMode={r.execution_mode} />, r.runs.length,
-          <Mono key="c">{shortId(r.source_commit, 10)}</Mono>, timestamp(String(r.created_at)),
-        ])} />
-      )}</QueryState>
-    </Card>
+    <QueryState query={repros} empty={(r) => r.length ? null : <EmptyState title={t("incidents.notReproduced")} />}>{(list) => (
+      <Table head={[t("incidents.colReproduction"), t("incidents.colResult"), t("incidents.colExecution"), t("incidents.colRuns"), t("incidents.colCommit"), t("incidents.colCreated")]} rows={list.map((r) => [
+        <Mono key="i">{shortId(r.id)}</Mono>, <StatusBadge key="r" status={r.result} />,
+        <SourceTag key="e" sourceType={r.mode} executionMode={r.execution_mode} />, r.runs.length,
+        <Mono key="c">{shortId(r.source_commit, 10)}</Mono>, <span key="t" className="font-mono text-xs">{timestamp(String(r.created_at))}</span>,
+      ])} />
+    )}</QueryState>
   );
 }
 
 function PatchesTab({ id }: { id: string }) {
+  const { t, status } = useI18n();
   const patches = useIncidentPatches(id);
   return (
-    <Card title="Patch candidates">
-      <QueryState query={patches} empty={(p) => p.length ? null : <EmptyState title="No patch candidates" />}>{(list) => (
-        <Table head={["Patch", "Status", "Risk", "Files", "Generated by", "Created"]} rows={list.map((p) => [
-          <Link key="p" className="text-accent" to={`/patches/${p.id}`}>v{p.version} · {shortId(p.id)}</Link>,
-          <StatusBadge key="s" status={p.status} />, <StatusBadge key="r" status={p.risk_level === "none" ? "passed" : p.risk_level} label={p.risk_level} />,
-          p.files.join(", "), String(p.model_provenance.generated_by ?? "—"), timestamp(String(p.created_at)),
-        ])} />
-      )}</QueryState>
-    </Card>
+    <QueryState query={patches} empty={(p) => p.length ? null : <EmptyState title={t("incidents.noPatches")} />}>{(list) => (
+      <Table head={[t("incidents.colPatch"), t("incidents.colStatus"), t("incidents.colRisk"), t("incidents.colFiles"), t("incidents.colGeneratedBy"), t("incidents.colCreated")]} rows={list.map((p) => [
+        <Link key="p" className="font-semibold" to={`/patches/${p.id}`}>v{p.version} · {shortId(p.id)}</Link>,
+        <StatusBadge key="s" status={p.status} />, <StatusBadge key="r" status={p.risk_level === "none" ? "passed" : p.risk_level} label={p.risk_level} />,
+        <span key="f" className="break-all font-mono text-xs">{p.files.join(", ")}</span>, status(String(p.model_provenance.generated_by ?? "")),
+        <span key="c" className="font-mono text-xs">{timestamp(String(p.created_at))}</span>,
+      ])} />
+    )}</QueryState>
   );
 }
 
 export function DiagnosisPage() {
+  const { t } = useI18n();
   const { id = "" } = useParams();
   const diagnosis = useDiagnosis(id);
   return (
     <QueryState query={diagnosis}>{(d) => (
       <>
-        <PageTitle title={`Diagnosis rev ${d.revision}`} subtitle={<Link className="text-accent" to={`/incidents/${d.incident_id}`}>← incident</Link>} />
-        <Card title="Assessment"><DiagnosisSummary d={d} /></Card>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card title="Rule candidates (LayerTrace revision pipeline)"><JsonBlock value={d.candidates} /></Card>
-          <Card title="Model usage and validation"><JsonBlock value={d.llm} /></Card>
-          <Card title="Impact"><JsonBlock value={{ observed: d.observed_impact, potential: d.potential_impact }} /></Card>
-          <Card title="Inputs"><KeyValue rows={[["Window", `${timestamp(String(d.window_start))} → ${timestamp(String(d.window_end))}`],
-            ["Rule versions", <JsonBlock key="v" value={d.rule_versions} />], ["Context truncated", String(d.context_truncated)]]} /></Card>
+        <PageTitle kicker={<Link to={`/incidents/${d.incident_id}`}>← {t("diagnosis.backToIncident")}</Link>} title={t("diagnosis.title", { n: d.revision })} />
+        <Card index="01" title={t("diagnosis.assessment")}><DiagnosisSummary d={d} /></Card>
+        <div className="grid gap-7 lg:grid-cols-2">
+          <Card index="02" title={t("diagnosis.candidates")}><JsonBlock value={d.candidates} /></Card>
+          <Card index="03" title={t("diagnosis.model")}><JsonBlock value={d.llm} /></Card>
+          <Card index="04" title={t("diagnosis.impact")}><JsonBlock value={{ observed: d.observed_impact, potential: d.potential_impact }} /></Card>
+          <Card index="05" title={t("diagnosis.inputs")}><KeyValue rows={[[t("diagnosis.window"), `${timestamp(String(d.window_start))} → ${timestamp(String(d.window_end))}`],
+            [t("diagnosis.ruleVersions"), <JsonBlock key="v" value={d.rule_versions} />], [t("diagnosis.truncated"), String(d.context_truncated)]]} /></Card>
         </div>
       </>
     )}</QueryState>

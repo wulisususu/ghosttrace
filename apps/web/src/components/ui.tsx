@@ -1,116 +1,149 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ApiError } from "../api/client";
+import { useI18n } from "../i18n";
 
-type Tone = "ok" | "bad" | "warn" | "info" | "muted" | "accent";
+/*
+ * "Lab Report" primitives. States are told apart by shape and a word, never by
+ * colour alone: signal fill = needs a human / failed, ink fill = done / live,
+ * outline = in progress, dashed outline = simulated (not a real execution),
+ * grey outline = off / not configured.
+ */
+export type Tone = "hot" | "done" | "progress" | "sim" | "off";
+type LegacyTone = "ok" | "bad" | "warn" | "info" | "muted" | "accent";
 
 const TONE: Record<Tone, string> = {
-  ok: "text-ok border-ok/40 bg-ok/10",
-  bad: "text-bad border-bad/40 bg-bad/10",
-  warn: "text-warn border-warn/40 bg-warn/10",
-  info: "text-info border-info/40 bg-info/10",
-  muted: "text-muted border-line bg-sunken",
-  accent: "text-accent border-accent/40 bg-accent/10",
+  hot: "border-accent bg-accent text-accent-ink",
+  done: "border-fg bg-fg text-bg",
+  progress: "border-fg text-fg",
+  sim: "border-dashed border-fg text-fg",
+  off: "border-hair text-muted",
 };
-const ICON: Record<Tone, string> = { ok: "✓", bad: "✕", warn: "!", info: "i", muted: "•", accent: "◆" };
+const LEGACY: Record<LegacyTone, Tone> = { ok: "done", bad: "hot", warn: "hot", info: "progress", muted: "off", accent: "progress" };
+const ICON: Record<string, string> = { ok: "✓", bad: "✕", warn: "!", info: "◌", muted: "•", accent: "◆", sim: "◇" };
 
-/** Status vocabulary → tone. Every badge shows an icon AND text (never colour alone). */
-const STATUS_TONE: Record<string, Tone> = {
+/** Status vocabulary → (tone, icon). */
+const STATUS: Record<string, LegacyTone> = {
   connected: "ok", healthy: "ok", succeeded: "ok", passed: "ok", verified: "ok", resolved: "ok", restored: "ok",
   allow: "ok", supported: "ok", reproduced: "ok", applied_to_lab: "ok", consumed: "ok", online: "ok", approved: "ok",
+  intact: "ok", live_execution: "ok", trusted: "ok", real: "ok",
   failed: "bad", deny: "bad", blocked: "bad", dead: "bad", restore_failed: "bad", contradicted: "bad", rejected: "bad",
-  disconnected: "bad", error: "bad", revoked: "bad",
-  degraded: "warn", stale: "warn", flaky: "warn", partial: "warn", ask: "warn", running: "info", queued: "muted",
-  inconclusive: "warn", insufficient_evidence: "warn", not_run: "muted", unsupported: "muted", not_configured: "muted",
-  awaiting_approval: "accent", verifying: "info", investigating: "info", detected: "warn", patch_proposed: "info",
-  proposed: "info", approved_for_lab: "accent", preparing: "info", restoring: "info", open: "warn", acknowledged: "info",
-  active: "accent", expired: "muted", cancelled: "muted", superseded: "muted", offline: "muted",
+  disconnected: "bad", error: "bad", revoked: "bad", tampered: "bad", timed_out: "bad", interrupted: "bad", critical: "bad",
+  degraded: "warn", stale: "warn", flaky: "warn", partial: "warn", ask: "warn", inconclusive: "warn",
+  insufficient_evidence: "warn", detected: "warn", open: "warn", high: "warn", firing: "warn",
+  running: "info", verifying: "info", investigating: "info", patch_proposed: "info", proposed: "info", preparing: "info",
+  restoring: "info", acknowledged: "info", leased: "info", recorded_response_replay: "info", medium: "info",
+  awaiting_approval: "accent", approved_for_lab: "accent", active: "accent",
+  queued: "muted", not_run: "muted", unsupported: "muted", not_configured: "muted", expired: "muted", cancelled: "muted",
+  superseded: "muted", offline: "muted", none: "muted", low: "muted", unknown: "muted",
 };
 
-export function toneFor(status?: string | null): Tone {
-  return STATUS_TONE[(status ?? "").toLowerCase()] ?? "muted";
+export function toneFor(status?: string | null): LegacyTone {
+  return STATUS[(status ?? "").toLowerCase()] ?? "muted";
 }
 
-export function Badge({ tone = "muted", children, title }: { tone?: Tone; children: ReactNode; title?: string }) {
+export function Badge({ tone = "muted", children, title, icon }: {
+  tone?: Tone | LegacyTone; children: ReactNode; title?: string; icon?: string;
+}) {
+  const resolved: Tone = (tone in LEGACY ? LEGACY[tone as LegacyTone] : tone) as Tone;
+  const glyph = icon ?? ICON[tone] ?? "";
   return (
-    <span title={title} className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-medium ${TONE[tone]}`}>
-      <span aria-hidden="true">{ICON[tone]}</span>
-      {children}
+    <span title={title} className={`inline-flex max-w-full items-center gap-1 whitespace-nowrap border-[1.5px] px-1.5 py-px font-mono text-[11.5px] font-medium uppercase leading-5 ${TONE[resolved]}`}>
+      {glyph && <span aria-hidden="true">{glyph}</span>}
+      <span className="truncate">{children}</span>
     </span>
   );
 }
 
 export function StatusBadge({ status, label }: { status?: string | null; label?: string }) {
-  const text = (label ?? status ?? "unknown").replace(/_/g, " ");
-  return <Badge tone={toneFor(status)}>{text}</Badge>;
+  const { status: statusLabel } = useI18n();
+  return <Badge tone={toneFor(status)}>{label ?? statusLabel(status)}</Badge>;
+}
+
+export function SeverityBadge({ severity }: { severity?: string | null }) {
+  return <Badge tone={severity === "P1" || severity === "P2" ? "hot" : "progress"} icon="">{severity ?? "—"}</Badge>;
 }
 
 /** Where a fact came from, and whether it was a real run. */
 export function SourceTag({ sourceType, executionMode }: { sourceType?: string | null; executionMode?: string | null }) {
+  const { t, status } = useI18n();
   return (
-    <span className="inline-flex gap-1">
-      {sourceType && <Badge tone={sourceType === "live_execution" ? "info" : "muted"}>{sourceType.replace(/_/g, " ")}</Badge>}
+    <span className="inline-flex flex-wrap gap-1">
+      {sourceType && <Badge tone={sourceType === "live_execution" ? "done" : sourceType === "synthetic_fixture" ? "sim" : "progress"} icon="">{status(sourceType)}</Badge>}
       {executionMode && (
-        <Badge tone={executionMode === "real" ? "ok" : "warn"} title={executionMode === "simulated"
-          ? "Produced by a simulated runner — not proof of real execution" : "Executed in the real lab sandbox"}>
-          {executionMode === "real" ? "real run" : "SIMULATED"}
+        <Badge tone={executionMode === "real" ? "done" : "sim"} icon={executionMode === "real" ? "✓" : "◇"}
+          title={executionMode === "simulated" ? t("source.simulatedHint") : t("source.realHint")}>
+          {executionMode === "real" ? t("source.real") : t("source.simulated")}
         </Badge>
       )}
     </span>
   );
 }
 
-export function Card({ title, actions, children, className = "" }: {
-  title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string;
+/** A report section: 3 px rule, mono number, expanded uppercase title. Variants: ink box, signal box. */
+export function Card({ title, actions, children, className = "", index, variant = "section" }: {
+  title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; index?: string;
+  variant?: "section" | "boxed" | "ink" | "signal";
 }) {
+  const shell = {
+    section: "border-t-[3px] border-line pt-2.5",
+    boxed: "border-2 border-line bg-panel p-4",
+    ink: "scope-invert p-4",
+    signal: "bg-accent p-4 text-accent-ink",
+  }[variant];
   return (
-    <section className={`min-w-0 rounded-lg border border-line bg-panel ${className}`}>
+    <section className={`min-w-0 ${shell} ${className}`}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-          <h2 className="text-sm font-semibold">{title}</h2>
-          {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+        <header className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          {index && <span className="font-mono text-xs">{index}</span>}
+          {title && <h2 className="font-wide text-[15px] font-extrabold uppercase tracking-[0.02em]">{title}</h2>}
+          {actions && <div className="ml-auto flex flex-wrap items-center gap-2 text-sm">{actions}</div>}
         </header>
       )}
-      <div className="p-4">{children}</div>
+      {children}
     </section>
   );
 }
 
-export function Stat({ label, value, hint, to }: { label: string; value: ReactNode; hint?: string; to?: string }) {
+export function Stat({ label, value, hint, to, highlight, dim }: {
+  label: string; value: ReactNode; hint?: ReactNode; to?: string; highlight?: boolean; dim?: boolean;
+}) {
   const body = (
-    <div className="rounded-lg border border-line bg-panel p-4 hover:border-accent/50">
-      <div className="text-xs uppercase tracking-wide text-muted">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
-      {hint && <div className="mt-1 text-xs text-muted">{hint}</div>}
+    <div className={`flex h-full min-w-0 flex-col gap-1 p-4 ${highlight ? "bg-accent text-accent-ink" : "border-t-[3px] border-line"}`}>
+      <div className="font-mono text-xs uppercase">{label}</div>
+      <div className={`font-wide text-5xl font-black leading-none tracking-tight tabular ${dim ? "text-muted" : ""}`}>{value}</div>
+      {hint && <div className="text-[13px]">{hint}</div>}
     </div>
   );
-  return to ? <Link to={to}>{body}</Link> : body;
+  return to ? <Link to={to} className="block no-underline hover:bg-sunken">{body}</Link> : body;
 }
 
-export function Loading({ label = "Loading…" }: { label?: string }) {
+export function Loading({ label }: { label?: string }) {
+  const { t } = useI18n();
   return (
-    <div role="status" aria-live="polite" className="flex items-center gap-2 py-6 text-muted">
-      <span className="h-3 w-3 animate-pulse rounded-full bg-accent" aria-hidden="true" /> {label}
+    <div role="status" aria-live="polite" className="flex items-center gap-2 py-6 font-mono text-xs uppercase text-muted">
+      <span className="h-3 w-3 animate-pulse bg-accent" aria-hidden="true" /> {label ?? t("common.loading")}
     </div>
   );
 }
 
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="rounded-lg border border-dashed border-line px-6 py-10 text-center">
-      <div className="font-medium">{title}</div>
-      {children && <div className="mx-auto mt-2 max-w-xl text-sm text-muted">{children}</div>}
+    <div className="border-2 border-dashed border-hair px-6 py-10">
+      <div className="font-wide text-lg font-extrabold">{title}</div>
+      {children && <div className="mt-2 max-w-2xl text-sm text-muted">{children}</div>}
     </div>
   );
 }
 
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  const { t } = useI18n();
   const e = error instanceof ApiError ? error : null;
   return (
-    <div role="alert" className="rounded-lg border border-bad/40 bg-bad/10 p-4 text-sm">
-      <div className="font-medium text-bad">✕ {e ? `${e.code}: ${e.message}` : String((error as Error)?.message ?? error)}</div>
-      {e?.requestId && <div className="mt-1 text-xs text-muted">request id <code>{e.requestId}</code></div>}
-      {onRetry && <button className="mt-2 underline" onClick={onRetry}>Retry</button>}
+    <div role="alert" className="border-2 border-accent bg-accent/15 p-4 text-sm">
+      <div className="font-semibold">✕ {e ? `${e.code}: ${e.message}` : String((error as Error)?.message ?? error)}</div>
+      {e?.requestId && <div className="mt-1 font-mono text-xs">{t("common.requestId")} <code>{e.requestId}</code></div>}
+      {onRetry && <button className="mt-2 font-semibold underline" onClick={onRetry}>{t("common.retry")}</button>}
     </div>
   );
 }
@@ -127,21 +160,21 @@ export function QueryState<T>({ query, empty, children }: {
   return <>{emptyNode ?? children(query.data)}</>;
 }
 
+const BUTTON = {
+  default: "border-fg bg-transparent text-fg hover:bg-sunken",
+  primary: "border-accent bg-accent text-accent-ink hover:brightness-95",
+  danger: "border-fg bg-fg text-bg hover:opacity-90",
+};
+
+export function buttonClass(variant: keyof typeof BUTTON = "default"): string {
+  return `inline-flex min-h-[44px] items-center justify-center gap-2 border-2 px-4 text-[13px] font-bold uppercase tracking-[0.04em] no-underline disabled:cursor-not-allowed disabled:border-hair disabled:bg-transparent disabled:text-muted ${BUTTON[variant]}`;
+}
+
 export function Button({ children, onClick, disabled, variant = "default", type = "button", title }: {
-  children: ReactNode; onClick?: () => void; disabled?: boolean; variant?: "default" | "primary" | "danger";
+  children: ReactNode; onClick?: () => void; disabled?: boolean; variant?: keyof typeof BUTTON;
   type?: "button" | "submit"; title?: string;
 }) {
-  const styles = {
-    default: "border-line bg-panel hover:bg-sunken",
-    primary: "border-accent bg-accent text-white hover:opacity-90",
-    danger: "border-bad bg-bad text-white hover:opacity-90",
-  }[variant];
-  return (
-    <button type={type} title={title} disabled={disabled} onClick={onClick}
-      className={`rounded-md border px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${styles}`}>
-      {children}
-    </button>
-  );
+  return <button type={type} title={title} disabled={disabled} onClick={onClick} className={buttonClass(variant)}>{children}</button>;
 }
 
 /**
@@ -152,6 +185,7 @@ export function ConfirmButton({ label, confirmLabel, onConfirm, variant = "prima
   label: string; confirmLabel?: string; onConfirm: () => Promise<unknown>; variant?: "primary" | "danger";
   disabled?: boolean; description?: string;
 }) {
+  const { t } = useI18n();
   const [armed, setArmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -164,13 +198,13 @@ export function ConfirmButton({ label, confirmLabel, onConfirm, variant = "prima
     );
   }
   return (
-    <div className="inline-flex flex-wrap items-center gap-2 rounded-md border border-warn/50 bg-warn/10 px-2 py-1" role="group" aria-label={`Confirm ${label}`}>
-      {description && <span className="text-xs">{description}</span>}
+    <div className="inline-flex flex-wrap items-center gap-2 border-2 border-dashed border-fg p-1.5" role="group" aria-label={t("common.confirm", { label })}>
+      {description && <span className="px-1 text-xs">{description}</span>}
       <Button variant={variant} disabled={busy} onClick={async () => {
         setBusy(true);
         try { await onConfirm(); setArmed(false); } catch (e) { setError(e); setArmed(false); } finally { setBusy(false); }
-      }}>{busy ? "Working…" : confirmLabel ?? `Confirm ${label.toLowerCase()}`}</Button>
-      <Button disabled={busy} onClick={() => setArmed(false)}>Cancel</Button>
+      }}>{busy ? t("common.working") : confirmLabel ?? t("common.confirm", { label: label.toLowerCase() })}</Button>
+      <Button disabled={busy} onClick={() => setArmed(false)}>{t("common.cancel")}</Button>
     </div>
   );
 }
@@ -180,7 +214,7 @@ export function KeyValue({ rows }: { rows: [string, ReactNode][] }) {
     <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
       {rows.map(([k, v]) => (
         <div key={k} className="contents">
-          <dt className="text-muted">{k}</dt>
+          <dt className="font-mono text-xs uppercase text-muted sm:pt-0.5">{k}</dt>
           <dd className="min-w-0 break-words">{v}</dd>
         </div>
       ))}
@@ -189,21 +223,21 @@ export function KeyValue({ rows }: { rows: [string, ReactNode][] }) {
 }
 
 export function Mono({ children }: { children: ReactNode }) {
-  return <code className="rounded bg-sunken px-1 py-0.5 text-xs">{children}</code>;
+  return <code className="break-all bg-sunken px-1 py-px font-mono text-xs">{children}</code>;
 }
 
-export function Table({ head, rows, empty }: { head: string[]; rows: ReactNode[][]; empty?: ReactNode }) {
+export function Table({ head, rows, empty, minWidth = 640 }: { head: string[]; rows: ReactNode[][]; empty?: ReactNode; minWidth?: number }) {
   if (rows.length === 0 && empty) return <>{empty}</>;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
-          <tr>{head.map((h) => <th key={h} className="px-2 py-2 font-medium">{h}</th>)}</tr>
+      <table className="w-full text-left text-sm" style={{ minWidth }}>
+        <thead>
+          <tr>{head.map((h, i) => <th key={`${h}-${i}`} className="whitespace-nowrap border-b-[3px] border-line py-2 pr-3 font-mono text-xs font-medium uppercase">{h}</th>)}</tr>
         </thead>
         <tbody>
           {rows.map((cells, i) => (
-            <tr key={i} className="border-b border-line/60 align-top hover:bg-sunken/60">
-              {cells.map((c, j) => <td key={j} className="px-2 py-2">{c}</td>)}
+            <tr key={i} className="align-baseline hover:bg-sunken">
+              {cells.map((c, j) => <td key={j} className="border-b border-hair py-3 pr-3">{c}</td>)}
             </tr>
           ))}
         </tbody>
@@ -213,16 +247,44 @@ export function Table({ head, rows, empty }: { head: string[]; rows: ReactNode[]
 }
 
 export function JsonBlock({ value }: { value: unknown }) {
-  return (
-    <pre className="max-h-80 overflow-auto rounded-md bg-sunken p-3 text-xs">{JSON.stringify(value, null, 2)}</pre>
-  );
+  return <pre className="max-h-80 overflow-auto border border-hair bg-sunken p-3 font-mono text-xs">{JSON.stringify(value, null, 2)}</pre>;
 }
 
-export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+export function CopyButton({ text, label }: { text: string; label?: string }) {
+  const { t } = useI18n();
   const [done, setDone] = useState(false);
   return (
     <Button onClick={async () => { await navigator.clipboard?.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); }}>
-      {done ? "Copied ✓" : label}
+      {done ? t("common.copied") : label ?? t("common.copy")}
     </Button>
+  );
+}
+
+export function Select({ label, value, onChange, options }: {
+  label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[];
+}) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="font-mono text-xs uppercase">{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className="field-input">
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    </label>
+  );
+}
+
+/** Segmented filter: one choice of a few, like the incident state switch. */
+export function Segmented({ label, value, onChange, options }: {
+  label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[];
+}) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex flex-wrap border-2 border-fg">
+      {options.map((o) => (
+        <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}
+          className={`min-h-[40px] border-r-2 border-fg px-3.5 text-[13px] font-bold uppercase last:border-r-0 ${value === o.value ? "bg-fg text-bg" : "hover:bg-sunken"}`}>
+          {o.label}
+        </button>
+      ))}
+    </div>
   );
 }

@@ -1,25 +1,29 @@
 import type { TimelineItem } from "../api/hooks";
+import { useI18n } from "../i18n";
 import { timestamp } from "../lib/format";
 import { Badge, toneFor } from "./ui";
 
 const KIND_TONE: Record<string, Parameters<typeof Badge>[0]["tone"]> = {
-  alert: "warn", transition: "accent", diagnosis: "info", reproduction: "info", patch: "info", verification: "info",
-  security: "bad",
+  alert: "hot", transition: "progress", diagnosis: "progress", reproduction: "progress", patch: "progress",
+  verification: "progress", security: "hot",
 };
 
 export function Timeline({ items }: { items: TimelineItem[] }) {
+  const { t, status } = useI18n();
   return (
-    <ol className="relative space-y-3 border-l border-line pl-4">
+    <ol className="flex flex-col">
       {items.map((item, i) => (
-        <li key={i} className="relative">
-          <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border border-panel bg-accent" aria-hidden="true" />
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-            <time dateTime={item.at}>{timestamp(item.at)}</time>
-            <Badge tone={KIND_TONE[item.kind] ?? (item.kind.includes("fail") ? "bad" : toneFor(item.kind))}>{item.kind}</Badge>
-            <span>source: {item.source}</span>
-            {item.source_type && <span>· {item.source_type.replace(/_/g, " ")}</span>}
+        <li key={i} className="grid gap-x-4 gap-y-1 border-b border-hair py-2.5 sm:grid-cols-[190px_minmax(0,1fr)]">
+          <time dateTime={item.at} className="font-mono text-xs">{timestamp(item.at)}</time>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={KIND_TONE[item.kind] ?? (item.kind.includes("fail") ? "hot" : toneFor(item.kind))}>{item.kind}</Badge>
+              <span className="font-semibold">{item.title}</span>
+            </div>
+            <div className="mt-0.5 font-mono text-xs text-muted">
+              {t("timeline.source", { source: item.source })}{item.source_type ? ` · ${status(item.source_type)}` : ""}
+            </div>
           </div>
-          <div className="text-sm">{item.title}</div>
         </li>
       ))}
     </ol>

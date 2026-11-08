@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useI18n } from "../i18n";
 import { CopyButton } from "./ui";
 
 export interface DiffLine { kind: "add" | "del" | "ctx" | "hunk" | "meta"; text: string; oldNo?: number; newNo?: number }
@@ -44,7 +45,7 @@ export function parseDiff(diff: string): DiffFile[] {
 }
 
 const ROW = {
-  add: "bg-ok/10", del: "bg-bad/10", ctx: "", hunk: "bg-info/10 text-info", meta: "text-muted",
+  add: "bg-accent text-accent-ink", del: "bg-fg text-bg", ctx: "", hunk: "bg-sunken text-muted", meta: "text-muted",
 };
 const SIGN = { add: "+", del: "−", ctx: " ", hunk: "", meta: "" };
 
@@ -53,35 +54,36 @@ export function DiffViewer({ diff }: { diff: string }) {
   const [filter, setFilter] = useState("");
   const [changesOnly, setChangesOnly] = useState(false);
   const needle = filter.toLowerCase();
+  const { t } = useI18n();
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <label className="text-sm">
-          <span className="sr-only">Filter diff lines</span>
-          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Search in diff…"
-            className="w-56 rounded-md border border-line bg-sunken px-2 py-1 text-sm" />
+          <span className="sr-only">{t("diff.filter")}</span>
+          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("diff.searchPlaceholder")}
+            className="field-input w-60" />
         </label>
         <label className="flex items-center gap-1 text-sm">
-          <input type="checkbox" checked={changesOnly} onChange={(e) => setChangesOnly(e.target.checked)} /> changed lines only
+          <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--fg))]" checked={changesOnly} onChange={(e) => setChangesOnly(e.target.checked)} /> {t("diff.changesOnly")}
         </label>
-        <CopyButton text={diff} label="Copy diff" />
+        <CopyButton text={diff} label={t("diff.copy")} />
       </div>
       {files.map((f) => (
-        <div key={f.path} className="overflow-hidden rounded-md border border-line">
-          <div className="flex items-center justify-between border-b border-line bg-sunken px-3 py-1.5 text-xs">
-            <code>{f.path}</code>
-            <span><span className="text-ok">+{f.additions}</span> <span className="text-bad">−{f.deletions}</span></span>
+        <div key={f.path} className="overflow-hidden border-2 border-line bg-panel">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-line px-3 py-1.5 font-mono text-xs">
+            <code className="break-all">{f.path}</code>
+            <span>+{f.additions} −{f.deletions}</span>
           </div>
           <div className="max-h-[480px] overflow-auto">
-            <table className="w-full font-mono text-xs" aria-label={`Diff of ${f.path}`}>
+            <table className="w-full font-mono text-xs" aria-label={t("diff.of", { path: f.path })}>
               <tbody>
                 {f.lines
                   .filter((l) => (!changesOnly || l.kind === "add" || l.kind === "del" || l.kind === "hunk"))
                   .filter((l) => !needle || l.kind === "hunk" || l.text.toLowerCase().includes(needle))
                   .map((l, i) => (
                     <tr key={i} className={ROW[l.kind]} data-kind={l.kind}>
-                      <td className="w-10 select-none px-2 text-right text-muted">{l.oldNo ?? ""}</td>
-                      <td className="w-10 select-none px-2 text-right text-muted">{l.newNo ?? ""}</td>
+                      <td className="w-10 select-none px-2 text-right opacity-60">{l.oldNo ?? ""}</td>
+                      <td className="w-10 select-none px-2 text-right opacity-60">{l.newNo ?? ""}</td>
                       <td className="w-4 select-none text-center">{SIGN[l.kind]}</td>
                       <td className="whitespace-pre px-2">{l.text}</td>
                     </tr>

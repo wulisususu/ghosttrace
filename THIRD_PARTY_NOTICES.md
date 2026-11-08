@@ -32,6 +32,13 @@ the PostgreSQL License) · pip-audit (Apache-2.0)
 Listed with licenses in `apps/web/package.json` / `pnpm-lock.yaml`
 (React, Vite, Tailwind CSS, Vitest, Testing Library — all MIT).
 
+Fonts bundled into the console build (self-hosted, no font requests leave the
+browser): **Archivo** (Copyright 2020 The Archivo Project Authors) via
+`@fontsource-variable/archivo` 5.3.0 and **IBM Plex Mono** (Copyright IBM Corp.)
+via `@fontsource/ibm-plex-mono` 5.3.0 — both under the SIL Open Font License 1.1
+(license text shipped in each package). Chinese text uses the viewer's system
+fonts; no CJK font is bundled.
+
 ## Trademarks
 
 LangChain and LangGraph are trademarks of LangChain, Inc. Model Context

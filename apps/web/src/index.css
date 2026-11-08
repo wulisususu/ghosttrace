@@ -1,55 +1,82 @@
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * "Lab Report" design system: paper, ink and one signal colour.
+ * Hierarchy comes from type, weight and rules; signal orange is a fill behind
+ * ink text (never orange text on paper) and only marks what needs a human now.
+ */
 :root {
-  --bg: 246 247 249;
-  --panel: 255 255 255;
-  --sunken: 240 242 245;
-  --line: 222 226 232;
-  --fg: 17 24 39;
-  --muted: 100 109 124;
-  --accent: 79 70 229;
-  --ok: 21 128 61;
-  --bad: 190 18 60;
-  --warn: 180 83 9;
-  --info: 3 105 161;
+  --bg: 241 239 232;      /* paper */
+  --panel: 248 247 242;
+  --sunken: 233 230 220;
+  --line: 14 14 14;       /* rules are ink */
+  --hair: 201 197 184;    /* hairlines between rows */
+  --fg: 14 14 14;         /* ink */
+  --muted: 94 90 80;
+  --accent: 255 77 18;    /* signal */
+  --accent-ink: 14 14 14; /* text on signal */
+  --bad: 184 50 10;       /* signal-derived text colour that passes 4.5:1 on paper */
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: 11 13 18;
-    --panel: 19 22 29;
-    --sunken: 14 16 22;
-    --line: 41 46 58;
-    --fg: 229 231 235;
-    --muted: 148 156 171;
-    --accent: 129 140 248;
-    --ok: 74 222 128;
-    --bad: 251 113 133;
-    --warn: 251 191 36;
-    --info: 56 189 248;
+    --bg: 14 14 14;
+    --panel: 24 24 23;
+    --sunken: 34 33 31;
+    --line: 241 239 232;
+    --hair: 68 66 60;
+    --fg: 241 239 232;
+    --muted: 168 164 151;
+    --accent: 255 90 34;
+    --accent-ink: 14 14 14;
+    --bad: 255 128 84;
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: 11 13 18;
-  --panel: 19 22 29;
-  --sunken: 14 16 22;
-  --line: 41 46 58;
-  --fg: 229 231 235;
-  --muted: 148 156 171;
-  --accent: 129 140 248;
-  --ok: 74 222 128;
-  --bad: 251 113 133;
-  --warn: 251 191 36;
-  --info: 56 189 248;
+  --bg: 14 14 14;
+  --panel: 24 24 23;
+  --sunken: 34 33 31;
+  --line: 241 239 232;
+  --hair: 68 66 60;
+  --fg: 241 239 232;
+  --muted: 168 164 151;
+  --accent: 255 90 34;
+  --accent-ink: 14 14 14;
+  --bad: 255 128 84;
   color-scheme: dark;
 }
 
-html, body, #root { height: 100%; }
-body { @apply bg-bg text-fg font-sans antialiased; font-size: 14px; }
-:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
+/* Ink panels flip every token locally, so anything inside renders correctly inverted. */
+.scope-invert { --bg: 14 14 14; --panel: 24 24 23; --sunken: 34 33 31; --line: 241 239 232; --hair: 68 66 60; --fg: 241 239 232; --muted: 168 164 151; --accent: 255 90 34; --bad: 255 128 84; background-color: rgb(var(--bg)); color: rgb(var(--fg)); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .scope-invert { --bg: 241 239 232; --panel: 248 247 242; --sunken: 233 230 220; --line: 14 14 14; --hair: 201 197 184; --fg: 14 14 14; --muted: 94 90 80; --accent: 255 77 18; --bad: 184 50 10; }
+}
+:root[data-theme="dark"] .scope-invert { --bg: 241 239 232; --panel: 248 247 242; --sunken: 233 230 220; --line: 14 14 14; --hair: 201 197 184; --fg: 14 14 14; --muted: 94 90 80; --accent: 255 77 18; --bad: 184 50 10; }
+
+html, body, #root { min-height: 100%; }
+body { @apply bg-bg text-fg font-sans antialiased; font-size: 14px; line-height: 1.5; }
+:lang(zh-CN) body, body:lang(zh-CN) { line-height: 1.6; }
+:focus-visible { outline: 2px solid rgb(var(--fg)); outline-offset: 2px; }
 code, pre, .mono { @apply font-mono; }
+a { text-underline-offset: 3px; }
+
+@layer utilities {
+  .font-wide { font-stretch: 125%; }
+  .font-cond { font-stretch: 75%; }
+  .tabular { font-variant-numeric: tabular-nums; }
+}
+
+@layer components {
+  .field-input {
+    @apply min-h-[42px] border-2 border-line bg-panel px-2.5 text-sm text-fg;
+  }
+}

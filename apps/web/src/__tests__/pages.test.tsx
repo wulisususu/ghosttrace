@@ -25,7 +25,7 @@ describe("App", () => {
     });
     renderWithProviders(<App />);
     expect(await screen.findByText("No target has reported telemetry yet")).toBeInTheDocument();
-    expect(screen.getByText("No data source has reported yet")).toBeInTheDocument();
+    expect(await screen.findByText("No data source has reported yet")).toBeInTheDocument();
   });
 
   it("renders incidents from the API and shows API errors with request ids", async () => {
@@ -37,8 +37,9 @@ describe("App", () => {
         trace_id: "a".repeat(32), task_id: "task_1", target_id: null, row_version: 2, data_reliability: { worst_state: "connected" } }] } },
     });
     renderWithProviders(<App />, "/incidents");
-    const link = await screen.findByText("R10 Application code exception (HTTP 5xx)");
-    const row = link.closest("tr") as HTMLElement;
+    // Rendered twice (phone cards + table); the table row carries every column.
+    const links = await screen.findAllByText("R10 Application code exception (HTTP 5xx)");
+    const row = links.map((l) => l.closest("tr")).find(Boolean) as HTMLElement;
     expect(within(row).getByText("investigating")).toBeInTheDocument();
     expect(within(row).getByText("P2")).toBeInTheDocument();
   });

@@ -3,12 +3,15 @@ import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
+import { LanguageProvider, type Lang } from "../i18n";
 
-export function renderWithProviders(ui: ReactElement, route = "/") {
+export function renderWithProviders(ui: ReactElement, route = "/", lang?: Lang) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
+      <LanguageProvider initial={lang}>
+        <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
+      </LanguageProvider>
     </QueryClientProvider>,
   );
 }

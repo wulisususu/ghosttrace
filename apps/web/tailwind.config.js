@@ -1,4 +1,6 @@
 /** @type {import('tailwindcss').Config} */
+const cjk = ['"PingFang SC"', '"Hiragino Sans GB"', '"Microsoft YaHei"', '"Noto Sans CJK SC"', '"Noto Sans SC"', '"Source Han Sans SC"'];
+
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   darkMode: ["class", '[data-theme="dark"]'],
@@ -9,17 +11,16 @@ export default {
         panel: "rgb(var(--panel) / <alpha-value>)",
         sunken: "rgb(var(--sunken) / <alpha-value>)",
         line: "rgb(var(--line) / <alpha-value>)",
+        hair: "rgb(var(--hair) / <alpha-value>)",
         fg: "rgb(var(--fg) / <alpha-value>)",
         muted: "rgb(var(--muted) / <alpha-value>)",
         accent: "rgb(var(--accent) / <alpha-value>)",
-        ok: "rgb(var(--ok) / <alpha-value>)",
+        "accent-ink": "rgb(var(--accent-ink) / <alpha-value>)",
         bad: "rgb(var(--bad) / <alpha-value>)",
-        warn: "rgb(var(--warn) / <alpha-value>)",
-        info: "rgb(var(--info) / <alpha-value>)",
       },
       fontFamily: {
-        sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
-        mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+        sans: ['"Archivo Variable"', "Archivo", ...cjk, "system-ui", "sans-serif"],
+        mono: ['"IBM Plex Mono"', "ui-monospace", "SFMono-Regular", "Menlo", ...cjk, "monospace"],
       },
     },
   },

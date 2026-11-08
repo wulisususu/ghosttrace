@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { ApiError } from "./api/client";
 import { useMe } from "./api/hooks";
 import { Layout } from "./components/Layout";
+import { useI18n } from "./i18n";
 import { ErrorState, Loading } from "./components/ui";
 import { DiagnosisPage, IncidentDetailPage, IncidentsPage } from "./pages/Incidents";
 import { LoginPage } from "./pages/Login";
@@ -13,7 +14,8 @@ import {
 
 export function App() {
   const me = useMe();
-  if (me.isLoading) return <Loading label="Checking session…" />;
+  const { t } = useI18n();
+  if (me.isLoading) return <div className="p-6"><Loading label={t("common.checkingSession")} /></div>;
   if (me.error instanceof ApiError && me.error.status === 401) return <LoginPage />;
   if (me.error) return <div className="p-4"><ErrorState error={me.error} onRetry={() => void me.refetch()} /></div>;
   return (
