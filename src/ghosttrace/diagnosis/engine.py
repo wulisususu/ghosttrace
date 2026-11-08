@@ -20,7 +20,6 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from aegis.utils.security import PathTraversalError, secure_path_join
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,6 +31,7 @@ from ghosttrace.audit import chain
 from ghosttrace.db.models import Diagnosis, Event, Evidence, Incident, Target
 from ghosttrace.incidents import workflow
 from ghosttrace.incidents.detection import RULE_CATEGORY
+from ghosttrace.security.source_scope import resolve_authorized_file, runtime_path_candidates
 
 VENDOR_RULES_DIR = Path(lt_service.__file__).resolve().parents[3] / "rules"
 GT_RULES_DIR = Path(__file__).resolve().parents[3] / "rules"
@@ -85,20 +85,12 @@ def map_code_location(raw: dict[str, Any] | None, target: Target | None) -> dict
                                 "repository": target.name if target else None, "file": None, "authorized": False}
     if target is None:
         return location
-    for allowed in target.allowed_paths:
-        prefix = str(allowed)
-        if path.startswith(prefix):
-            rel = path
-        elif "/" + prefix in path:
-            rel = path[path.rindex("/" + prefix) + 1:]
-        else:
-            continue
-        try:
-            resolved = secure_path_join(Path(target.code_ref), rel)  # AI Aegis path-traversal guard
-        except (PathTraversalError, ValueError):
-            continue
-        location.update({"file": rel, "authorized": True, "exists_in_code_ref": Path(resolved).is_file()})
-        return location
+    allowed = list(target.allowed_paths)
+    for rel in runtime_path_candidates(path, allowed):
+        # Segment-wise scope + AI Aegis canonicalisation + a real regular file in the code reference.
+        if resolve_authorized_file(target.code_ref, rel, allowed) is not None:
+            location.update({"file": rel, "authorized": True, "exists_in_code_ref": True})
+            return location
     return location
 
 

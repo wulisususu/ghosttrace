@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import uuid
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
@@ -19,6 +18,7 @@ from ghosttrace.db.session import get_session
 from ghosttrace.ingestion.sources import prd_state
 from ghosttrace.integrations_status import integration_statuses
 from ghosttrace.projects import ensure_default_project, ensure_default_target
+from ghosttrace.security.source_scope import normalize_scope_entry
 
 router = APIRouter(prefix="/api/v1/targets", tags=["targets"])
 
@@ -42,8 +42,7 @@ async def create_target(
 ) -> TargetOut:
     await ensure_default_project(session)
     for path in body.allowed_paths:
-        if not path.strip() or path.strip() in (".", "./") or path.startswith("/") or ".." in Path(path).parts \
-                or any(ch in path for ch in "*?["):
+        if normalize_scope_entry(path) is None:  # the same policy that later authorizes source reads
             raise api_error(422, "invalid_allowed_path",
                             f"allowed path must be a relative file or directory inside the repo (no wildcards): {path}")
     if body.environment == "production" and body.lab_repo_path:

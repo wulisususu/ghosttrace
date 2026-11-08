@@ -18,7 +18,6 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from aegis.utils.security import PathTraversalError, secure_path_join
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,9 +28,10 @@ from ghosttrace.incidents import workflow
 from ghosttrace.lab.repository import LabRepo
 from ghosttrace.rca.context import UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from ghosttrace.rca.llm import llm_provider
-from ghosttrace.repair.diff import PatchPolicy, diff_digest, path_in_scope, stats, validate_patch
+from ghosttrace.repair.diff import PatchPolicy, diff_digest, stats, validate_patch
 from ghosttrace.repair.risk import assess_patch_risk
 from ghosttrace.repair.workspace import PatchConflict, file_versions
+from ghosttrace.security.source_scope import path_in_scope
 
 PROMPT_VERSION = "patch-v1"
 MAX_ATTEMPTS = 3
@@ -65,10 +65,12 @@ async def _context(session: AsyncSession, incident: Incident, diagnosis: Diagnos
         parts.append(f"EVIDENCE {ev.id}: {ev.claim}")
     rel = loc.get("file")
     if rel:
-        try:
-            secure_path_join(Path(target.code_ref), rel)
-        except (PathTraversalError, ValueError) as exc:
-            raise PatchRefused("unauthorized_location", "code location fails canonicalization") from exc
+        # Same source-scope policy as diagnosis/RCA: nothing outside allowed_paths reaches the model.
+        if not isinstance(rel, str) or not path_in_scope(rel, list(target.allowed_paths)):
+            raise PatchRefused("unauthorized_location", "the code location is outside the target's allowed paths")
+        if rel not in repo.regular_files(baseline):
+            raise PatchRefused("unauthorized_location",
+                               f"the code location is not a regular file at baseline {baseline[:12]}")
         content = repo.show(baseline, rel)
         lines = content.splitlines()
         if len(lines) > MAX_FILE_LINES:

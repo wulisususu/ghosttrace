@@ -5,22 +5,22 @@
 Only facts that already exist in GhostTrace are included, each with its
 evidence id. Untrusted text (exception messages, notes, tool output) is put in
 explicitly delimited blocks and scrubbed; source code is read only from the
-target's authorized paths via AI Aegis ``secure_path_join``.
+target's authorized paths via ``ghosttrace.security.source_scope`` (segment-wise
+scope, AI Aegis ``secure_path_join``, no symlinks, real regular files only).
 """
 
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from pathlib import Path
 
-from aegis.utils.security import PathTraversalError, secure_path_join
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace.config import get_settings
 from ghosttrace.db.models import Diagnosis, Event, Evidence, Incident, Target
 from ghosttrace.ingestion.redact import scrub_text
+from ghosttrace.security.source_scope import resolve_authorized_file
 
 SNIPPET_RADIUS = 20
 UNTRUSTED_OPEN = "<<<UNTRUSTED_DATA"
@@ -44,13 +44,10 @@ def _untrusted(label: str, value: str) -> str:
 
 
 def read_snippet(target: Target, rel_path: str, line: int, radius: int = SNIPPET_RADIUS) -> str | None:
-    if not any(rel_path.startswith(str(p)) for p in target.allowed_paths):
-        return None
-    try:
-        path = Path(secure_path_join(Path(target.code_ref), rel_path))
-    except (PathTraversalError, ValueError):
-        return None
-    if not path.is_file() or path.is_symlink():
+    """Lines around ``line``; ``None`` unless the shared source-scope policy authorizes the file."""
+
+    path = resolve_authorized_file(target.code_ref, rel_path, list(target.allowed_paths))
+    if path is None:
         return None
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     start, end = max(1, line - radius), min(len(lines), line + radius)

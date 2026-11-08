@@ -56,6 +56,16 @@ class LabRepo:
     def ls_files(self, sha: str = "HEAD") -> list[str]:
         return [line for line in _git(self.path, "ls-tree", "-r", "--name-only", sha).splitlines() if line]
 
+    def regular_files(self, sha: str = "HEAD") -> set[str]:
+        """Paths of regular blobs (mode 100644/100755) at ``sha``; symlinks and submodules excluded."""
+
+        out: set[str] = set()
+        for record in _git(self.path, "ls-tree", "-r", "-z", sha).split("\0"):
+            meta, sep, path = record.partition("\t")
+            if sep and meta.split(" ", 1)[0] in ("100644", "100755"):
+                out.add(path)
+        return out
+
     def commit_patch(self, patch: str, message: str) -> str:
         _git(self.path, "apply", "--check", "--index", "-", input_text=patch)
         _git(self.path, "apply", "--index", "-", input_text=patch)

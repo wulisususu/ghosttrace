@@ -14,10 +14,15 @@ import fnmatch
 import hashlib
 import re
 from dataclasses import dataclass, field
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any
 
 from aegis.utils.security import PathTraversalError, secure_path_join
+
+from ghosttrace.security.source_scope import path_in_scope
+
+__all__ = ["DEFAULT_DENY", "DiffError", "FilePatch", "Hunk", "PatchPolicy", "diff_digest", "parse_unified_diff",
+           "path_in_scope", "stats", "validate_patch"]
 
 _HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 DEFAULT_DENY = ("**/pyproject.toml", "**/uv.lock", "**/*.lock", "**/.env*", "**/requirements*.txt",
@@ -157,29 +162,6 @@ def parse_unified_diff(text: str) -> list[FilePatch]:
     if not files:
         raise DiffError("diff contains no file changes")
     return files
-
-
-def path_in_scope(path: str, entries: list[str] | tuple[str, ...]) -> bool:
-    """Whole-path-segment scope check (never a raw string prefix).
-
-    An entry names a directory (``src/service`` or ``src/service/``) or one file; ``path`` is in
-    scope when it equals the entry or lies underneath it. ``src/service`` therefore does NOT cover
-    ``src/service_evil.py``. Empty, ``.``, absolute, ``..`` or wildcard entries grant nothing.
-    """
-
-    candidate = PurePosixPath(path)
-    if not path or candidate.is_absolute() or ".." in candidate.parts:
-        return False
-    for raw in entries:
-        entry = str(raw).strip()
-        if not entry or any(ch in entry for ch in "*?[") or entry.startswith("/"):
-            continue
-        scope = PurePosixPath(entry)
-        if scope == PurePosixPath(".") or ".." in scope.parts:
-            continue
-        if candidate == scope or scope in candidate.parents:
-            return True
-    return False
 
 
 @dataclass

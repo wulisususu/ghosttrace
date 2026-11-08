@@ -12,14 +12,13 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Literal
 
-from aegis.utils.security import PathTraversalError, secure_path_join
 from pydantic import BaseModel, Field, ValidationError
 
 from ghosttrace.db.models import Target
 from ghosttrace.rca.context import RCAContext
+from ghosttrace.security.source_scope import path_in_scope, resolve_authorized_file
 
 CATEGORY_FAMILIES = {
     "application.code_exception": {"application", "code", "bug", "code_exception", "application.code_exception"},
@@ -86,17 +85,14 @@ def validate(hypothesis: LLMHypothesis, ctx: RCAContext, target: Target | None,
         reasons.append("no supporting evidence cited")
     loc = hypothesis.code_location
     if loc.file:
-        if target is None or not any(loc.file.startswith(str(p)) for p in ctx.allowed_paths):
+        if target is None or not path_in_scope(loc.file, ctx.allowed_paths):
             reasons.append(f"code location {loc.file} is outside the target's allowed paths")
         else:
-            try:
-                path = Path(secure_path_join(Path(target.code_ref), loc.file))
-                if not path.is_file():
-                    reasons.append(f"code location {loc.file} does not exist")
-                elif loc.line is not None and loc.line > len(path.read_text(encoding="utf-8", errors="replace").splitlines()):
-                    reasons.append(f"line {loc.line} is beyond the end of {loc.file}")
-            except (PathTraversalError, ValueError):
-                reasons.append("code location fails path canonicalization")
+            path = resolve_authorized_file(target.code_ref, loc.file, ctx.allowed_paths)
+            if path is None:
+                reasons.append(f"code location {loc.file} is not an existing regular file in the target's code")
+            elif loc.line is not None and loc.line > len(path.read_text(encoding="utf-8", errors="replace").splitlines()):
+                reasons.append(f"line {loc.line} is beyond the end of {loc.file}")
     if rule_category and hypothesis.supporting_evidence_ids:
         family = _family(hypothesis.category)
         if family and rule_category not in family:
