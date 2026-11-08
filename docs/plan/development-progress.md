@@ -344,7 +344,7 @@ Evidence-based log. Test counts come from actual runs in this environment
   JSONB 绑定取 asyncpg 方言）；`test_probe_ingestion.py` 6（真实探针代码 ↔ 真实应用 + PostgreSQL，Docker API 为录制响应；
   含 R0 诊断与“仅 137 不判 R1”）；`test_ocsf_export.py` 1；`test_probe_socket_proxy.py` 2；`test_deploy_boundaries.py` 5；
   靶场身份 1；前端 1。
-- 结果：后端 `pytest -q` 289 PASS / 0 FAIL / 0 SKIP；前端 15 PASS；ruff、mypy（144 文件）、typecheck 通过；
+- 结果：后端 `pytest -q` 289 PASS / 0 FAIL / 0 SKIP（仅 `/opt` 检出；远端 CI 为 287/2，见文末「CI 修复」）；前端 15 PASS；ruff、mypy（144 文件）、typecheck 通过；
   沿用比例全树 63.4%、核心 72.2%。
 
 ## 前端重做（2026-11-08）：设计稿 → 方向 C「Lab Report」→ 中英双语控制台
@@ -373,3 +373,15 @@ Evidence-based log. Test counts come from actual runs in this environment
 - LayerTrace 写入的中文「潜在影响」说明在英文界面显示英文。
 - 测试：前端 23 PASS；typecheck、build 通过；浏览器实测 1440 中英与 375 宽度 14 个路由均无横向滚动。
 
+
+## CI 修复：沙箱挂载路径策略（2026-11-08）
+
+- 远端 GitHub Actions 实际结果 287 passed / 2 failed（`test_sandbox_harness.py` 两项）；此前记录的「289 PASS」只在 `/opt` 检出下成立。
+  此后**以远端 CI 的可复现结果作为验收标准**。
+- 根因：`hardened_run_args` 以 `startswith("/home")` 拒绝挂载，CI 检出在 `/home/runner/work/...`；该检查也不做规范化。
+- 修复：`validate_mount_source`（规范化 + 软链接解析 → 系统路径/socket/主目录/凭据禁止清单 → 调用方给出的专用测试目录白名单）与
+  `validate_mount_target`；`hardened_run_args(mount_roots=...)`，攻击脚本传 `SUITE_DIR`，执行器传 `catalogue_root/faults` 与作业工作区。
+- 测试：新增 `tests/unit/test_sandbox_mount_policy.py` 20 项；CI 新增显式步骤运行该文件与两项原失败测试，skip/deselect 即失败。
+- 结果：`/opt` 检出 309 PASS / 0 FAIL / 0 SKIP；`$HOME` 下全新克隆 + `uv sync --locked` 按 CI 步骤逐条执行：ruff、mypy、309 PASS、
+  沙箱步骤 22 PASS、台账、dry run（退出码 2）、密钥扫描（418 文件 0 发现）全部通过。修复前在同一克隆中复现出与远端相同的 2 项失败。
+- 远端 CI：NOT_RUN（修复尚未推送）。

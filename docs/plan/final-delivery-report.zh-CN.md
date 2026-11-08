@@ -9,7 +9,7 @@
 
 | 项 | 结论 |
 |---|---|
-| 后端（采集→关联→Incident→诊断→LLM 校验→复现编排→补丁→验证判定→审批→Lab 应用编排→审计） | **PASS**（真实 PostgreSQL 16，289 个测试全部通过，0 失败，0 跳过） |
+| 后端（采集→关联→Incident→诊断→LLM 校验→复现编排→补丁→验证判定→审批→Lab 应用编排→审计） | 本地 **PASS**（真实 PostgreSQL 16，309 passed，0 失败，0 跳过）；远端 CI：上一版 **FAIL**（287 passed / 2 failed，见 §3.1），修复后的远端运行 **NOT_RUN**（尚未推送） |
 | 控制台（17 个画面，真实 API，中英双语，方向 C「Lab Report」设计） | **PASS**（23 个组件/页面/词典测试，typecheck、build 通过；浏览器中对照本地预览数据检查，375px 宽度无横向滚动） |
 | AI Aegis 工具边界（GT-F004） | **PASS**（进程内真实 `ai-aegis`；被拒工具经哨兵文件证明未执行） |
 | GT-F001 至规则诊断定位到故障行 | **PASS**（进程内执行实验仓库中的真实故障代码） |
@@ -45,16 +45,34 @@
 
 | 命令 | 结果 |
 |---|---|
-| `.venv/bin/python -m pytest -q` | **289 passed**（LayerTrace 上游移植 143，其余为单元、集成、契约、迁移与靶场测试），0 failed，0 skipped |
-| `pytest -m security`（`make test-security`） | 49 passed（脱敏、Diff 策略、沙箱参数与超时清理、Aegis 决策、安全 API、sidecar、GT-F004 哨兵、OCSF 导出、Docker 代理只读白名单、部署文件边界） |
+| `.venv/bin/python -m pytest -q -m "not docker"`（`/opt` 检出） | **309 passed**（LayerTrace 上游移植 143，其余为单元、集成、契约、迁移与靶场测试），0 failed，0 skipped |
+| 同上，在 `/home/claude/gt-ci-repro` 的全新克隆 + `uv sync --locked` 中按 CI 步骤逐条执行 | **309 passed**；ruff、mypy、沙箱挂载策略步骤（22 passed，跳过守卫通过）、台账、dry run（退出码 2）、密钥扫描全部通过 |
+| `pytest -m security`（`make test-security`） | 69 passed（脱敏、Diff 策略、沙箱参数与超时清理、沙箱挂载路径策略、Aegis 决策、安全 API、sidecar、GT-F004 哨兵、OCSF 导出、Docker 代理只读白名单、部署文件边界） |
 | `cd apps/web && pnpm typecheck && pnpm test && pnpm build` | typecheck 通过；**23 passed**；构建成功 |
 | `ruff check src tests examples scripts conftest.py` | All checks passed |
 | `mypy src/ghosttrace examples/customer-support-agent/src` | no issues（144 个文件） |
-| `scripts/reuse_ledger.py --check`（两种口径） | 来源头齐全；全树 63.4%，核心范围 72.2% |
-| `scripts/secret_scan.py` | 0 findings / 394 个受控文件 |
+| `scripts/reuse_ledger.py --check`（两种口径） | 来源头齐全；全树 63.6%，核心范围 72.3% |
+| `scripts/secret_scan.py` | 0 findings / 418 个受控文件 |
 | `pip-audit`（锁定的全部 Python 依赖） | No known vulnerabilities found |
 | `pnpm audit` | No known vulnerabilities found |
 | `scripts/sandbox_attack_tests.py`（无 `--execute`） | 打印计划命令，退出码 2 = NOT_RUN（按设计） |
+
+### 3.1 远端 CI 记录与验收口径
+
+- **验收标准改为远端 CI 的可复现结果**；本地结果只作参考。本报告此前写的「289 passed」只在 `/opt/projects/ghosttrace` 检出下成立。
+- 远端 GitHub Actions（`ubuntu-24.04`，检出到 `/home/runner/work/ghosttrace/ghosttrace`）实际结果：**287 passed / 2 failed**——
+  `test_attack_plan_uses_the_production_sandbox_flags`、`test_attack_script_never_runs_docker_without_execute`。
+- 根因：`hardened_run_args` 用原始字符串前缀 `startswith("/home")` 拒绝挂载，CI 检出路径恰好在 `/home` 下，攻击套件目录被误拒；
+  同时该检查不做规范化（`/opt/../root`、指向 `/etc` 的软链接都能绕过），且会误伤 `/homework` 之类路径。本地在 `/opt` 下运行所以未暴露。
+- 修复（`src/ghosttrace/runner/executors/docker.py` 的 `validate_mount_source` / `validate_mount_target`）：
+  绝对路径 + 存在 + 解析软链接后判断；明确禁止 `/`、`/etc`、`/root`、`/proc`、`/sys`、`/dev`、`/boot`、`/run`、`/var/run`、
+  `/var/lib/docker|containerd|kubelet|rancher`、`/usr`、`/bin`、`/sbin`、`/lib*`、`/snap`，任何 socket，`/home` 本身、用户主目录及其祖先，
+  路径中或目录直接包含凭据项（`.ssh`、`.aws`、`.kube`、`.docker`、`.config`、`.env`、`.git-credentials` 等）；
+  再要求位于调用方显式给出的**专用测试目录白名单**内（攻击脚本：`deploy/lab-host/attack-tests`；执行器：可信故障目录 `faults/` 与本作业临时工作区），
+  白名单项本身过宽（`/`、主目录或其祖先、受保护路径）时不授予任何权限；拒绝会改变 `--mount` 选项的字符（`,`、`=`、空白）。没有放宽任何挂载限制。
+- 新增 `tests/unit/test_sandbox_mount_policy.py`（20 项：CI 式主目录下检出可挂载、主目录与祖先拒绝、`..` 穿越、软链接逃逸、socket、凭据、
+  选项注入、空/过宽白名单）；CI 新增独立步骤显式运行该文件与上述两项测试，出现 skipped/deselected 即失败。
+- 复现方式：在 `$HOME` 下全新克隆仓库，修复前两项测试失败（与远端一致），修复后通过。修复后的**远端** CI 结果待推送后确认，在此之前记为 NOT_RUN。
 
 测试隔离说明：Mock/Fake 只用于隔离外部依赖——模型厂商（`httpx.MockTransport`）、LayerTrace 在线实例（以其 vendored 响应模型构造）、Docker（模拟 Runner 与 subprocess 记录器）。模拟结果在数据库、API、UI 中均标为 `simulated`，永远不能被批准。
 

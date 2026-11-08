@@ -22,6 +22,16 @@ jobs:
         run: uv run mypy src/ghosttrace examples/customer-support-agent/src
       - name: Tests (real PostgreSQL via pgserver; no Docker)
         run: uv run pytest -q -m "not docker"
+      - name: Sandbox mount policy + attack harness (must run here, from the /home/runner checkout; skips fail)
+        run: |
+          set -o pipefail
+          uv run pytest -q -rs tests/unit/test_sandbox_mount_policy.py \
+            "tests/unit/test_sandbox_harness.py::test_attack_plan_uses_the_production_sandbox_flags" \
+            "tests/unit/test_sandbox_harness.py::test_attack_script_never_runs_docker_without_execute" \
+            | tee "$RUNNER_TEMP/sandbox-policy.log"
+          if grep -Eq "[0-9]+ (skipped|deselected)|no tests ran" "$RUNNER_TEMP/sandbox-policy.log"; then
+            echo "sandbox policy tests must execute, not skip"; exit 1
+          fi
       - name: Upstream reuse ledger (provenance headers; whole tree and rules §2.3 core scope)
         run: |
           uv run python scripts/reuse_ledger.py --check

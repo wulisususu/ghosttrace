@@ -44,9 +44,107 @@ class SandboxLimits:
     tmpfs_size: str = "64m"
 
 
+# --------------------------------------------------------------------------- bind-mount policy
+# Host paths are judged after normalisation (absolute, symlinks resolved), never by raw string
+# prefix: "/opt/../root" or a symlink into /etc must be refused, while a dedicated test
+# directory that merely lives under /home (e.g. a CI checkout in /home/runner/work/...) is fine.
+DENIED_MOUNT_ROOTS: tuple[str, ...] = (
+    "/etc", "/root", "/proc", "/sys", "/dev", "/boot", "/run", "/var/run",
+    "/var/lib/docker", "/var/lib/containerd", "/var/lib/kubelet", "/var/lib/rancher",
+    "/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/snap",
+)
+# Credential-bearing names: refused anywhere on the resolved path and as direct children of a
+# mounted directory (mounting a folder that holds an .ssh/.env is as bad as mounting the file).
+CREDENTIAL_NAMES: frozenset[str] = frozenset({
+    ".ssh", ".gnupg", ".aws", ".azure", ".gcloud", ".kube", ".docker", ".config", ".netrc", ".pgpass",
+    ".git-credentials", ".npmrc", ".pypirc", ".env", ".vault-token", "id_rsa", "id_ed25519", "authorized_keys",
+})
+_UNSAFE_MOUNT_CHARS = re.compile(r"[,=\s\x00]")
+
+
+def _within(path: Path, root: Path) -> bool:
+    return path == root or root in path.parents
+
+
+def _is_home_or_ancestor(path: Path) -> bool:
+    """``/home``, a user's home directory itself, or any ancestor of the current HOME."""
+
+    homes = {Path("/home")}
+    try:
+        homes.add(Path.home().resolve())
+    except (RuntimeError, KeyError):  # no resolvable HOME: still refuse /home/<user>
+        pass
+    if path.parent == Path("/home"):
+        return True
+    return any(_within(home, path) for home in homes)
+
+
+def _refuse(host: str, reason: str) -> ValueError:
+    return ValueError(f"refusing to mount {host} into a sandbox: {reason}")
+
+
+def validate_mount_source(host: str, allowed_roots: tuple[str | Path, ...] | list[str | Path]) -> Path:
+    """Normalise ``host`` and accept it only inside an explicit allow-listed test directory.
+
+    Order: absolute + exists → resolve symlinks → deny list (system roots, sockets, home
+    directories, credential names) → containment in one of ``allowed_roots`` (also resolved,
+    and themselves subject to the same deny list). Raises ``ValueError`` on any violation.
+    """
+
+    if not host or _UNSAFE_MOUNT_CHARS.search(host):
+        raise _refuse(host, "empty path or characters that would alter --mount options")
+    raw = Path(host)
+    if not raw.is_absolute():
+        raise _refuse(host, "host path must be absolute")
+    try:
+        resolved = raw.resolve(strict=True)
+    except (FileNotFoundError, RuntimeError) as exc:
+        raise _refuse(host, "host path does not exist or has a symlink loop") from exc
+    if _UNSAFE_MOUNT_CHARS.search(str(resolved)):
+        raise _refuse(host, "resolved path contains characters that would alter --mount options")
+    if resolved == Path("/"):
+        raise _refuse(host, "the filesystem root")
+    for denied in DENIED_MOUNT_ROOTS:
+        if _within(resolved, Path(denied)):
+            raise _refuse(host, f"inside protected system path {denied}")
+    if resolved.is_socket() or resolved.name.endswith(".sock"):
+        raise _refuse(host, "sockets (Docker/containerd/podman) are never mounted")
+    if _is_home_or_ancestor(resolved):
+        raise _refuse(host, "a home directory or one of its ancestors")
+    if any(part in CREDENTIAL_NAMES for part in resolved.parts):
+        raise _refuse(host, "path goes through a credential location")
+    if resolved.is_dir():
+        present = sorted(name for name in CREDENTIAL_NAMES if (resolved / name).exists())
+        if present:
+            raise _refuse(host, f"directory contains credential entries {present}")
+    if not allowed_roots:
+        raise _refuse(host, "no allow-listed mount roots were given")
+    for root in allowed_roots:
+        try:
+            root_path = Path(root).resolve(strict=True)
+        except (FileNotFoundError, RuntimeError):
+            continue
+        if not Path(root).is_absolute() or root_path == Path("/") or _is_home_or_ancestor(root_path) \
+                or any(_within(root_path, Path(d)) for d in DENIED_MOUNT_ROOTS):
+            continue  # an over-broad or protected allow-list entry grants nothing
+        if _within(resolved, root_path):
+            return resolved
+    raise _refuse(host, "outside the allow-listed test directories")
+
+
+def validate_mount_target(container: str) -> str:
+    target = Path(container)
+    if not target.is_absolute() or ".." in target.parts or _UNSAFE_MOUNT_CHARS.search(container) \
+            or target == Path("/"):
+        raise ValueError(f"refusing sandbox mount target {container!r}")
+    return str(target)
+
+
 def hardened_run_args(*, name: str, image: str, network: str, env: dict[str, str], limits: SandboxLimits,
                       labels: dict[str, str], command: list[str] | None = None, detach: bool = True,
-                      read_only_mounts: dict[str, str] | None = None, user: str = "10001:10001") -> list[str]:
+                      read_only_mounts: dict[str, str] | None = None,
+                      mount_roots: tuple[str | Path, ...] | list[str | Path] = (),
+                      user: str = "10001:10001") -> list[str]:
     for key in env:
         if any(s in key.upper() for s in ("TOKEN", "SECRET", "PASSWORD", "API_KEY", "CREDENTIAL")) \
                 and not key.startswith(("POSTGRES_PASSWORD", "SUPPORT_SERVICE_TOKEN", "SUPPORT_TEST_SERVICE_TOKEN")):
@@ -72,9 +170,9 @@ def hardened_run_args(*, name: str, image: str, network: str, env: dict[str, str
     for key, value in sorted(labels.items()):
         args += ["--label", f"{key}={value}"]
     for host, container in sorted((read_only_mounts or {}).items()):
-        if host in ("/", "/var/run/docker.sock") or host.startswith(("/root", "/home", "/etc")):
-            raise ValueError(f"refusing to mount {host} into a sandbox")
-        args += ["--mount", f"type=bind,src={host},dst={container},readonly"]
+        src = validate_mount_source(host, mount_roots)
+        dst = validate_mount_target(container)
+        args += ["--mount", f"type=bind,src={src},dst={dst},readonly"]
     for key, value in sorted(env.items()):
         args += ["--env", f"{key}={value}"]
     args.append(image)
@@ -231,11 +329,12 @@ class DockerLabExecutor:
                                   duration_ms=int((time.monotonic() - started) * 1000), log_excerpt=text[-1000:]))
         return out
 
-    async def _pytest(self, stack: dict[str, str], tag: str, mounts: dict[str, str], paths: list[str]) -> TestRunReport:
+    async def _pytest(self, stack: dict[str, str], tag: str, mounts: dict[str, str], paths: list[str],
+                      roots: tuple[Path, ...]) -> TestRunReport:
         started = time.monotonic()
         code, text = await _run_sandbox(hardened_run_args(
             name=f"gt-tests-{secrets.token_hex(4)}", image=tag, network=stack["network"], limits=self.limits,
-            detach=False, labels={"ghosttrace.role": "tests"}, read_only_mounts=mounts,
+            detach=False, labels={"ghosttrace.role": "tests"}, read_only_mounts=mounts, mount_roots=roots,
             env={"SUPPORT_TEST_BASE_URL": stack["base_url"], "SUPPORT_TEST_SERVICE_TOKEN": self.service_token},
             command=pytest_command(paths)), limit_seconds=600)
         passed, failed, skipped, errors = parse_pytest_summary(text)
@@ -273,18 +372,22 @@ class DockerLabExecutor:
             await _run(build_args(context=patched_src, dockerfile="deploy/Dockerfile.order-api", tag=patched_tag), limit_seconds=900)
             catalogue = {str(ctx.catalogue_root / "faults"): "/checks/faults"}
             frozen = {str(base_src / "regression"): "/checks/regression"}
+            # Only the trusted catalogue copy and this job's own scratch checkout may be mounted.
+            catalogue_roots, frozen_roots = (ctx.catalogue_root / "faults",), (ctx.workdir,)
             before_stack = await self._start_stack(job_id=job.job_id + "b", src=base_src, tag=base_tag)
             try:
                 before_runs = await self._replay(before_stack, m, base_tag, 0, int(m["runs"]))
-                before = await self._pytest(before_stack, base_tag, catalogue, ["/checks/" + tests["failure_test"]])
+                before = await self._pytest(before_stack, base_tag, catalogue, ["/checks/" + tests["failure_test"]],
+                                            catalogue_roots)
             finally:
                 await self._teardown(before_stack)
             after_stack = await self._start_stack(job_id=job.job_id + "a", src=patched_src, tag=patched_tag)
             try:
                 after_runs = await self._replay(after_stack, m, patched_tag, 100, int(m["runs"]))
-                after = await self._pytest(after_stack, patched_tag, catalogue, ["/checks/" + tests["verification_test"]])
+                after = await self._pytest(after_stack, patched_tag, catalogue, ["/checks/" + tests["verification_test"]],
+                                           catalogue_roots)
                 regression = await self._pytest(after_stack, patched_tag, frozen,
-                                                ["/checks/" + t for t in tests["regression_suite"]])
+                                                ["/checks/" + t for t in tests["regression_suite"]], frozen_roots)
             finally:
                 await self._teardown(after_stack)
             env = EnvironmentReport(source_commit=p["baseline_sha"], image_digest=await self._image_digest(patched_tag),

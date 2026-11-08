@@ -50,6 +50,7 @@ def plan(run_id: str, image: str = IMAGE, limits: SandboxLimits | None = None) -
     labels = {"ghosttrace.role": "attack-tests", "ghosttrace.job": f"attack-{run_id}"}
     suite = hardened_run_args(name=f"gt-attack-suite-{run_id}", image=image, network=network, env={}, limits=limits,
                               labels=labels, detach=False, read_only_mounts={str(SUITE_DIR): "/checks/attack"},
+                              mount_roots=(SUITE_DIR,),
                               command=pytest_command(["/checks/attack/test_sandbox_escape.py"]))
     timeout_probe = hardened_run_args(name=f"gt-attack-timeout-{run_id}", image=image, network=network, env={},
                                       limits=limits, labels=labels, detach=False,
