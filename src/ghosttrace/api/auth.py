@@ -5,6 +5,7 @@
 #   actor identity per token; session cookie signed with a dedicated session secret
 #   (not the API token) and bound to actor + roles; runner credentials resolved via
 #   ghosttrace.runner.registry. Bearer comparison stays constant-time; cookie writes need CSRF.
+#   Sessions are bound to one credential (keyed credential id) and re-resolved on every request.
 """Authentication and role checks."""
 
 from __future__ import annotations
@@ -35,10 +36,23 @@ class Principal:
     project_id: str = "prj_demo"
     runner_id: str | None = None
     via: str = "bearer"
+    credential_id: str | None = None  # keyed id of the API token this principal came from
     extra: dict[str, str] = field(default_factory=dict)
 
     def has(self, role: str) -> bool:
         return role in self.roles or "admin" in self.roles
+
+
+def credential_id(secret: str) -> str:
+    """Stable, non-reversible id of one configured token (HMAC with the session secret).
+
+    Stored in the signed session cookie instead of the actor id alone, so a session can only
+    ever resolve to the exact credential that created it. Keyed, so the cookie never carries
+    a plain hash an attacker could brute-force offline.
+    """
+
+    return hmac.new(get_settings().session_secret(), b"ghosttrace-credential-v1." + secret.encode(),
+                    hashlib.sha256).hexdigest()
 
 
 def authenticate_token(token: str) -> Principal | None:
@@ -46,7 +60,7 @@ def authenticate_token(token: str) -> Principal | None:
     for grant in settings.token_grants():
         if hmac.compare_digest(token.encode(), grant.secret.encode()):
             return Principal(actor_id=grant.actor_id, roles=grant.roles, kind="user",
-                             project_id=settings.ghosttrace_default_project)
+                             project_id=settings.ghosttrace_default_project, credential_id=credential_id(grant.secret))
     return None
 
 
@@ -58,8 +72,10 @@ def _sign(payload: str) -> str:
 def create_session_cookie(principal: Principal, *, csrf_token: str) -> str:
     if not csrf_token:
         raise ValueError("csrf token required")
+    if principal.kind != "user" or not principal.credential_id:
+        raise ValueError("sessions can only be created from a user API token")
     payload = base64.urlsafe_b64encode(json.dumps(
-        {"actor": principal.actor_id, "roles": sorted(principal.roles), "csrf": csrf_token,
+        {"actor": principal.actor_id, "cred": principal.credential_id, "roles": sorted(principal.roles), "csrf": csrf_token,
          "expires": int(time.time()) + SESSION_MAX_AGE}, separators=(",", ":")).encode()).decode().rstrip("=")
     return f"{payload}.{_sign(payload)}"
 
@@ -89,12 +105,16 @@ def verify_session(value: str, *, csrf_header: str | None, csrf_cookie: str | No
                 or not hmac.compare_digest(csrf_header, csrf_cookie):
             raise HTTPException(status_code=403, detail={"code": "csrf_failed",
                                                          "message": "session write requires a valid CSRF token"})
-    # Roles are re-derived from current configuration: a removed token loses access.
-    actor = str(data.get("actor"))
+    # Re-resolved from current configuration on every request: the session is valid only while
+    # the exact credential that created it is still configured, and it carries that credential's
+    # current roles. The actor id alone is never enough (and the cookie's roles are not trusted).
+    actor, cred = data.get("actor"), data.get("cred")
+    if not isinstance(actor, str) or not isinstance(cred, str) or not cred:
+        return None
     for grant in get_settings().token_grants():
-        if grant.actor_id == actor:
+        if grant.actor_id == actor and hmac.compare_digest(credential_id(grant.secret), cred):
             return Principal(actor_id=actor, roles=grant.roles, kind="user", via="session",
-                             project_id=get_settings().ghosttrace_default_project)
+                             project_id=get_settings().ghosttrace_default_project, credential_id=cred)
     return None
 
 

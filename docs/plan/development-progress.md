@@ -405,4 +405,22 @@ Evidence-based log. Test counts come from actual runs in this environment
   8 种环境缺失、未执行所选测试、空签名/空回归集、模拟模式同样要求证据）；新增复现 fail-closed 集成测试（4 种缺失 → inconclusive，工作流不前进）；
   真实结果夹具改为按作业载荷构造完整证据。
 - 结果：`/opt` 检出 318 PASS / 0 FAIL / 0 SKIP；`$HOME` 下全新克隆按 CI 步骤：ruff、mypy、318 PASS、沙箱步骤 22 PASS、台账、dry run（2）、
-  密钥扫描（419 文件 0 发现）通过。沿用比例全树 63.2%、核心 71.8%（新增原创判定代码）。远端 CI：待推送。
+  密钥扫描（419 文件 0 发现）通过。沿用比例全树 63.2%、核心 71.8%（新增原创判定代码）。远端 CI（`c6c1cea`，[run 42496716297](https://github.com/wulisususu/ghosttrace/actions/runs/42496716297)）：**PASS**，backend / web / dependency-audit 全部成功，318 passed。
+
+## P1 修复：会话绑定唯一凭据，禁止重复 actor（2026-11-08）
+
+- 问题（外部评审）：`config.token_grants()` 允许多个令牌使用同一 `actor_id`；`auth.verify_session()` 只按 `actor_id`
+  找第一个匹配的授权。配置 `alice:admin:<A>`、`alice:viewer:<B>` 时，用 B 登录得到 viewer，之后 Cookie 校验可能取回 admin。
+  仅在重复 actor 配置下成立；默认与示例配置不受影响。
+- 修复（两项都做）：
+  - 配置：`token_grants()` 拒绝重复 `actor_id`、跨 actor 复用的密钥、格式错误条目、非法 actor ID、空角色；
+    `Settings` 的校验器在**所有环境**启动时解析一次（原来只有 production 会提前解析，开发/测试会在请求时才报错）。
+  - 会话：`auth.credential_id(secret)` = HMAC(会话密钥, 令牌)；`Principal.credential_id`；Cookie 写入 `cred`；
+    `verify_session()` 只接受「actor + cred」同时匹配当前配置中的同一个令牌，并使用该令牌**当前**的角色；
+    令牌移除/轮换即失效；Cookie 中的 `roles` 不被信任；无 `cred` 的旧格式 Cookie 拒绝；只有用户 API 令牌能创建会话。
+  - `.env.example` 注明 actor ID 与密钥必须唯一。
+- 测试：`tests/unit/test_auth_sessions.py` 16 项（重复 actor、复用密钥、6 种格式错误、非生产环境同样校验、会话只解析到登录凭据、
+  同 actor 轮换为管理员令牌后旧会话失效、角色收回生效、令牌移除失效、伪造角色/张冠李戴的 cred、旧格式 Cookie、凭据 ID 带密钥、
+  只有用户令牌可建会话）——在修复前的代码上 15 项失败；`tests/integration/test_session_api.py` 2 项（真实 API：只读会话写操作 403、旧格式 Cookie 401）。
+- 结果：`/opt` 检出 336 PASS / 0 FAIL / 0 SKIP；`$HOME` 下全新克隆按 CI 步骤：ruff、mypy、336 PASS、沙箱步骤 22 PASS、台账、dry run（2）、
+  密钥扫描通过。远端 CI：待推送。

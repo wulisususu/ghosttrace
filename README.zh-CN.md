@@ -6,7 +6,7 @@ GhostTrace 是面向 AI Agent 系统的「证据驱动故障诊断、复现与�
 
 ## 当前状态（2026-11-08）
 
-- **已实现并测试（真实 PostgreSQL 16，无 Docker）：** 采集与脱敏、身份与因果关联、Incident 与工作流、规则诊断（LayerTrace R0–R4 + GhostTrace R10–R14）、LLM 假设校验、作业队列、审批、哈希链审计、API、中英双语控制台（默认英文，可切换中文）；Lab 主机容器探针接入（移植的 LayerTrace `vm_probe` ↔ 真实应用，Docker API 以录制响应替代）、未解析身份确认、OCSF 导出。后端 318 个测试、前端 23 个测试通过。
+- **已实现并测试（真实 PostgreSQL 16，无 Docker）：** 采集与脱敏、身份与因果关联、Incident 与工作流、规则诊断（LayerTrace R0–R4 + GhostTrace R10–R14）、LLM 假设校验、作业队列、审批、哈希链审计、API、中英双语控制台（默认英文，可切换中文）；Lab 主机容器探针接入（移植的 LayerTrace `vm_probe` ↔ 真实应用，Docker API 以录制响应替代）、未解析身份确认、OCSF 导出。后端 336 个测试、前端 23 个测试通过。
 - **以模拟 Runner 验证流程：** 复现/验证/Lab 操作的状态机。模拟结果一律标 `SIMULATED`，永远不会成为 `verified`，也不能被批准。
 - **NOT_RUN：** 真实 Docker 沙箱、靶场栈、沙箱逃逸测试、镜像构建（开发阶段不安装/不启动 Docker）。清单与验收命令见 [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md)。
 - **BLOCKED：** 真实 LLM（未配置模型端点）。

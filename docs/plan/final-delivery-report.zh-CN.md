@@ -79,7 +79,16 @@
 外部评审指出：回放为空时 `verdict()` 跳过回放校验，三份绿色报告即可得到 `PASSED`，真实模式下写成 `verified=True`。
 已修复为：回放次数必须等于 Manifest 约定（两轨索引精确）、before 每次匹配故障签名、after 每次不匹配、三份报告执行了所选测试、
 环境证明完整（基线提交、两个镜像 sha256 digest、锁摘要一致、资源限制、Runner 版本）；任一缺失返回 `INCONCLUSIVE`。复现分类同样要求精确次数与环境。
-本地 318 passed（`/opt` 与 `$HOME` 全新克隆两处）；远端 CI 结果以推送后的运行为准。细节见 `development-progress.md`。
+本地 318 passed（`/opt` 与 `$HOME` 全新克隆两处）；远端 CI（`c6c1cea`，[run 42496716297](https://github.com/wulisususu/ghosttrace/actions/runs/42496716297)）**PASS**，318 passed。细节见 `development-progress.md`。
+
+### 3.3 P1 修复：会话绑定唯一凭据（2026-11-08）
+
+外部评审指出：`GHOSTTRACE_TOKENS` 允许多个令牌共用同一 `actor_id`，而 Cookie 校验只按 `actor_id` 找第一个匹配项，
+用只读令牌登录后可能取回同名管理员令牌的角色（仅在重复 actor 配置下成立，默认配置不受影响）。
+已同时采用两项措施：配置加载时（所有环境，不只生产）拒绝重复 `actor_id`、跨 actor 复用的密钥与格式错误的条目；
+会话 Cookie 写入该令牌的**带密钥凭据 ID**（以会话密钥做 HMAC，不是可离线爆破的明文哈希），每次请求都按「actor + 凭据 ID」重新解析，
+令牌被移除或轮换后旧会话立即失效，Cookie 中的角色不被信任，旧格式（只有 actor）的 Cookie 一律拒绝。
+本地 336 passed（`/opt` 与 `$HOME` 全新克隆两处）；远端 CI 结果以推送后的运行为准。
 
 测试隔离说明：Mock/Fake 只用于隔离外部依赖——模型厂商（`httpx.MockTransport`）、LayerTrace 在线实例（以其 vendored 响应模型构造）、Docker（模拟 Runner 与 subprocess 记录器）。模拟结果在数据库、API、UI 中均标为 `simulated`，永远不能被批准。
 

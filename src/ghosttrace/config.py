@@ -16,6 +16,7 @@ diagnosis/incident services read identical thresholds through the
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -32,6 +33,9 @@ ROLE_APPROVER = "approver"
 ROLE_ADMIN = "admin"
 ROLE_INGEST = "ingest"
 ALL_ROLES = (ROLE_VIEWER, ROLE_OPERATOR, ROLE_APPROVER, ROLE_ADMIN, ROLE_INGEST)
+
+
+_ACTOR_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$")
 
 
 @dataclass(frozen=True)
@@ -164,6 +168,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _reject_dangerous_combinations(self) -> Settings:
+        self.token_grants()  # fail at startup on malformed/ambiguous credentials, in every environment
         if self.ghosttrace_env == "production":
             secret = self.ghosttrace_session_secret
             if secret is None or len(secret.get_secret_value()) < 32:
@@ -176,16 +181,38 @@ class Settings(BaseSettings):
 
     # ------------------------------------------------------------------
     def token_grants(self) -> list[TokenGrant]:
+        """Parse ``GHOSTTRACE_TOKENS`` (``actor:role|role:secret,...``).
+
+        Each actor id and each secret must be unique: sessions are bound to one credential and
+        re-resolved per request, so an ambiguous actor id could otherwise map a low-privilege
+        login onto another credential's roles.
+        """
+
         raw = self.ghosttrace_tokens.get_secret_value() if self.ghosttrace_tokens else ""
         grants: list[TokenGrant] = []
-        for item in filter(None, (part.strip() for part in raw.split(","))):
-            actor, roles, secret = item.split(":", 2)
+        actors: set[str] = set()
+        secrets_seen: set[str] = set()
+        for index, item in enumerate(filter(None, (part.strip() for part in raw.split(","))), start=1):
+            parts = item.split(":", 2)
+            if len(parts) != 3:
+                raise ValueError(f"GHOSTTRACE_TOKENS entry #{index} must be actor:roles:secret")
+            actor, roles, secret = parts
+            if not _ACTOR_ID.fullmatch(actor):
+                raise ValueError(f"GHOSTTRACE_TOKENS entry #{index}: invalid actor id")
+            if actor in actors:
+                raise ValueError(f"GHOSTTRACE_TOKENS: duplicate actor id {actor!r}; give each credential its own actor id")
             role_set = frozenset(r for r in roles.split("|") if r)
+            if not role_set:
+                raise ValueError(f"GHOSTTRACE_TOKENS entry #{index}: at least one role is required")
             unknown = role_set - set(ALL_ROLES)
             if unknown:
                 raise ValueError(f"unknown roles in GHOSTTRACE_TOKENS: {sorted(unknown)}")
             if len(secret) < 16:
                 raise ValueError("each GHOSTTRACE_TOKENS secret must be >= 16 characters")
+            if secret in secrets_seen:
+                raise ValueError(f"GHOSTTRACE_TOKENS entry #{index}: secret reused by another actor")
+            actors.add(actor)
+            secrets_seen.add(secret)
             grants.append(TokenGrant(actor_id=actor, roles=role_set, secret=secret))
         return grants
 
