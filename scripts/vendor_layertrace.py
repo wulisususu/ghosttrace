@@ -63,6 +63,8 @@ def main() -> int:
         if not path.is_file():
             continue
         rel = path.relative_to(VENDOR)
+        if "__pycache__" in rel.parts or path.suffix == ".pyc":
+            continue  # interpreter byte-code, never part of the vendored sources
         if rel.parts[0] == "tests" or rel.name in {"UPSTREAM.md", "UPSTREAM_FILES.md", "__init__.py"}:
             continue
         if path.suffix == ".py" and "Provenance: original" in path.read_text(encoding="utf-8"):

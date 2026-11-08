@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/inventory/probe_service.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """VM-scoped runtime discovery, stable generations and explicit dependencies."""
 
 from __future__ import annotations
@@ -8,10 +13,10 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import select
 
-from apps.control_plane.api.errors import ApiError
-from apps.control_plane.ingestion.redaction import redact_attributes
-from apps.control_plane.inventory.service import bind_alias, upsert_relationship, upsert_resource
-from apps.control_plane.models import Relationship, Resource, ResourceSnapshot
+from ghosttrace._vendor.layertrace.apps.control_plane.api.errors import ApiError
+from ghosttrace._vendor.layertrace.apps.control_plane.ingestion.redaction import redact_attributes
+from ghosttrace._vendor.layertrace.apps.control_plane.inventory.service import bind_alias, upsert_relationship, upsert_resource
+from ghosttrace._vendor.layertrace.apps.control_plane.models import Relationship, Resource, ResourceSnapshot
 
 
 def _started_at(value, observed):
@@ -253,7 +258,7 @@ async def apply_probe_inventory(session, *, principal, inventory):
                     for run in outgoing:
                         run.valid_to = max(observed, run.valid_from + timedelta(microseconds=1))
     # Resolve delayed facts using the identity valid at the original occurrence time.
-    from apps.control_plane.ingestion.repository import resolve_pending_events
+    from ghosttrace._vendor.layertrace.apps.control_plane.ingestion.repository import resolve_pending_events
 
     resolved = await resolve_pending_events(session, vm.project_id)
     await session.flush()

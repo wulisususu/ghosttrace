@@ -37,9 +37,11 @@ Upstream: https://github.com/chennaji9/LayerTrace @ `2c500731c4011d1a0d510856ae8
 | `apps/control_plane/ingestion/repository.py` | `7a9cd2c001d379df` |
 | `apps/control_plane/integrations/protocols.py` | `444af6b11df33478` |
 | `apps/control_plane/inventory/identity.py` | `80e0e0a441d3e6bb` |
+| `apps/control_plane/inventory/probe_service.py` | `ae7614f3f9b18a37` |
 | `apps/control_plane/inventory/relationships.py` | `35dce436132b43a6` |
 | `apps/control_plane/inventory/service.py` | `deb8d940e4baf610` |
 | `apps/control_plane/inventory/temporal_graph.py` | `ae6403e3e5c0e4a0` |
+| `apps/control_plane/inventory/unresolved.py` | `3f5d96882e32e0c4` |
 | `apps/control_plane/models/relationship.py` | `a8f73413ff2c96be` |
 | `apps/control_plane/tasks/projection.py` | `f1c55b24d629fc54` |
 | `packages/contracts/schemas.py` | `38954803b2f75468` |

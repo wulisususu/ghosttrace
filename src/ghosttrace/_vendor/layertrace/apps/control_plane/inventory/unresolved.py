@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: upstream-vendored
+# Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:apps/control_plane/inventory/unresolved.py
+# Copyright (c) LayerTrace Project. Modifications Copyright (c) 2026 GhostTrace contributors.
+# Changes: see src/ghosttrace/_vendor/layertrace/UPSTREAM.md
 """待解析身份队列（T066）。
 
 - 无法解析的外部身份进入可见的待处理队列（unresolved 计数 + 建议）；
@@ -13,7 +18,7 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.control_plane.models import Event, Resource, ResourceAlias
+from ghosttrace._vendor.layertrace.apps.control_plane.models import Event, Resource, ResourceAlias
 
 
 def build_suggestions(
