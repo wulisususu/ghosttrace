@@ -1,0 +1,55 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 246 247 249;
+  --panel: 255 255 255;
+  --sunken: 240 242 245;
+  --line: 222 226 232;
+  --fg: 17 24 39;
+  --muted: 100 109 124;
+  --accent: 79 70 229;
+  --ok: 21 128 61;
+  --bad: 190 18 60;
+  --warn: 180 83 9;
+  --info: 3 105 161;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: 11 13 18;
+    --panel: 19 22 29;
+    --sunken: 14 16 22;
+    --line: 41 46 58;
+    --fg: 229 231 235;
+    --muted: 148 156 171;
+    --accent: 129 140 248;
+    --ok: 74 222 128;
+    --bad: 251 113 133;
+    --warn: 251 191 36;
+    --info: 56 189 248;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: 11 13 18;
+  --panel: 19 22 29;
+  --sunken: 14 16 22;
+  --line: 41 46 58;
+  --fg: 229 231 235;
+  --muted: 148 156 171;
+  --accent: 129 140 248;
+  --ok: 74 222 128;
+  --bad: 251 113 133;
+  --warn: 251 191 36;
+  --info: 56 189 248;
+  color-scheme: dark;
+}
+
+html, body, #root { height: 100%; }
+body { @apply bg-bg text-fg font-sans antialiased; font-size: 14px; }
+:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
+code, pre, .mono { @apply font-mono; }

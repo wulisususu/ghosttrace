@@ -77,7 +77,7 @@ def create_app() -> FastAPI:
     app.include_router(telemetry.router)
     for name in ("session", "targets", "tasks", "incidents", "diagnoses", "reproductions", "patches",
                  "verifications", "approvals", "lab", "security", "security_api_extra", "audit", "jobs", "runners", "sources",
-                 "search", "settings_api"):
+                 "search", "settings_api", "overview"):
         try:
             module = __import__(f"ghosttrace.api.routers.{name}", fromlist=["router"])
         except ModuleNotFoundError as exc:

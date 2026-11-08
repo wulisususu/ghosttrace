@@ -53,8 +53,18 @@ AI Aegis `ai-aegis==1.0.3` (= `f95d5b86afdd4be1ecfad9ad57442439eb815098`).
 
 ## Reuse ratio
 
-Run `python scripts/reuse_ledger.py`. Recorded values per milestone are in
-`docs/plan/development-progress.md`.
+Run `python scripts/reuse_ledger.py` (whole `src/ghosttrace`) and
+`python scripts/reuse_ledger.py --scope core` (the module list in rules §2.3:
+ingestion, correlation, diagnosis, reproduction, repair, verification, policy,
+audit, lab, jobs — i.e. without `api/`, `cli.py`, `config.py`). No file is
+reclassified to move either number; both are recorded.
+
+| Milestone | Whole tree | Core scope (§2.3) | Note |
+|---|---|---|---|
+| M3 | 71.8 % | — | before the API surface grew |
+| M13 | 61.0 % | 71.1 % | the HTTP API layer (≈2.1 k original lines, routers/serialisation for the console) is outside the §2.3 enumeration and pulls the whole-tree share below the 65–75 % band. The rules' primary measure is the capability list (§3 vs §4); which code-line scope applies is for the rules owner to confirm. |
+
+Per-milestone notes are in `docs/plan/development-progress.md`.
 
 ## Known upstream issues found during integration
 

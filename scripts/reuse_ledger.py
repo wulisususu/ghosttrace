@@ -15,6 +15,13 @@ Counts non-blank, non-comment Python lines under ``src/ghosttrace`` by the
 ``--check`` fails when a file under ``src/ghosttrace`` lacks a provenance header.
 The share is reported, not enforced: the rules ask for a 65–75 % band and an
 explanation when outside it.
+
+``--scope all`` (default) counts every module under ``src/ghosttrace``.
+``--scope core`` follows the enumeration in rules §2.3 (ingestion, correlation,
+diagnosis, reproduction, repair, verification, policy, audit, lab, jobs …) and
+leaves out the HTTP/CLI surface and settings (``api/``, ``cli.py``,
+``config.py``).  Both numbers are reported in docs/upstream-integration.md; no
+file is reclassified to move either of them.
 """
 
 from __future__ import annotations
@@ -29,6 +36,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "ghosttrace"
 EXCLUDED_PARTS = {"migrations"}
+NON_CORE = ("api/", "cli.py", "config.py")  # relative to src/ghosttrace
 CATEGORIES = ("upstream-vendored", "upstream-adapted", "upstream-dependency", "original")
 _HEADER = re.compile(r"^# Provenance:\s*([a-z\-]+)", re.MULTILINE)
 
@@ -55,6 +63,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--scope", choices=("all", "core"), default="all")
     args = parser.parse_args()
     totals: dict[str, int] = defaultdict(int)
     missing: list[str] = []
@@ -62,6 +71,9 @@ def main() -> int:
     for path in sorted(SRC.rglob("*.py")):
         rel = path.relative_to(ROOT)
         if EXCLUDED_PARTS & set(path.parts):
+            continue
+        inner = path.relative_to(SRC).as_posix()
+        if args.scope == "core" and inner.startswith(NON_CORE):
             continue
         text = path.read_text(encoding="utf-8")
         lines = code_lines(text)
@@ -83,6 +95,7 @@ def main() -> int:
         "total_lines": total,
         "upstream_share_percent": round(share, 1),
         "target_band_percent": [65, 75],
+        "scope": args.scope,
         "files_missing_header": missing,
     }
     if args.json:
@@ -90,7 +103,7 @@ def main() -> int:
     else:
         for key in CATEGORIES:
             print(f"{key:22s} {totals[key]:7d}")
-        print(f"{'upstream share':22s} {share:6.1f}%  (target 65–75%)")
+        print(f"{'upstream share':22s} {share:6.1f}%  (target 65–75%, scope={args.scope})")
         if missing:
             print("files without provenance header:\n  " + "\n  ".join(missing))
     if args.check and missing:

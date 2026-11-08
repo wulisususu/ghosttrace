@@ -245,3 +245,36 @@ Evidence-based log. Test counts come from actual runs in this environment
   → resolved; approval role/digest/duplicate/self-approval/simulated refusal;
   single consumption; baseline-change revocation; expiry; failed-apply
   rollback; Fault Lab inject/restore/TTL/watchdog/blocked scenarios).
+
+## M13 — English web console — DONE (local); remote-lab views NOT_RUN against a real runner
+
+- `apps/web/`: React 18.3.1 + TypeScript 5.6 + Vite 5.4 + Tailwind 3.4 +
+  TanStack Query 5 + react-router 6.27; dependencies pinned in
+  `pnpm-lock.yaml`; API types generated from `docs/api/openapi.json`
+  (`pnpm gen:api`, openapi-typescript 7.4.2).
+- Pages: Dashboard, Targets, Agent Traces (+ trace waterfall), Incidents,
+  Incident Detail (timeline / evidence / diagnosis / reproductions / patches),
+  Diagnosis, Reproduction Jobs, AI Patch Review (diff viewer, risk,
+  verification, approval, apply-to-lab), Verification Results, Security
+  Events, Fault Lab, Runner Status, Settings & Audit. Every number comes from
+  the API; loading / empty / error (with request id) states everywhere;
+  side-effecting buttons use two-step confirmation, a fresh Idempotency-Key and
+  the CSRF header; role-gated actions; `SIMULATED` badge on every simulated
+  runner result; the LLM toggle is disabled when no model is configured.
+- Backend additions: `GET /api/v1/overview`, `/api/v1/reproductions`,
+  `/api/v1/patches`, `/api/v1/verifications` (`api/routers/overview.py`);
+  `ghosttrace` CLI (`src/ghosttrace/cli.py`: bootstrap, migrate,
+  export-openapi, lab init-repo; lab-dependent commands print NOT_RUN and exit 2).
+- `scripts/dev_preview.py`: local preview without Docker (pgserver PostgreSQL,
+  real API/worker/support-target code, scripted model, simulated runner,
+  random per-checkout tokens under `var/`). Development aid only, not evidence.
+- `scripts/reuse_ledger.py --scope core` added (rules §2.3 enumeration);
+  whole-tree share 61.0 %, core share 71.1 % — both recorded, see
+  `docs/upstream-integration.md`.
+- Checked in the built-in browser against `dev_preview.py`: dashboard,
+  incident detail, diagnosis, patch review render real data; fixed squashed
+  before/after columns, LLM toggle default, overflow of long values and
+  horizontal page scroll at 375 px (all 12 routes now fit).
+- Tests: backend 241 PASS (`pytest -q`, includes overview/CLI/OpenAPI-drift
+  tests); frontend 14 PASS (`pnpm test`); `pnpm typecheck` clean;
+  `pnpm build` OK; ruff + mypy clean.
