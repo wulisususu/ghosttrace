@@ -9,7 +9,7 @@
 
 | 项 | 结论 |
 |---|---|
-| 后端（采集→关联→Incident→诊断→LLM 校验→复现编排→补丁→验证判定→审批→Lab 应用编排→审计） | 本地 **PASS**（真实 PostgreSQL 16，309 passed，0 失败，0 跳过）；远端 CI：上一版 **FAIL**（287 passed / 2 failed，见 §3.1），修复后的远端运行 **NOT_RUN**（尚未推送） |
+| 后端（采集→关联→Incident→诊断→LLM 校验→复现编排→补丁→验证判定→审批→Lab 应用编排→审计） | 本地 **PASS**（真实 PostgreSQL 16，309 passed，0 失败，0 跳过）；远端 CI：上一版 **FAIL**（287 passed / 2 failed，见 §3.1），修复后（`d8cd894`）远端 **PASS**（309 passed，[run 42493717252](https://github.com/wulisususu/ghosttrace/actions/runs/42493717252)） |
 | 控制台（17 个画面，真实 API，中英双语，方向 C「Lab Report」设计） | **PASS**（23 个组件/页面/词典测试，typecheck、build 通过；浏览器中对照本地预览数据检查，375px 宽度无横向滚动） |
 | AI Aegis 工具边界（GT-F004） | **PASS**（进程内真实 `ai-aegis`；被拒工具经哨兵文件证明未执行） |
 | GT-F001 至规则诊断定位到故障行 | **PASS**（进程内执行实验仓库中的真实故障代码） |
@@ -72,7 +72,7 @@
   白名单项本身过宽（`/`、主目录或其祖先、受保护路径）时不授予任何权限；拒绝会改变 `--mount` 选项的字符（`,`、`=`、空白）。没有放宽任何挂载限制。
 - 新增 `tests/unit/test_sandbox_mount_policy.py`（20 项：CI 式主目录下检出可挂载、主目录与祖先拒绝、`..` 穿越、软链接逃逸、socket、凭据、
   选项注入、空/过宽白名单）；CI 新增独立步骤显式运行该文件与上述两项测试，出现 skipped/deselected 即失败。
-- 复现方式：在 `$HOME` 下全新克隆仓库，修复前两项测试失败（与远端一致），修复后通过。修复后的**远端** CI 结果待推送后确认，在此之前记为 NOT_RUN。
+- 复现方式：在 `$HOME` 下全新克隆仓库，修复前两项测试失败（与远端一致），修复后通过。修复后远端 CI（`d8cd894`，[run 42493717252](https://github.com/wulisususu/ghosttrace/actions/runs/42493717252)）：backend、web、dependency-audit 三个作业全部成功；`pytest` **309 passed**，沙箱挂载策略步骤 **22 passed**（在 `/home/runner/work/ghosttrace/ghosttrace` 检出下执行，无跳过），dry run 输出 NOT_RUN（按设计），密钥扫描 419 个文件 0 发现。
 
 测试隔离说明：Mock/Fake 只用于隔离外部依赖——模型厂商（`httpx.MockTransport`）、LayerTrace 在线实例（以其 vendored 响应模型构造）、Docker（模拟 Runner 与 subprocess 记录器）。模拟结果在数据库、API、UI 中均标为 `simulated`，永远不能被批准。
 

@@ -384,4 +384,4 @@ Evidence-based log. Test counts come from actual runs in this environment
 - 测试：新增 `tests/unit/test_sandbox_mount_policy.py` 20 项；CI 新增显式步骤运行该文件与两项原失败测试，skip/deselect 即失败。
 - 结果：`/opt` 检出 309 PASS / 0 FAIL / 0 SKIP；`$HOME` 下全新克隆 + `uv sync --locked` 按 CI 步骤逐条执行：ruff、mypy、309 PASS、
   沙箱步骤 22 PASS、台账、dry run（退出码 2）、密钥扫描（418 文件 0 发现）全部通过。修复前在同一克隆中复现出与远端相同的 2 项失败。
-- 远端 CI：NOT_RUN（修复尚未推送）。
+- 远端 CI（`d8cd894`，[run 42493717252](https://github.com/wulisususu/ghosttrace/actions/runs/42493717252)）：**PASS**——backend / web / dependency-audit 全部成功；309 passed，沙箱步骤 22 passed（`/home/runner` 检出，无跳过）。
