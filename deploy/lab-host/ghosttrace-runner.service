@@ -35,10 +35,13 @@ ExecStart=/opt/ghosttrace/.venv/bin/ghosttrace-runner --executor docker \
   --catalogue /opt/ghosttrace/examples/customer-support-agent \
   --lab-mirror /var/lib/ghosttrace-runner/lab-mirror \
   --lab-compose-file /opt/ghosttrace/deploy/lab-host/compose.lab.yaml \
-  --identity-key /var/lib/ghosttrace-runner/node-identity.pem
+  --identity-key /var/lib/ghosttrace-runner/node-identity.pem \
+  --workdir /var/lib/ghosttrace-runner/work
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=yes
+# The runner's /tmp is private; job scratch therefore lives in --workdir (bind mounts are resolved
+# by the Docker daemon, which does not see this namespace).
 PrivateTmp=yes
 ProtectSystem=strict
 # read-only, not yes: ProtectHome=yes also hides /run/user/<uid>, where the rootless Docker

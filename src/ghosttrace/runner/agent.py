@@ -291,6 +291,10 @@ def main() -> None:  # pragma: no cover - process entry
                         default=os.environ.get("GHOSTTRACE_LAB_COMPOSE_FILE", "deploy/lab-host/compose.lab.yaml"))
     # ADR-0014: the lab network the acceptance probes join, and the lab's service token they use.
     parser.add_argument("--lab-network", default=os.environ.get("GHOSTTRACE_LAB_NETWORK", "ghosttrace-lab_lab-internal"))
+    # Per-job scratch (bundles, checkouts mounted into sandboxes). Must be visible to the Docker
+    # daemon: under systemd PrivateTmp=yes the runner's /tmp is not the daemon's /tmp.
+    parser.add_argument("--workdir", default=os.environ.get("GHOSTTRACE_RUNNER_WORKDIR",
+                                                            "/var/lib/ghosttrace-runner/work"))
     # ADR-0015: node identity. The public half is printed with --print-public-key for the admin to pin.
     parser.add_argument("--identity-key", default=os.environ.get("GHOSTTRACE_RUNNER_IDENTITY_KEY",
                                                                  "/var/lib/ghosttrace-runner/node-identity.pem"))
@@ -318,7 +322,7 @@ def main() -> None:  # pragma: no cover - process entry
     config = RunnerConfig(api_base=args.api, name=args.name, capabilities=caps,
                           registration_secret=os.environ.get("RUNNER_REGISTRATION_SECRET"),
                           credential=os.environ.get("GHOSTTRACE_RUNNER_CREDENTIAL"),
-                          catalogue_root=Path(args.catalogue),
+                          catalogue_root=Path(args.catalogue), workdir=Path(args.workdir),
                           identity_key=Path(args.identity_key) if args.executor == "docker" else None,
                           extras={"lab_src_dir": args.lab_src_dir, "lab_compose_file": args.lab_compose_file,
                                   "lab_network": args.lab_network,
