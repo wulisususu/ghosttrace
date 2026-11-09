@@ -61,5 +61,8 @@ PostgreSQL 16（JSONB 优先），Alembic 迁移（`src/ghosttrace/db/migrations
 ## 7. 部署形态
 
 - 开发：无 Docker，`pgserver` 提供 PostgreSQL；`make preview` 本地预览（脚本化模型 + 模拟 Runner）。
-- 控制面：`deploy/Dockerfile` + `deploy/compose.yaml`（NOT_RUN）。
-- Lab 主机：`deploy/lab-host/`（基础镜像、靶场栈、Runner systemd unit、容器探针与只读代理、沙箱逃逸测试；NOT_RUN），手册见 `docs/runbooks/remote-lab.md`。
+- 控制面：`deploy/Dockerfile` + `deploy/compose.yaml`。2026-11-09 已在 EC2 上构建并运行，API/worker 均为只读根（RL-02、RL-10 PASS）。
+- Lab 主机：`deploy/lab-host/`，包括基础镜像、靶场栈、Runner systemd unit、容器探针与只读代理、沙箱逃逸测试。手册见 `docs/runbooks/remote-lab.md`。
+  - 已在同一台 EC2 的 rootless Docker 上运行（RL-01、08、11、14 PASS，RL-06/07/13 PARTIAL）。控制面与 Lab 同机，偏离 ADR-0007 的分机部署。
+  - 容器探针在真实 Docker 上尚未运行（RL-12 NOT_RUN）。
+  - 逐项结果以 `docs/plan/remote-lab-pending.md` 为准。

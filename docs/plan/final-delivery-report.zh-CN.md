@@ -5,6 +5,13 @@
 - 范围：连续自主开发指令 M0–M14 中**不依赖 Docker** 的全部工作；Docker 相关部分已编写代码与部署文件，但按指令未安装、未启动、未实机测试（NOT_RUN）。
 - 结果用语：PASS / FAIL / NOT_RUN / BLOCKED（项目规则 §6.5）。
 
+> **快照说明（2026-11-09 补注）：** 本报告记录的是 2026-11-08 无 Docker 阶段的状态，正文保持原样不改写。
+> 下文的 NOT_RUN/BLOCKED 有多项已在 2026-11-09 的 EC2 Lab 主机上运行：
+> - 镜像与栈、沙箱逃逸测试、Runner 身份、真实模型 Agent 为 PASS；
+> - GT-F001 真实闭环、Lab 操作、分段验收、AI 修复为 PARTIAL。
+>
+> 当前状态以 [remote-lab-pending.md](remote-lab-pending.md) 为准。
+
 ## 1. 结论
 
 | 项 | 结论 |

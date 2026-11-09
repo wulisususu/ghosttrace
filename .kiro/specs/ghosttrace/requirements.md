@@ -235,9 +235,12 @@ purpose or touch unrelated resources.
 #### Acceptance Criteria
 
 1. Faults SHALL act only on containers labelled `ghosttrace.lab=true` with a service label, addressed by full container ID.
-2. WHEN an experiment starts THEN the system SHALL snapshot the baseline, allow one live experiment per target, cap the TTL per scenario and commit code faults to the lab repository.
+2. WHEN an experiment starts THEN the system SHALL snapshot the baseline, allow one live experiment per target (serialised by a row lock on the target, and refused while an apply-to-lab is in flight), cap the TTL per scenario, and commit code and config faults to the lab repository in a worker step (criterion 5).
 3. WHEN the deadline passes THEN the watchdog sweep SHALL restore the fault; restore SHALL be idempotent, and a failed restore SHALL become `restore_failed` with manual steps.
 4. WHEN a scenario needs a real model (GT-F006) and none is configured THEN the scenario SHALL report not ready and SHALL refuse to start.
+5. WHEN an inject or restore is requested (manually, by the TTL watchdog or after a failed injection) THEN the request transaction SHALL only record the intent and queue a worker step (ADR-0016); the worker SHALL commit to the lab repository one step per transaction, with `GhostTrace-Lab-Experiment` and `GhostTrace-Lab-Step` trailers.
+6. WHEN a fault or restore step is repeated after a crash THEN it SHALL adopt its own earlier commit instead of committing again; IF the lab repository moved past the fault with a tree that differs from the baseline THEN the restore SHALL stop in `needs_attention` and SHALL NOT overwrite those commits.
+7. Runner results for inject and restore SHALL only update the database and SHALL be ignored when they belong to another job or arrive after the saga moved on; a reconciliation sweep SHALL re-queue lost steps at most 5 times per step.
 
 ### Requirement 14 — API, authentication and job queue (PRD §10)
 

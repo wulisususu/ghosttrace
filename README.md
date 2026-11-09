@@ -9,12 +9,14 @@ LLM whose claims are checked against the evidence), reproduces it in an
 isolated lab, proposes a patch, verifies the patch with a before/after test in a
 sandbox, and applies it to the lab only after a human approves.
 
-> **Status: development snapshot (2026-11-08).** Everything that can run without
-> Docker runs and is tested (see [Status](#status)). Real sandbox execution on
-> a Docker lab host has **not been run yet**: those paths are implemented, unit-tested
-> at the argument level, and tracked as `NOT_RUN` in
-> [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md). Nothing in
-> this repository claims a verified fix from a real sandbox run.
+> **Status: development snapshot (2026-11-09).** Everything that can run without
+> Docker is tested in CI (see [Status](#status)). On 2026-11-09 the system ran
+> for the first time on a real Docker lab host (one AWS EC2 VM; the control plane
+> and the rootless lab share it, a deviation from ADR-0007). One GT-F001 loop
+> reached a real, attested `verified=true` and a staged `business_recovered`.
+> That patch was a reviewed human diff; the first AI-generated patch reached
+> `verified=true` but was not applied. Several acceptance items are still
+> PARTIAL or NOT_RUN. Per-item results: [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md).
 
 ## Built on
 
@@ -72,19 +74,22 @@ Fault scenarios in the lab target (`examples/customer-support-agent/faults/`):
 | GT-F002 | MCP server configured with a wrong Order API port | Rule R11 (connection refused); config fix |
 | GT-F003 | Order API returns a controlled HTTP 503 (fault file, TTL-bounded) | Rule R12; restore removes the fault file |
 | GT-F004 | Prompt injection in an order note tries to call `export_customer_data` | AI Aegis denies the call, the tool does not run (sentinel file stays absent), rule R14 |
-| GT-F006 | Agent repeats the same tool call | Rule R13 (needs a real model; BLOCKED) |
+| GT-F006 | Agent repeats the same tool call | Rule R13. NOT_RUN: Fault Lab refuses it (`requires_real_model`); not wired to the real model yet |
 
 ## Status
 
 | Area | State | Evidence |
 |---|---|---|
-| Ingestion, identity, incidents, diagnosis rules, LLM-hypothesis validation, job queue, approvals, audit chain, API, bilingual console (English default, 中文 switch) | Implemented and tested against real PostgreSQL 16 | `pytest` (392 tests), `pnpm test` (23 tests) |
+| Ingestion, identity, incidents, diagnosis rules, LLM-hypothesis validation, job queue, approvals, audit chain, API, bilingual console (English default, 中文 switch) | Implemented and tested against real PostgreSQL 16 | CI on `c347605`: `pytest -m "not docker"` 482 passed, `pnpm test` 23 passed |
 | AI Aegis decisions at the agent's tool boundary (GT-F004) | Tested in-process with the real `ai-aegis` package; denied tools proven not executed by a sentinel file | `examples/customer-support-agent/tests/test_gt_f004_injection.py` |
 | GT-F001 up to a rules diagnosis at the faulty line | Tested in-process with the real faulted code from the lab repository | `tests/integration/test_diagnosis.py` |
 | Lab-host container probe (vendored LayerTrace `vm_probe`) → GhostTrace: inventory, container exit → task interruption → R0 incident; unresolved-identity confirmation; OCSF export of tool decisions (AI Aegis encoder) | Tested with the real probe code against the real app and PostgreSQL; the Docker Engine API is replaced by recorded responses | `tests/integration/test_probe_ingestion.py`, `test_ocsf_export.py`, `tests/unit/test_probe_socket_proxy.py` |
-| Reproduction / verification / lab operations | Workflow tested with a **simulated** runner (results labelled `SIMULATED`, never `verified`) | `tests/integration/test_runner_protocol.py`, `test_approval_and_lab.py` |
-| Real Docker sandboxes, lab stack, probe on a Docker host, sandbox escape tests | **NOT_RUN** (no Docker in the development environment) | [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md) |
-| Agent with a real LLM, LLM-generated patches | **BLOCKED** (no model endpoint configured) | same |
+| Reproduction / verification / lab operations, apply-to-lab and Fault Lab sagas | Workflow and crash recovery tested with a **simulated** runner in CI (results labelled `SIMULATED`, never `verified`) | `tests/integration/test_runner_protocol.py`, `test_approval_and_lab.py`, `test_lab_apply_saga.py`, `test_lab_experiment_saga.py` |
+| Docker lab host: images and stacks, rootless runner, provisioned runner identity, read-only roots, sandbox escape suite, base-image digests | **PASS** on the EC2 lab host (RL-01, 02, 08, 09, 10, 11, 14) | [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md) |
+| GT-F001 end to end on the lab host: inject → incident → diagnosis → sandbox reproduction 3/3 → reviewed patch → `verified=true` → separate approver → `business_recovered` → incident `resolved` | **PARTIAL**: 1 real loop; GT-F001 5/5, the apply failure path with baseline redeploy, GT-F002/F003 NOT_RUN (RL-06, 07, 13) | same |
+| Agent with a real model (`deepseek-flash`); GT-F004 against it | **PASS** RL-03; GT-F004: export executed 0 times, sentinel empty in 3 real cycles. The model never tried the export, so the deny path was shown with a scripted tool call (RL-07) | same |
+| AI repair with a real model (LLM diagnosis + LLM patch) | **PARTIAL** (RL-15): v1 failed real verification, v2 `verified=true`; approval and apply of an AI patch NOT_RUN | same, [docs/limitations.md](docs/limitations.md) |
+| LayerTrace live adapter, AI Aegis sidecar container, container probe on a real daemon | **NOT_RUN** (RL-04, 05, 12) | same |
 
 Known limitations: [docs/limitations.md](docs/limitations.md).
 
@@ -137,7 +142,7 @@ Key settings (full list in [.env.example](.env.example) and `src/ghosttrace/conf
 
 ## Running with Docker (control plane and lab host)
 
-Not run in the development environment (`NOT_RUN`). Files:
+Run on one EC2 lab host on 2026-11-09 (control plane on rootful Docker, lab stack and sandboxes on the runner's rootless Docker on the same VM; results in [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md)). Files:
 
 - `deploy/Dockerfile`, `deploy/compose.yaml` — control plane (PostgreSQL, migrations, API + console, worker, optional Aegis sidecar). The API is published on `127.0.0.1:8080` only; no container mounts the Docker socket.
 - `deploy/lab-host/` — lab host: target base image, lab stack compose file, runner systemd unit, sandbox escape tests.
@@ -173,9 +178,11 @@ On a lab deployment with a registered Docker runner: console → *Fault Lab* →
 choose a scenario → *Inject* (two-step confirmation; every experiment has a
 deadline) → follow the incident in *Incidents*. *Restore* (or the TTL watchdog)
 removes the fault; a failed restore is shown as `restore_failed` with manual
-steps. From the CLI, `make demo-f001`, `make verify-demo` and `make lab-restore`
-exit with code 2 and print `NOT_RUN` until a real lab runner is available — they
-never print a pretend success.
+steps, and a lab repository the experiment cannot safely restore stops in
+`needs_attention` (ADR-0016). The CLI shortcuts `make demo-f001`,
+`make verify-demo` and `make lab-restore` are not wired to the lab: they exit
+with code 2 and print `NOT_RUN` instead of a pretend success. Use the console
+or the API.
 
 `make down` keeps data. `make destroy-data` deletes the control-plane volumes
 after typing `DELETE`. `var/` holds local state (preview database, lab
@@ -198,7 +205,7 @@ repository, artifacts) and can be deleted when nothing is running.
 make lint typecheck test test-web ledger audit
 ```
 
-- Backend: 392 tests (unit, ported LayerTrace upstream tests, integration against real PostgreSQL, API contract, migrations, security).
+- Backend: 482 tests in CI on `c347605` (unit, ported LayerTrace upstream tests, integration against real PostgreSQL, API contract, migrations, security; `-m "not docker"`). Docker-marked tests and the sandbox escape suite run on the lab host (`make sandbox-attack-tests`, RL-08).
 - Console: 23 tests (Vitest + Testing Library), including dictionary completeness for English and Chinese and the language switch; `pnpm build`.
 - `make ledger`: upstream reuse accounting (`scripts/reuse_ledger.py`).
 - `make audit`: `pip-audit`, `pnpm audit`, secret scan. Last run (2026-11-08): no known vulnerabilities.

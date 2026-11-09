@@ -4,38 +4,55 @@ Honest list required by PRD §5.3 and project rules §5.4. Anything listed here
 must not be presented as working in the README, the console, videos or
 submission material.
 
-## Not yet run (needs a Docker lab host)
+## Lab-host coverage (one host, small sample)
 
-Tracked with acceptance commands in [plan/remote-lab-pending.md](plan/remote-lab-pending.md).
+Per-item results and acceptance commands are in
+[plan/remote-lab-pending.md](plan/remote-lab-pending.md), the source of truth;
+this section summarises the gaps (state of 2026-11-09).
 
-- **Real sandbox execution** (reproduction 3×, before/after verification,
-  frozen regression suite) — `runner/executors/docker.py` is implemented and its
-  Docker argument lists are unit-tested, but it has never executed against a
-  Docker daemon. Consequently **no verification in any environment so far is
-  `verified=true`**, and the end-to-end GT-F001 loop (inject → … → approval →
-  apply → business recovery) has only been exercised with a simulated runner,
-  whose results are labelled `SIMULATED` and can never be approved.
-- **Lab stack operations** on labelled containers (inject/restore GT-F001…F004,
-  apply-to-lab, health) — NOT_RUN.
-- **Sandbox escape tests** (`deploy/lab-host/attack-tests/`) — written, NOT_RUN.
-- **Container images and compose files** (`deploy/`) — authored, never built.
-  The `uv` steps of the Dockerfiles were checked offline into a scratch
-  environment; base images are pinned by tag, not yet by digest.
-- **LayerTrace Docker probe** (`_vendor/layertrace/agents/vm_probe/`) and the
-  task-interruption inference that depends on container-exit facts (L9) — not
-  wired; GhostTrace derives task outcomes from task events and spans.
-- **AI Aegis sidecar container mode** (`AEGIS_MODE=sidecar`) — the sidecar
-  protocol is tested over real HTTP in-process (`test_aegis_sidecar.py`), the
-  container deployment is NOT_RUN.
-- **LayerTrace live adapter** against a running LayerTrace — contract-tested
-  only, with a mocked transport serving LayerTrace's own vendored response
-  models; no connection to a running LayerTrace has been made (RL-04).
+- **One lab host, not the target topology.** Everything real ran on one AWS
+  EC2 VM. The control plane runs on rootful Docker and the lab stack and
+  sandboxes on the runner user's rootless Docker on the same machine. That
+  deviates from ADR-0007's separate hosts; the control plane still never
+  touches the lab daemon.
+- **Real sandbox execution** (RL-06, PARTIAL). One GT-F001 loop is real and
+  attested end to end: reproduction 3/3, verification `verified=true`, a
+  separate approver, staged apply `business_recovered`, incident `resolved`.
+  The patch in that loop was a reviewed human diff. GT-F001 5/5 (PRD §13.4) is
+  NOT_RUN, so there is no repeatability figure yet.
+- **Lab stack operations** (RL-07, PARTIAL). These ran for real:
+  - GT-F001 inject/restore, including one TTL-expiry restore by the watchdog;
+  - GT-F004 in 3 cycles;
+  - GT-F001 and GT-F004 through the Fault Lab saga.
+
+  GT-F002 and GT-F003 are NOT_RUN.
+- **Apply-to-lab failure path** (RL-13, PARTIAL). The success path ran. A
+  failing apply with automatic baseline redeploy has only run in tests.
+- **Sandbox escape tests** passed on rootless Docker (RL-08). They cover the
+  checks the suite contains (11 tests and a hard timeout). They are not a
+  penetration test.
+- **LayerTrace Docker probe** (RL-12): the vendored probe and the
+  task-interruption inference (L9) are wired since `14b3066`. They are tested
+  against the real app with recorded Docker Engine API responses. A run against
+  a real Docker daemon is NOT_RUN.
+- **AI Aegis sidecar container mode** (`AEGIS_MODE=sidecar`, RL-05). The
+  sidecar protocol is tested over real HTTP in-process
+  (`test_aegis_sidecar.py`); the container deployment is NOT_RUN. The lab host
+  uses the in-process mode.
+- **LayerTrace live adapter** against a running LayerTrace (RL-04). It is
+  contract-tested only, with a mocked transport serving LayerTrace's own
+  vendored response models; no connection to a running LayerTrace has been made.
+- **CLI lab shortcuts** (`make demo-f001`, `verify-demo`, `lab-restore`) are
+  not wired to the lab and print `NOT_RUN`. The console and the API drive
+  the lab.
 
 ## Real-model results (one model, one scenario)
 
 - Real-model runs used one model (`deepseek-flash`) on the EC2 lab host (2026-11-09).
-  The support agent answered with database data (RL-03). GT-F006 (tool loop)
-  is still NOT_RUN.
+  The support agent answered with database data (RL-03). GT-F004: the model
+  never attempted the injected export, so the AI Aegis deny path on the host
+  was shown with a scripted tool call, not a model-initiated one. GT-F006
+  (tool loop) is NOT_RUN: Fault Lab still refuses it (`requires_real_model`).
 - AI repair on GT-F001 only. Patch v1 renamed a public response field. It
   passed the diff policy and the AI Aegis scan, then failed real verification.
   An independent regeneration (v2) produced the correct one-line fix and is
@@ -91,9 +108,13 @@ Tracked with acceptance commands in [plan/remote-lab-pending.md](plan/remote-lab
 
 - **Kiro.** Development up to `732bb2e` was done with Claude Code, not Kiro,
   and is recorded as such in [kiro-usage.md](kiro-usage.md). Kiro IDE has been
-  used since 2026-11-09: the P1-01 and P1-02 fixes (`ee5f49f`, `fa3e29a`), the
-  P1-03…P1-05 fixes, and the `.kiro/specs/ghosttrace/` spec, which was
-  reconstructed from the git history after the code was written.
+  used since 2026-11-09. Work done in Kiro so far:
+  - the P1-01 and P1-02 fixes (`ee5f49f`, `fa3e29a`) and the P1-03…P1-05 fixes;
+  - the lab-host deployment and the fixes it found;
+  - the real-model runs;
+  - the Fault Lab saga (ADR-0016);
+  - the `.kiro/specs/ghosttrace/` spec, reconstructed from the git history after
+    the code was written.
 - **POST replays.** Ingestion never records request bodies (redaction, L11), so a
   failing POST is reproducible only when its fault scenario declares the exact
   `request.json_body`; otherwise the manifest is refused (`manifest_unavailable`)
@@ -107,10 +128,11 @@ Tracked with acceptance commands in [plan/remote-lab-pending.md](plan/remote-lab
   make, so it may need a person to resolve the lab repository first. Crash
   recovery is tested in the integration suite; on the lab host only the normal
   path ran (GT-F001 and GT-F004 inject/restore, 2026-11-09).
-- **Real Docker runner.** The lab database's writable tmpfs, the `pg_isready` /
-  API readiness gates, exit-code checks and cleanup are verified against a
-  recorded `docker` stand-in only; behaviour on a real daemon is RL-06/RL-08
-  (NOT_RUN).
+- **Real Docker runner.** The per-job database tmpfs, the `pg_isready` and API
+  readiness gates, exit-code checks and cleanup ran on rootless Docker on the
+  lab host (RL-06, RL-08). Error paths (a database that never becomes ready, a
+  failed build in the middle of a stack) are verified against a recorded
+  `docker` stand-in only.
 - **Runner evidence is signed, not hardware-attested** (ADR-0015). A real
   result counts only with a manifest signed by the node key an admin pinned for
   that runner, bound to the job, lease, parameters, result document and
@@ -119,17 +141,19 @@ Tracked with acceptance commands in [plan/remote-lab-pending.md](plan/remote-lab
   compromised lab host or a stolen node key can still sign false results, and
   host facts (`docker info`, limits) are signed self-reports. There is no TPM /
   SEV-SNP / Nitro attestation and no independent observer of the lab (the
-  control plane has no network path into it). Enrollment on a real lab host is
-  RL-14 (NOT_RUN).
+  control plane has no network path into it). Enrollment on the real lab host
+  passed (RL-14). Refusal of a wrong node key was tested in the integration
+  suite only, not on the host.
 - **Apply-to-lab acceptance** (ADR-0014). `business_recovered` means the
   approved verification's tests, the frozen regression suite and replays of the
   failing request passed against the live lab, as reported by the attested
   runner. The automatic recovery redeploys the baseline and checks deploy and
-  health only (the baseline still has the fault). On a real lab stack this is
-  RL-13 (NOT_RUN); if the recovery fails, the lab service needs a manual
-  redeploy (`lab_apply.service_not_recovered` in the audit log).
-- **Reuse ratio.** The code-line share of upstream code is 59.7 % for the whole
-  `src/ghosttrace` tree and 67.6 % for the core-engine scope of rules §2.3 (after
-  the original P1-03…P1-05 review fixes); which
+  health only (the baseline still has the fault). On the real lab stack the
+  success path passed (RL-13). The failure path with automatic recovery has not
+  run there. If the recovery fails, the lab service needs a manual redeploy
+  (`lab_apply.service_not_recovered` in the audit log).
+- **Reuse ratio.** The code-line share of upstream code is 60.1 % for the whole
+  `src/ghosttrace` tree and 68.0 % for the core-engine scope of rules §2.3 (at
+  `c347605`, after the original review fixes and the Fault Lab saga); which
   scope applies is for the rules owner to confirm
   ([upstream-integration.md](upstream-integration.md#reuse-ratio)).

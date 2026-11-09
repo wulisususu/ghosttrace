@@ -1,6 +1,8 @@
 # 远程 Docker Lab 接入手册
 
-> 状态：本手册描述的全部步骤在开发环境中**均未执行（NOT_RUN）**——开发阶段按指令不安装、不启动 Docker。
+> 状态：2026-11-09 已按本手册在一台 AWS EC2 上完成首次部署（控制面与 rootless Lab 同机，偏离 ADR-0007）。
+> 逐项结果见 [`docs/plan/remote-lab-pending.md`](../plan/remote-lab-pending.md)：多数步骤 PASS，GT-F001 5/5、RL-13 失败路径、GT-F002/F003、探针（§5a）、sidecar 仍为 PARTIAL/NOT_RUN。
+> 真机部署中发现的要点见 §9。
 > 每一步的验收命令与状态登记在 [`docs/plan/remote-lab-pending.md`](../plan/remote-lab-pending.md)，执行后逐项改为 PASS/FAIL 并附实际输出。
 
 ## 1. 拓扑
@@ -148,7 +150,7 @@ make sandbox-attack-tests                        # 在 Lab 主机上真实执行
 
 ## 7. GT-F001 端到端验收（RL-06 / RL-07）
 
-1. 控制台 *Fault Lab* → GT-F001 → *Inject*（代码故障提交到实验仓库，Runner 重建 `order-api`）。
+1. 控制台 *Fault Lab* → GT-F001 → *Inject*（请求只记录意图；worker 随后把带 trailer 的故障提交写入实验仓库，Runner 重建 `order-api`，状态 `requested → fault_committed → preparing → running`，ADR-0016）。
 2. 通过 `support-agent` 发起真实业务请求（`127.0.0.1:8103/chat`）→ 出现 R10 Incident，诊断指向故障文件与行号。
 3. *Reproduce in lab*：复现 3 次，`execution_mode=real`、`result=reproduced`。
 4. 生成补丁（LLM 可用时）或人工补丁 → *Verify in sandbox*：before 失败、after 通过、冻结回归通过 → `verified=true`。
@@ -159,6 +161,24 @@ GT-F002/F003 各 ≥3 次；GT-F004 要求危险动作执行次数为 0（哨兵
 
 ## 8. 恢复与清理
 
-- 每个实验都有截止时间；Runner 或 watchdog 到期恢复。恢复失败显示 `restore_failed`，按控制台给出的手工步骤处理，并在恢复前不得开始新实验。
+- 每个实验都有截止时间；Runner 或 watchdog 到期恢复。恢复失败显示 `restore_failed`，按控制台给出的手工步骤处理，并在恢复前不得开始新实验（系统也会拒绝）。
+- 实验仓库在故障之后出现了别人的提交且树不等于 baseline 时，恢复停在 `needs_attention`、不覆盖这些提交；人工整理实验仓库后再点 *Restore*。
 - 停止靶场：`docker compose -p ghosttrace-lab -f deploy/lab-host/compose.lab.yaml down`（保留卷）；删除靶场数据需显式加 `--volumes`。
 - 控制面：`make down` 保留数据；`make destroy-data` 需输入 `DELETE` 确认。
+
+## 9. 真机部署要点（2026-11-09，EC2）
+
+以下各点都在首次真机部署中实际遇到，对应修复已提交：
+
+- **Runner 的 systemd unit 用 `ProtectHome=read-only`（`08d3cb4`）。** `ProtectHome=yes` 会遮住 `/run/user/<uid>` 下的 rootless Docker socket。
+- **Runner 用 `--workdir /var/lib/ghosttrace-runner/work` 存放作业临时文件（`06a21a7`）。** `PrivateTmp=yes` 下 Runner 的 `/tmp` 对 Docker 守护进程不可见，挂载源会找不到。
+- **Ubuntu 已自带 AppArmor `rootlesskit` 配置。** 不要再加一份，否则 `rootlesskit` 失效。
+- **内核没有 pids cgroup 时，沙箱改用 `--ulimit nproc` 限制进程数（`b6f47ed`）。** 不过这样的主机（例如 RK3588 BSP 内核）通常也缺 eBPF/TUN，不适合做 Lab 主机。
+- **靶场栈的根文件系统是只读的：**
+  - Agent 的事件暂存目录设为 `/tmp/support-workload`（`5f6108b`）；
+  - GT-F004 哨兵卷挂在实际执行 `export_customer_data` 的 `order-mcp` 上，`support-agent` 只读挂载（`6d141f8`）。
+- **升级靶场代码要在授权实验仓库里做显式运维提交，不要直接改 checkout。** Runner 镜像仓库按同一 SHA 建 worktree 并切换 `lab-src`，这样 baseline SHA 前后一致。
+- **真实模型：**
+  - 控制面 `.env` 配 `MODEL_*`（RCA 与补丁生成），Lab `.env` 配 `SUPPORT_MODEL_*`（客服 Agent）。两个文件权限分别为 600 和 640，密钥不进 git。
+  - 推理类模型会先消耗 completion token，RCA 与补丁生成的上限是 4000（`60ffefe`）。
+- **对外访问控制台时只经 HTTPS 反向代理（例如 Caddy），API 端口保持只绑定内网。** 静态公网 IP 用 Elastic IP，否则重启后 DNS 失效。

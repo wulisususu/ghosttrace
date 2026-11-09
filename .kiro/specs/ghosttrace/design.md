@@ -82,7 +82,8 @@ sequenceDiagram
   participant R as Runner (lab host)
   participant Ap as Approver
   Op->>CP: POST /lab/experiments {GT-F001}
-  CP->>CP: commit fault to lab repo, job lab.inject_fault
+  CP->>CP: record intent + outbox step (no git in the request, ADR-0016)
+  CP->>CP: worker: commit fault (trailers), job lab.inject_fault
   R->>CP: claim → inject → complete
   Note over CP: target raises KeyError → OTLP → events → alert → incident (detected)
   Op->>CP: POST /incidents/{id}/diagnoses (202)
@@ -96,7 +97,8 @@ sequenceDiagram
   CP->>CP: verdict() → PASSED + real → verified → awaiting_approval
   Ap->>CP: POST /patches/{id}/approvals (digest, version)
   Ap->>CP: POST /patches/{id}/apply-to-lab
-  CP->>CP: lock patch, check approval + baseline, consume, commit
+  CP->>CP: lock patch, check approval + baseline, consume, outbox step (ADR-0013)
+  CP->>CP: worker: commit patch (trailers), job lab.apply_patch
   R->>CP: lab.apply_patch: deployed → health_verified → business_recovered (signed) → applied_to_lab
   Note over CP: business-success span + LayerTrace recovery gate → resolved
 ```
@@ -115,7 +117,7 @@ sequenceDiagram
 | Repair | `repair/diff.py`, `workspace.py`, `risk.py`, `generator.py` | original + AI Aegis `SkillScannerService` | diff parser / policy, worktrees, risk, LLM / manual patches |
 | Verification | `verification/service.py` | original | jobs, `VerificationExpectation`, `evidence_gaps()`, pure `verdict()` |
 | Approval | `approval/service.py` | adapted AI Aegis JIT grants | decide, reject, cancel, expire, apply-to-lab, apply result |
-| Fault Lab | `lab/experiments.py`, `lab/repository.py` | adapted LayerTrace scenario executor | experiments, TTL, watchdog, lab git repository |
+| Fault Lab | `lab/experiments.py`, `lab/repository.py` | adapted LayerTrace scenario executor; saga original (ADR-0016) | experiments, TTL, watchdog, inject/restore saga with outbox steps, lab git repository |
 | Runner | `runner/protocol.py`, `dispatch.py`, `registry.py`, `agent.py`, `executors/docker.py`, `executors/fake.py` | original (label gate from LayerTrace `real_lab`) | typed jobs, credentials, leases, hardened sandbox |
 | Security | `security/aegis.py`, `policy.py`, `sidecar.py`, `aegis_engine.py`, `ocsf.py`, `sdk/guard.py` | AI Aegis pre-tool pipeline, permission engine, Guardian, community rules, immune matcher, `siem_ocsf`, vendored SDK core | tool decisions, fail-closed degrade, OCSF export |
 | Jobs / worker | `jobs/queue.py`, `worker/*` | original queue; LayerTrace worker loop and `retention.py` adapted | lease queue, handlers, periodic sweeps, retention |
@@ -249,6 +251,8 @@ missing or terminal (at most 5 attempts per step).
 
 Real runner results are fed to the result hooks directly in integration tests;
 those are code-path tests, not claims that a sandbox ran. Everything that needs
-Docker or a real model is NOT_RUN / BLOCKED and tracked as RL-01…RL-14 in
-`docs/plan/remote-lab-pending.md`. Acceptance is the remote GitHub Actions run
-(adopted in `d8cd894`), not a local run.
+Docker or a real model is tracked as RL-01…RL-15 in
+`docs/plan/remote-lab-pending.md`, the source of truth for lab-host results
+(first run on an EC2 lab host on 2026-11-09: PASS RL-01, 02, 03, 08, 09, 10,
+11, 14; PARTIAL RL-06, 07, 13, 15; NOT_RUN RL-04, 05, 12). Code acceptance is
+the remote GitHub Actions run (adopted in `d8cd894`), not a local run.
