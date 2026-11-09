@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import uuid
 
 import httpx
@@ -235,3 +236,63 @@ async def test_post_failure_without_a_known_body_is_not_replayed(api, session, l
                        headers={**AUTH["operator"], "Idempotency-Key": "repro-post-01"})
     assert r.status_code == 409 and r.json()["error"]["code"] == "manifest_unavailable"
     assert "JSON body was not recorded" in r.json()["error"]["message"]
+
+
+RENAMED_FIELD = FIX.replace('+        "shipping_status": row["tracking_status"],', '+        "tracking_status": row["tracking_status"],')
+REGRESSION_LOG = """    def test_order_lookup_returns_controlled_fields() -> None:
+>       assert set(body) >= {"order_id", "status", "total_amount", "currency", "shipping_status", "carrier"}
+E       AssertionError: assert {'carrier', '..._amount', ...} >= {'carrier', '...total_amount'}
+E         'shipping_status'
+/checks/regression/test_order_api_regression.py:17: AssertionError
+Authorization: Bearer sk-live-should-never-reach-the-model
+FAILED ../checks/regression/test_order_api_regression.py::test_order_lookup_returns_controlled_fields
+"""
+
+
+async def test_failed_real_verification_is_fed_back_into_regeneration(api, session, lab_db, tmp_path, monkeypatch,
+                                                                       settings) -> None:
+    """Found on the first real-model run: a regeneration did not know why the previous patch failed."""
+    from ghosttrace.db.models import PatchCandidate, VerificationRun
+
+    inc, diag, *_ = await diagnosed(api, session, lab_db, tmp_path, monkeypatch, settings)
+    prompts: list[str] = []
+    answers = [completion({"rationale": "rename", "diff": RENAMED_FIELD}),
+               completion({"rationale": "read the selected column, keep the public field", "diff": FIX})]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        prompts.append(json.loads(request.content)["messages"][1]["content"])
+        return answers.pop(0)
+
+    with_model(settings, httpx.MockTransport(handler))
+    await api.post(f"/api/v1/diagnoses/{diag['id']}/patches", headers={**AUTH["operator"], "Idempotency-Key": "patch-fb-0001"})
+    assert (await drain())[0]["status"] == "succeeded"
+    v1 = (await session.execute(select(PatchCandidate).where(PatchCandidate.incident_id == uuid.UUID(inc["id"])))).scalar_one()
+    assert "EARLIER PATCHES" not in prompts[0] and v1.model_provenance["verification_feedback"] == []
+    # A simulated failure is not evidence and must not be fed back; a real one must.
+    for mode in ("simulated", "real"):
+        session.add(VerificationRun(patch_id=v1.id, status="completed", result="FAILED", execution_mode=mode,
+                                    verified=False, reasons=["frozen regression suite failed"],
+                                    after={"passed": 2, "failed": 0, "log_excerpt": "2 passed"},
+                                    regressions={"passed": 4, "failed": 1, "log_excerpt": REGRESSION_LOG}))
+    await session.commit()
+    await api.post(f"/api/v1/diagnoses/{diag['id']}/patches", headers={**AUTH["operator"], "Idempotency-Key": "patch-fb-0002"})
+    assert (await drain())[0]["status"] == "succeeded"
+    second = prompts[1]
+    assert "EARLIER PATCHES FOR THIS DIAGNOSIS FAILED REAL SANDBOX VERIFICATION" in second
+    assert f"patch v1 ({v1.diff_digest}): verification FAILED: frozen regression suite failed" in second
+    assert '+        "tracking_status": row["tracking_status"],' in second  # the failed diff, as untrusted data
+    assert "test_order_lookup_returns_controlled_fields" in second and "E         'shipping_status'" in second
+    assert "sk-live-should-never-reach-the-model" not in second and "verification_test" not in second
+    assert second.count("UNTRUSTED_DATA>>>") == 3  # source file, failed diff, regression lines
+    v2 = (await api.get(f"/api/v1/incidents/{inc['id']}/patches", headers=AUTH["viewer"])).json()[0]
+    feedback = v2["model_provenance"]["verification_feedback"]
+    assert v2["version"] == 2 and v2["status"] == "proposed" and v2["prompt_version"] == "patch-v2"
+    assert [(f["version"], f["result"]) for f in feedback] == [(1, "FAILED")]
+
+
+def test_failure_lines_keep_only_the_informative_pytest_lines() -> None:
+    from ghosttrace.repair.generator import failure_lines
+
+    lines = failure_lines(REGRESSION_LOG)
+    assert lines[0].startswith(">") and lines[-1].startswith("FAILED")
+    assert not any("def test_" in line or "Authorization" in line for line in lines)

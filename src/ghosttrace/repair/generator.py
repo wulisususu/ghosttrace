@@ -14,6 +14,7 @@ with the validator's feedback (bounded). Without a model the API answers
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from pathlib import Path
 from typing import Any
@@ -22,9 +23,18 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace.audit import chain
-from ghosttrace.db.models import Diagnosis, Evidence, Incident, PatchCandidate, Reproduction, Target
+from ghosttrace.db.models import (
+    Diagnosis,
+    Evidence,
+    Incident,
+    PatchCandidate,
+    Reproduction,
+    Target,
+    VerificationRun,
+)
 from ghosttrace.domain.ports import LLMMessage, LLMUnavailable
 from ghosttrace.incidents import workflow
+from ghosttrace.ingestion.redact import scrub_text
 from ghosttrace.lab.repository import LabRepo
 from ghosttrace.rca.context import UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from ghosttrace.rca.llm import llm_provider
@@ -33,9 +43,16 @@ from ghosttrace.repair.risk import assess_patch_risk
 from ghosttrace.repair.workspace import PatchConflict, file_versions
 from ghosttrace.security.source_scope import path_in_scope
 
-PROMPT_VERSION = "patch-v1"
+PROMPT_VERSION = "patch-v2"  # v2: failed real verifications of earlier versions are fed back
 MAX_ATTEMPTS = 3
 MAX_FILE_LINES = 600
+# Reasoning models spend completion tokens before the visible answer (see rca.service).
+PATCH_MAX_TOKENS = 4000
+FEEDBACK_MAX_PATCHES = 2
+FEEDBACK_MAX_LINES = 20
+FEEDBACK_MAX_DIFF_CHARS = 4000
+# pytest failure lines: the failing source line, the error, the location and the test id.
+_FAILURE_LINE = re.compile(r"^(?:>\s|E\s|FAILED\s|\S+\.py:\d+: \w)")
 SYSTEM_PROMPT = f"""You write minimal, safe code fixes for GhostTrace.
 Return ONE JSON object: {{"rationale": str, "diff": str}} where diff is a unified git diff
 (paths a/<file> b/<file>, relative to the repository root) that fixes ONLY the diagnosed fault.
@@ -84,6 +101,49 @@ async def _context(session: AsyncSession, incident: Incident, diagnosis: Diagnos
         parts.append(f"{UNTRUSTED_OPEN} source={rel}\n{shown}\n{UNTRUSTED_CLOSE}")
         files.append(rel)
     return "\n".join(parts), files
+
+
+def _untrusted(label: str, value: str) -> str:
+    cleaned = scrub_text(value).replace(UNTRUSTED_CLOSE, "")
+    return f"{UNTRUSTED_OPEN} source={label}\n{cleaned}\n{UNTRUSTED_CLOSE}"
+
+
+def failure_lines(log: str, limit: int = FEEDBACK_MAX_LINES) -> list[str]:
+    """The informative lines of a pytest log (failing line, error, location, test id)."""
+
+    return [line.rstrip()[:300] for line in log.splitlines() if _FAILURE_LINE.match(line.lstrip(" "))][:limit]
+
+
+async def _verification_feedback(session: AsyncSession, diagnosis: Diagnosis) -> tuple[str, list[dict[str, Any]]]:
+    """Earlier versions of this diagnosis' patch that failed a *real* sandbox verification.
+
+    Without this the model only sees the validator's feedback, so a regeneration after a
+    failed verification is an independent retry that may repeat the same mistake (found on
+    the first real-model run: v1 renamed a public response field and failed the frozen
+    regression suite). Simulated runs are not evidence and are never fed back.
+    """
+
+    rows = (await session.execute(
+        select(PatchCandidate, VerificationRun).join(VerificationRun, VerificationRun.patch_id == PatchCandidate.id)
+        .where(PatchCandidate.diagnosis_id == diagnosis.id, VerificationRun.status == "completed",
+               VerificationRun.execution_mode == "real", VerificationRun.result.in_(("FAILED", "FLAKY")))
+        .order_by(VerificationRun.created_at.desc()).limit(FEEDBACK_MAX_PATCHES))).all()
+    if not rows:
+        return "", []
+    parts = ["\n\nEARLIER PATCHES FOR THIS DIAGNOSIS FAILED REAL SANDBOX VERIFICATION. Do not repeat them. "
+             "The failing checks below define the expected behaviour (including the public response fields)."]
+    used: list[dict[str, Any]] = []
+    for patch, run in rows:
+        parts.append(f"--- patch v{patch.version} ({patch.diff_digest}): verification {run.result}: "
+                     + "; ".join(str(r) for r in (run.reasons or [])[:3]))
+        parts.append(_untrusted(f"patch:v{patch.version}", patch.diff_text[:FEEDBACK_MAX_DIFF_CHARS]))
+        for track, report in (("verification_test", run.after), ("regression_suite", run.regressions)):
+            lines = failure_lines(str((report or {}).get("log_excerpt") or ""))
+            if lines and int((report or {}).get("failed") or 0) + int((report or {}).get("errors") or 0) > 0:
+                parts.append(_untrusted(f"verification:{run.id}:{track}", "\n".join(lines)))
+        used.append({"patch_id": str(patch.id), "version": patch.version, "verification_id": str(run.id),
+                     "result": run.result})
+    return "\n".join(parts), used
 
 
 async def _next_version(session: AsyncSession, diagnosis_id: uuid.UUID) -> int:
@@ -191,6 +251,8 @@ async def generate_patch(session: AsyncSession, diagnosis: Diagnosis, *, actor_i
         raise PatchRefused("model_unavailable", "no model configured for patch generation; submit a reviewed patch manually")
     baseline = await _baseline(session, incident, repo)
     context, files = await _context(session, incident, diagnosis, target, repo, baseline)
+    feedback_text, feedback_used = await _verification_feedback(session, diagnosis)
+    context += feedback_text
     attempts: list[dict[str, Any]] = []
     feedback = ""
     diff, rationale = "", ""
@@ -199,26 +261,30 @@ async def generate_patch(session: AsyncSession, diagnosis: Diagnosis, *, actor_i
     for attempt in range(1, MAX_ATTEMPTS + 1):
         messages = [LLMMessage("system", SYSTEM_PROMPT), LLMMessage("user", context + feedback)]
         try:
-            result = await provider.complete(messages, purpose="patch", max_tokens=2000, response_format_json=True,
-                                             job_id=job_id)
+            result = await provider.complete(messages, purpose="patch", max_tokens=PATCH_MAX_TOKENS,
+                                             response_format_json=True, job_id=job_id)
         except LLMUnavailable as exc:
             raise PatchRefused("model_unavailable", str(exc)) from exc
+        usage = {"model": result.model, "profile": result.profile, "prompt_tokens": result.prompt_tokens,
+                 "completion_tokens": result.completion_tokens, "finish_reason": result.raw_finish_reason}
         try:
             diff, rationale = _parse_model_output(result.text)
         except (ValueError, json.JSONDecodeError) as exc:
-            attempts.append({"attempt": attempt, "model": result.model, "accepted": False, "errors": [str(exc)]})
+            error = str(exc) + (f" (output truncated at max_tokens={PATCH_MAX_TOKENS})"
+                                if result.raw_finish_reason == "length" else "")
+            attempts.append({"attempt": attempt, **usage, "accepted": False, "errors": [error]})
             feedback = f"\n\nYOUR PREVIOUS ANSWER WAS REJECTED: {exc}. Return the JSON object with a valid diff."
             continue
         facts, violations = await evaluate_candidate(session, target, repo, baseline, diff)
-        attempts.append({"attempt": attempt, "model": result.model, "profile": result.profile,
-                         "prompt_tokens": result.prompt_tokens, "completion_tokens": result.completion_tokens,
+        attempts.append({"attempt": attempt, **usage,
                          "accepted": not violations, "errors": violations[:10], "diff_digest": diff_digest(diff)})
         if not violations:
             break
         feedback = ("\n\nYOUR PREVIOUS PATCH WAS REJECTED BY THE VALIDATOR:\n- " + "\n- ".join(violations[:8])
                     + "\nReturn a corrected minimal diff.")
     provenance = {"generated_by": "llm", "prompt_version": PROMPT_VERSION, "attempts": attempts,
-                  "context_files": files, "model": attempts[-1].get("model") if attempts else None}
+                  "context_files": files, "model": attempts[-1].get("model") if attempts else None,
+                  "verification_feedback": feedback_used}
     return await _store(session, diagnosis=diagnosis, incident=incident, target=target, baseline=baseline, diff=diff,
                         facts=facts, violations=violations, provenance=provenance, rationale=rationale, actor_id=actor_id)
 

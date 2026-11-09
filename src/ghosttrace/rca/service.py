@@ -24,6 +24,10 @@ from ghosttrace.rca.context import PROMPT_VERSION, SYSTEM_PROMPT, build_rca_cont
 from ghosttrace.rca.llm import llm_provider
 from ghosttrace.rca.validator import parse_output, validate
 
+# Reasoning models (e.g. deepseek-flash) spend completion tokens before any visible output;
+# 1200 left the answer empty with finish_reason=length on the first real lab run.
+RCA_MAX_TOKENS = 4000
+
 
 async def diagnose_with_optional_llm(
     session: AsyncSession, incident: Incident, *, actor_id: str, job_id: uuid.UUID | None = None,
@@ -49,7 +53,7 @@ async def fuse_llm(session: AsyncSession, incident: Incident, diagnosis: Diagnos
     try:
         result = await llm_provider().complete(
             [LLMMessage("system", SYSTEM_PROMPT), LLMMessage("user", ctx.text)],
-            purpose="rca", max_tokens=1200, response_format_json=True, job_id=job_id,
+            purpose="rca", max_tokens=RCA_MAX_TOKENS, response_format_json=True, job_id=job_id,
         )
     except LLMUnavailable as exc:
         diagnosis.llm = {"status": "model_unavailable", "error": str(exc)[:300], "prompt_version": PROMPT_VERSION}
@@ -58,11 +62,14 @@ async def fuse_llm(session: AsyncSession, incident: Incident, diagnosis: Diagnos
                             "prompt_version": PROMPT_VERSION, "prompt_tokens": result.prompt_tokens,
                             "completion_tokens": result.completion_tokens, "latency_ms": result.latency_ms,
                             "cost_usd": round(result.cost_usd, 6), "context_truncated": ctx.truncated,
-                            "context_files": ctx.snippet_files}
+                            "context_files": ctx.snippet_files, "finish_reason": result.raw_finish_reason}
     try:
         output = parse_output(result.text)
     except ValueError as exc:
-        diagnosis.llm = {**meta, "status": "rejected_output", "error": str(exc)}
+        error = str(exc)
+        if result.raw_finish_reason == "length":
+            error += f" (output truncated at max_tokens={RCA_MAX_TOKENS})"
+        diagnosis.llm = {**meta, "status": "rejected_output", "error": error}
         return
     validations = [validate(h, ctx, target, diagnosis.category) for h in output.hypotheses]
     meta["validation"] = [{"summary": v.hypothesis.summary[:200], "accepted": v.accepted, "reasons": v.reasons}
