@@ -16,6 +16,9 @@ class TargetSettings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///./var/support-lab.db"
     order_api_url: str = "http://127.0.0.1:8101"
     mcp_url: str = "http://127.0.0.1:8102/mcp"
+    # Extra Host headers the MCP server accepts (comma-separated, ``host:port`` or
+    # ``host:*``). The host of ``mcp_url`` and loopback are always allowed.
+    mcp_allowed_hosts: str = ""
     agent_url: str = "http://127.0.0.1:8103"
     # Shared secret between MCP server and Order API (service-to-service).
     service_token: SecretStr = SecretStr("dev-service-token-change-me")

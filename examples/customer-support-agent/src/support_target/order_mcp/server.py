@@ -12,10 +12,12 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.transport_security import TransportSecuritySettings
 from opentelemetry.trace import SpanKind
 
 from support_target.common.telemetry import (
@@ -181,8 +183,32 @@ def build_server(
     return server
 
 
+def transport_security(settings: TargetSettings) -> TransportSecuritySettings:
+    """DNS-rebinding protection that still admits the address clients are configured with.
+
+    The SDK's default allow-list only covers loopback, so a server bound to
+    0.0.0.0 inside the lab network rejects ``Host: order-mcp:8102`` with 421.
+    We keep the protection on and allow exactly the configured ``mcp_url``
+    authority, loopback and any explicit ``mcp_allowed_hosts`` entries.
+    """
+
+    hosts = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
+    parsed = urlsplit(settings.mcp_url)
+    if parsed.hostname:
+        # Clients omit the port from Host when it is the scheme default.
+        hosts.append(f"{parsed.hostname}:{parsed.port}" if parsed.port else parsed.hostname)
+    hosts.extend(h.strip() for h in settings.mcp_allowed_hosts.split(",") if h.strip())
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=list(dict.fromkeys(hosts)),
+        allowed_origins=[],
+    )
+
+
 def main() -> None:
     import uvicorn
 
-    server = build_server()
-    uvicorn.run(server.streamable_http_app(), host="0.0.0.0", port=8102)  # noqa: S104
+    settings = get_target_settings()
+    server = build_server(settings)
+    app = server.streamable_http_app(transport_security=transport_security(settings))
+    uvicorn.run(app, host="0.0.0.0", port=8102)  # noqa: S104
