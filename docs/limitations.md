@@ -31,15 +31,27 @@ Tracked with acceptance commands in [plan/remote-lab-pending.md](plan/remote-lab
   only, with a mocked transport serving LayerTrace's own vendored response
   models; no connection to a running LayerTrace has been made (RL-04).
 
-## Blocked (needs an external model endpoint)
+## Real-model results (one model, one scenario)
 
-- The support agent with a real OpenAI-compatible model (tests use a scripted
-  model; replies are marked accordingly). GT-F006 (tool loop) requires a real
-  model.
-- LLM-generated patches and LLM root-cause hypotheses against a real model. The
-  code paths (budgets, retries, schema validation, evidence validator) are
-  tested with a stubbed HTTP model. Without a model the system reports
-  `model_unavailable`; it never substitutes a canned diff.
+- Real-model runs used one model (`deepseek-flash`) on the EC2 lab host (2026-11-09).
+  The support agent answered with database data (RL-03). GT-F006 (tool loop)
+  is still NOT_RUN.
+- AI repair on GT-F001 only. Patch v1 renamed a public response field. It
+  passed the diff policy and the AI Aegis scan, then failed real verification.
+  An independent regeneration (v2) produced the correct one-line fix and is
+  `verified=true` (real, attested). Applying v2 to the lab still waits for a
+  human approval.
+  - After that run, failed real verifications are fed back into regeneration
+    (`patch-v2`). A read-only trial with that feedback produced the same correct
+    fix in 3 of 3 attempts. It has not been run through the full pipeline.
+  - This is one model on one code fault. It does not show AI repair works
+    reliably in general.
+- LLM root-cause hypotheses: the first real run returned nothing (1200 tokens
+  were too few for a reasoning model). With 4000 tokens a read-only trial gave
+  2 hypotheses. The validator accepted the one matching the rules and rejected
+  the one outside the allowed paths.
+- Without a model the system still reports `model_unavailable`; it never
+  substitutes a canned diff.
 
 ## Behavioural limitations
 
