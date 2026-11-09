@@ -257,6 +257,20 @@ async def sweep_incident_recovery(session: AsyncSession, *, now: datetime | None
         elif incident.workflow_status == "detected":
             await workflow.transition(session, incident, "resolved", actor_id="ghosttrace:recovery",
                                       reason="recovered on its own (transient); alerts resolved and stable, sources fresh")
+    # The gate can pass before the apply job reports back: the business-success spans come from the
+    # acceptance replays on the already-deployed patch, and the runner completes the job afterwards.
+    # Such an incident is no longer open, so close its workflow once the patch is applied_to_lab.
+    late = (await session.execute(select(Incident).where(Incident.state == "resolved",
+                                                         Incident.workflow_status == "awaiting_approval"))).scalars()
+    for incident in late:
+        applied = (await session.execute(select(PatchCandidate.id).where(
+            PatchCandidate.incident_id == incident.id, PatchCandidate.status == "applied_to_lab"))).first()
+        if applied:
+            await workflow.transition(session, incident, "resolved", actor_id="ghosttrace:recovery",
+                                      reason="recovery gate passed (alerts resolved and stable, sources fresh) and the "
+                                             "approved patch reached business_recovered in the lab",
+                                      basis={"patch_id": str(applied[0])})
+            recovered.append(incident.id)
     return recovered
 
 

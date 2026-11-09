@@ -246,6 +246,31 @@ async def test_apply_to_lab_consumes_once_and_resolves_after_business_success(ap
     assert detail["state"] == "resolved" and detail["workflow_status"] == "resolved"
 
 
+async def test_incident_resolves_when_recovery_passed_before_the_apply_reported(api, session, lab_db, tmp_path,
+                                                                               monkeypatch, settings) -> None:
+    """Seen on the first real run: the acceptance replays' success spans pass the recovery gate (state
+    resolved) before the runner reports the apply, so the open-incident sweep never saw the applied patch."""
+
+    from ghosttrace.incidents.detection import sweep_incident_recovery
+
+    inc, patch, repo, faulty = await verified_patch(api, session, lab_db, tmp_path, monkeypatch, settings)
+    await _approve(api, patch, "ap-late-000001")
+    r = await api.post(f"/api/v1/patches/{patch['id']}/apply-to-lab", headers={**AUTH["approver"], "Idempotency-Key": "apply-late-01"})
+    await drain()
+    job = await _runner_job(session, r.json()["apply_id"])
+    await session.execute(update(Incident).where(Incident.id == uuid.UUID(inc["id"])).values(state="resolved"))
+    await session.commit()
+    assert await sweep_incident_recovery(session) == []  # the patch is not applied yet: nothing to close
+    await session.commit()
+    mark_attested(job)
+    await RESULT_HOOKS["lab.apply_patch"](session, job, accepted_result(job), None)
+    await session.commit()
+    assert await sweep_incident_recovery(session) == [uuid.UUID(inc["id"])]
+    await session.commit()
+    detail = (await api.get(f"/api/v1/incidents/{inc['id']}", headers=AUTH["viewer"])).json()
+    assert detail["workflow_status"] == "resolved" and detail["transitions"][-1]["to"] == "resolved"
+
+
 async def test_baseline_change_revokes_approval(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
     inc, patch, repo, faulty = await verified_patch(api, session, lab_db, tmp_path, monkeypatch, settings)
     await api.post(f"/api/v1/patches/{patch['id']}/approvals", headers={**AUTH["approver"], "Idempotency-Key": "ap-base-00001"},
