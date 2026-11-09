@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # systemd unit for the GhostTrace lab runner on the dedicated lab host (RL-01/RL-06).
-# Status: authored, NOT_RUN.
+# Status: running on the EC2 lab host since 2026-11-09 (RL-01, RL-11, RL-14; see remote-lab-pending.md).
 #
 # The runner is the only component that talks to Docker. It runs as an
 # unprivileged user that owns a *rootless* Docker daemon (no root socket, no
@@ -41,7 +41,9 @@ RestartSec=5
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
-ProtectHome=yes
+# read-only, not yes: ProtectHome=yes also hides /run/user/<uid>, where the rootless Docker
+# socket lives (RL-11, found on the first real deployment, 2026-11-09).
+ProtectHome=read-only
 ReadWritePaths=/var/lib/ghosttrace-runner
 ProtectKernelTunables=yes
 ProtectKernelModules=yes

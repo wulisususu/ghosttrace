@@ -498,3 +498,8 @@ Evidence-based log. Test counts come from actual runs in this environment
 - 结果（本机 Windows，LF 副本，`PYTHONUTF8=1`）：全量 `pytest -m "not docker"` 426 PASS / 26 FAIL / 1 SKIP；26 项失败与 P1-03 记录的相同（沙箱挂载策略、Docker 参数的 POSIX 路径、R10 只认 `/` 开头的栈帧），
   另有 2 个 POSIX 专用模块无法在 Windows 收集而排除。ruff、mypy（149 文件）、台账 `--check`、密钥扫描 PASS；沿用比例全树 59.7%、核心 67.6%（本批均为原创代码）。
   前端 `gen:api` 重新生成类型，typecheck、23 项测试与构建 PASS。真实 Lab 主机上的三段验收与节点登记为 RL-13 / RL-14，NOT_RUN；远端 CI：NOT_RUN（未推送）。
+## 首次真机部署（2026-11-09，Kiro 会话）
+- 主机：AWS EC2 `c7i-flex.large`（2 vCPU、3.8 GiB + 4 GiB swap、19 GB），Ubuntu 26.04.1、内核 7.0，Docker CE 29.9.3。控制面用宿主 rootful Docker，Lab 栈与沙箱用 `ghosttrace-runner` 的 rootless Docker，二者同在一台专用 VM（偏离 ADR-0007 的分机部署，控制面仍不接触 Lab 的 Docker）。部署提交 `decd548`。
+- 先尝试的 RK3588 开发板（Rockchip BSP 内核 6.1）不可用：无 eBPF（cgroup v2 下 runc 与 crun 都无法创建任何容器）、无 TUN（rootless 无网络）、无 iptables raw 表与 nftables、无 pids cgroup。为它做的 `--ulimit nproc` 回退与镜像 digest 固定保留（`b6f47ed`），其余试验已撤回。
+- 结果（详见 `remote-lab-pending.md`）：RL-01、RL-02、RL-09、RL-11、RL-14 PASS；RL-07、RL-10 PARTIAL（GT-F001 真实注入 → `GET /orders/1001` 500、遥测到达控制面并开出 R10 事故；手动恢复 → 200、`restore_verified`；两个作业的签名清单均核验通过，主机事实 `PidsLimit=true`）；RL-06、RL-08、RL-13 NOT_RUN；RL-03 BLOCKED（无模型端点）。
+- 真机发现并修复：靶场 Agent 在 Lab 镜像中导入即崩溃（`parents[5]` 越界，`decd548`）；Runner unit 的 `ProtectHome=yes` 会遮住 rootless Docker 的 socket，改为 `read-only`（RL-11）；Ubuntu 自带 AppArmor `rootlesskit` 配置，再加一份会让它失效。
