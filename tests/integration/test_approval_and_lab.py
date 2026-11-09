@@ -407,19 +407,31 @@ async def test_fault_lab_experiments(api, session, settings) -> None:
                        headers={**AUTH["operator"], "Idempotency-Key": "lab-f001-0001"})
     assert r.status_code == 202, r.text
     exp = (await api.get(f"/api/v1/lab/experiments/{r.json()['resource_id']}", headers=AUTH["viewer"])).json()
-    assert exp["status"] == "preparing" and exp["ttl_seconds"] == 1800 and exp["inject_result"]["faulty_commit"]
+    # ADR-0016: the request records the intent only; git is untouched until the worker step.
+    assert exp["status"] == "requested" and exp["ttl_seconds"] == 1800 and exp["inject_result"] == {}
+    assert r.json()["job_id"] == exp["step_job_id"]
     repo = LabRepo(settings.lab_repo_path)
-    assert 'row["shipping_status"]' in (repo.path / "src/support_target/order_api/repository.py").read_text()
+    source = repo.path / "src/support_target/order_api/repository.py"
+    assert 'row["tracking_status"]' in source.read_text()
     busy = await api.post("/api/v1/lab/experiments", json={"scenario_id": "GT-F003"},
                           headers={**AUTH["operator"], "Idempotency-Key": "lab-f003-0001"})
     assert busy.status_code == 409 and busy.json()["error"]["code"] == "experiment_running"
+    await drain()
+    exp = (await api.get(f"/api/v1/lab/experiments/{exp['id']}", headers=AUTH["viewer"])).json()
+    assert exp["status"] == "preparing" and exp["inject_result"]["faulty_commit"] == repo.head()
+    assert 'row["shipping_status"]' in source.read_text()
+    assert [h["to"] for h in exp["history"]] == ["requested", "fault_committed", "preparing"]
     runner = agent("r-lab")
     await runner.run_once()
     exp = (await api.get(f"/api/v1/lab/experiments/{exp['id']}", headers=AUTH["viewer"])).json()
     assert exp["status"] == "running" and exp["execution_mode"] == "simulated"
     restored = (await api.post(f"/api/v1/lab/experiments/{exp['id']}/restore", headers=AUTH["operator"])).json()
-    assert restored["status"] == "restoring"
-    assert 'row["tracking_status"]' in (repo.path / "src/support_target/order_api/repository.py").read_text()
+    assert restored["status"] == "restore_requested"
+    assert 'row["shipping_status"]' in source.read_text()  # the request did not touch git
+    await drain()
+    exp = (await api.get(f"/api/v1/lab/experiments/{exp['id']}", headers=AUTH["viewer"])).json()
+    assert exp["status"] == "restoring" and exp["restore_commit"] == repo.head()
+    assert 'row["tracking_status"]' in source.read_text()
     await runner.run_once()
     exp = (await api.get(f"/api/v1/lab/experiments/{exp['id']}", headers=AUTH["viewer"])).json()
     assert exp["status"] == "restored"
@@ -432,7 +444,7 @@ async def test_fault_lab_experiments(api, session, settings) -> None:
     assert await enforce_deadlines(session) == 1
     await session.commit()
     await session.refresh(e3)
-    assert e3.status == "restoring"
+    assert e3.status == "restore_requested"
     loop = await api.post("/api/v1/lab/experiments", json={"scenario_id": "GT-F006"},
                           headers={**AUTH["operator"], "Idempotency-Key": "lab-f006-0001"})
     assert loop.status_code == 409 and loop.json()["error"]["code"] in ("requires_real_model", "experiment_running")

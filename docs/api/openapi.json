@@ -872,6 +872,17 @@
       },
       "ExperimentOut": {
         "properties": {
+          "attention_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attention From"
+          },
           "baseline_state": {
             "additionalProperties": true,
             "title": "Baseline State",
@@ -918,6 +929,14 @@
             ],
             "title": "Failure Reason"
           },
+          "history": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "History",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -940,6 +959,17 @@
             "title": "Inject Result",
             "type": "object"
           },
+          "restore_commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restore Commit"
+          },
           "restore_evidence": {
             "additionalProperties": true,
             "title": "Restore Evidence",
@@ -957,6 +987,17 @@
             ],
             "title": "Restore Job Id"
           },
+          "restore_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restore Reason"
+          },
           "scenario_id": {
             "title": "Scenario Id",
             "type": "string"
@@ -964,6 +1005,18 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "step_job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Job Id"
           },
           "target_id": {
             "format": "uuid",
@@ -997,7 +1050,12 @@
           "restore_job_id",
           "failure_reason",
           "created_at",
-          "ended_at"
+          "ended_at",
+          "step_job_id",
+          "attention_from",
+          "restore_commit",
+          "restore_reason",
+          "history"
         ],
         "title": "ExperimentOut",
         "type": "object"

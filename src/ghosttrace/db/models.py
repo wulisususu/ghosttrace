@@ -805,13 +805,18 @@ class LabApply(UUIDPrimaryKey, CreatedAtMixin, UpdatedAtMixin, Base):
 
 
 EXPERIMENT_STATUSES = (
+    "requested",
+    "fault_committed",
     "preparing",
     "running",
+    "restore_requested",
+    "restore_committed",
     "restoring",
     "restored",
     "restore_failed",
     "cancelled",
     "failed",
+    "needs_attention",
 )
 
 
@@ -830,7 +835,7 @@ class LabExperiment(UUIDPrimaryKey, CreatedAtMixin, Base):
     baseline_state: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False, default=dict)
     ttl_seconds: Mapped[int] = mapped_column(Integer, nullable=False)
     deadline: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default="preparing")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="requested")
     execution_mode: Mapped[str] = mapped_column(String(16), nullable=False)
     created_by: Mapped[str] = mapped_column(String(256), nullable=False)
     inject_result: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False, default=dict)
@@ -839,6 +844,15 @@ class LabExperiment(UUIDPrimaryKey, CreatedAtMixin, Base):
     restore_job_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     failure_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # Saga bookkeeping (ADR-0016): outbox step job, bounded retries, transition history.
+    step_job_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    step_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    steps_scheduled: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    attention_from: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    restore_commit: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    restore_reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    restore_requested_by: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    history: Mapped[list[Any]] = mapped_column(JSONType, nullable=False, default=list)
 
 
 JOB_STATUSES = ("queued", "leased", "running", "succeeded", "failed", "cancelled", "dead")

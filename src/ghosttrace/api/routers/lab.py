@@ -49,6 +49,13 @@ class ExperimentOut(BaseModel):
     failure_reason: str | None
     created_at: datetime
     ended_at: datetime | None
+    # Saga (ADR-0016): the worker step job, where needs_attention stopped, the restore commit
+    # and the transition history.
+    step_job_id: uuid.UUID | None
+    attention_from: str | None
+    restore_commit: str | None
+    restore_reason: str | None
+    history: list[dict[str, Any]]
 
 
 def experiment_out(e: LabExperiment) -> ExperimentOut:
@@ -99,7 +106,8 @@ async def create_experiment(
                                      idempotency_key=f"{principal.actor_id}:{key}")
     except LabError as exc:
         raise api_error(exc.status, exc.code, str(exc)) from exc
-    content = {"job_id": str(exp.inject_job_id), "status": exp.status, "resource_id": str(exp.id),
+    # job_id is the saga's first worker step; the runner inject job is created by that step (ADR-0016).
+    content = {"job_id": str(exp.step_job_id), "status": exp.status, "resource_id": str(exp.id),
                "deadline": exp.deadline.isoformat()}
     await idempotency.remember(session, key=key, actor_id=principal.actor_id, request=request, body_digest=digest,
                                status=202, response=content)

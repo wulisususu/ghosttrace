@@ -525,4 +525,33 @@ Evidence-based log. Test counts come from actual runs in this environment
     - RCA 得到 2 条假设，与规则一致的被接受，指向授权路径外 `lab_fault.py` 的被验证器拒绝；
     - 带反馈的补丁生成 3/3 给出同一个正确修复。
     - 尚未完整走一遍闭环。
-- 仍未做：GT-F001 5/5、RL-13 失败路径、GT-F002/F003、TTL 到期恢复、RL-04/05/12、RL-15 的审批与应用。
+  - 后续：该 GT-F001 实验在 10:42 TTL 到期并由看门狗恢复（`279dec4 lab restore GT-F001 (TTL expired)`，`restore_verified=true`），Lab HEAD 不再是 v2 的 baseline `5cc53e9`，因此 v2 已无法应用（apply 会以 `baseline_changed` 撤销审批）。RL-15 的审批与应用需要重新跑一轮。
+
+## Fault Lab 注入/恢复改为 Saga（2026-11-09，Kiro 会话，ADR-0016）
+
+- 问题：`lab/experiments.py` 在请求事务里先提交 Lab Git 仓库，再写数据库。注入、恢复、注入失败回调都是这样，数据库一失败就会出现「HEAD 已变、实验记录不存在」。另外还有几个问题：
+  - 提交没有实验 id，崩溃后无法识别；
+  - 「同一目标只允许一个进行中实验」的检查没有加锁；
+  - 手动恢复与 TTL 看门狗会各自提交恢复作业；
+  - 迟到的注入结果会把恢复中的实验改回 `running`；
+  - 恢复会无条件把树重置为 baseline，可能覆盖别人的提交。
+- 做法：与 apply-to-lab（ADR-0013）相同的 Saga + outbox。
+  - 请求只写数据库（意图 + `lab.experiment.advance` 作业），对目标行加锁后再做 live 检查，有进行中的 apply-to-lab 时拒绝注入；
+  - worker 每步单独提交：`requested → fault_committed → preparing → running`，`restore_requested → restore_committed → restoring → restored`；
+  - Git 提交带 `GhostTrace-Lab-Experiment` / `GhostTrace-Lab-Step` trailer，崩溃后沿用自己的提交而不重复；
+  - 遇到不认识的仓库状态进入 `needs_attention`，不覆盖别人的提交；
+  - 结果回调只写数据库，不匹配当前作业或迟到的结果被忽略；
+  - reconcile 扫描重排丢失的步骤，5 次后 `needs_attention`。
+- 迁移 `0004`：`status` 加宽到 24 并扩展 CHECK，新增 saga 字段；现有行保持原状态。前端显示新状态（中英文标签），恢复进行中不再显示恢复按钮。OpenAPI 与 `schema.d.ts` 已重新生成。
+- 测试：新增 `test_lab_experiment_saga.py` 9 项，覆盖：
+  - 请求事务失败时 Git 无变化；
+  - 故障提交、恢复提交各自崩溃后被沿用；
+  - baseline 漂移；
+  - 不覆盖外来提交；
+  - 修复已应用时恢复不再提交；
+  - 注入失败经 Saga 恢复；
+  - 迟到结果不回退状态；
+  - reconcile 重排与放弃。
+  - 改写 `test_fault_lab_experiments`。
+- 本地 LF 克隆上相关 7 个测试文件 62 项 PASS；ruff、mypy（150 文件）、台账 PASS；前端 typecheck 与 23 项测试 PASS。真实 Lab 主机上 NOT_RUN（见下）。
+- 仍未做：GT-F001 5/5、RL-13 失败路径、GT-F002/F003、RL-04/05/12、RL-15 的审批与应用（需重跑）、Saga 在 Lab 主机上的真实注入/恢复。

@@ -561,6 +561,8 @@ export const zh: Dict = {
     applied_to_lab: "已应用到实验环境", superseded: "已被取代",
     passed: "通过", not_run: "未运行", inconclusive: "无法判定", flaky: "不稳定", not_reproduced: "未复现",
     preparing: "准备中", restoring: "恢复中", restored: "已恢复", restore_failed: "恢复失败",
+    requested: "已请求", fault_committed: "故障已提交", restore_requested: "已请求恢复",
+    restore_committed: "恢复已提交", needs_attention: "需人工处理",
     allow: "允许", deny: "拒绝", ask: "需确认", error: "错误", info: "信息", warning: "警告",
     approved: "已批准", active: "生效中", consumed: "已使用", expired: "已过期", revoked: "已撤销",
     online: "在线", offline: "离线", draining: "排空中",

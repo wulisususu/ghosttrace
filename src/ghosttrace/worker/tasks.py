@@ -56,3 +56,15 @@ async def run_lab_apply_step(session: AsyncSession, job: Job) -> dict[str, Any]:
         return await run_step_job(session, job)
     except LabApplyError as exc:
         raise PermanentJobError(exc.code, str(exc)) from exc
+
+
+@handler("lab.experiment.advance")
+async def run_lab_experiment_step(session: AsyncSession, job: Job) -> dict[str, Any]:
+    """Outbox consumer of the Fault Lab inject/restore saga (ADR-0016)."""
+
+    from ghosttrace.lab.experiments import LabError, run_step_job
+
+    try:
+        return await run_step_job(session, job)
+    except LabError as exc:
+        raise PermanentJobError(exc.code, str(exc)) from exc

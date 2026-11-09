@@ -126,7 +126,12 @@ function Countdown({ deadline, big = false }: { deadline: string; big?: boolean 
   return <span role="timer" aria-label={t("time.left")} className={`tabular ${big ? "font-wide text-7xl font-black leading-none tracking-tight sm:text-8xl" : "font-mono text-xs"}`}>{text}</span>;
 }
 
-const ACTIVE = ["preparing", "running", "restore_failed"];
+// Every non-terminal experiment state (ADR-0016): blocks a new injection on the target.
+const ACTIVE = ["requested", "fault_committed", "preparing", "running", "restore_requested", "restore_committed",
+  "restoring", "restore_failed", "needs_attention"];
+// A restore can be requested (or re-driven) from these; restore steps already under way are excluded.
+const RESTORABLE = ["requested", "fault_committed", "preparing", "running", "restore_failed", "needs_attention"];
+const COUNTING = ["requested", "fault_committed", "preparing", "running"];
 
 function RunningExperiment({ e, onRestore, canOperate }: { e: Experiment; onRestore: () => Promise<unknown>; canOperate: boolean }) {
   const { t, status } = useI18n();
@@ -136,10 +141,10 @@ function RunningExperiment({ e, onRestore, canOperate }: { e: Experiment; onRest
         <span className="text-[13px] font-extrabold uppercase">{t("lab.runningNow", { id: e.scenario_id })}</span>
         <span className="flex gap-1"><SourceTag executionMode={e.execution_mode} /><Badge tone="progress" icon="">{status(e.status)}</Badge></span>
       </div>
-      <div className="mt-2">{e.status === "restore_failed" ? <span className="font-wide text-4xl font-black">{status(e.status)}</span> : <Countdown deadline={e.deadline} big />}</div>
+      <div className="mt-2">{COUNTING.includes(e.status) ? <Countdown deadline={e.deadline} big /> : <span className="font-wide text-4xl font-black">{status(e.status)}</span>}</div>
       <div className="mt-2 font-mono text-xs">{t("lab.autoRestore", { at: timestamp(e.deadline) })} · {e.created_by}</div>
       {e.failure_reason && <div className="mt-1 text-sm font-semibold">{e.failure_reason}</div>}
-      {canOperate && (
+      {canOperate && RESTORABLE.includes(e.status) && (
         <div className="mt-3 [&_button]:border-accent-ink">
           <ConfirmButton label={t("lab.restoreNow")} variant="danger" onConfirm={onRestore} />
         </div>
@@ -194,9 +199,9 @@ export function FaultLabPage() {
         <QueryState query={experiments} empty={(e) => e.length ? null : <EmptyState title={t("lab.empty")} />}>{(list) => (
           <Table minWidth={900} head={[t("lab.colExperiment"), t("lab.colScenario"), t("lab.colStatus"), t("lab.colExecution"), t("lab.colRestoreIn"), t("lab.colBy"), t("lab.colEvidence"), ""]} rows={list.map((e) => [
             <Mono key="i">{shortId(e.id)}</Mono>, <span key="s" className="font-mono text-xs">{e.scenario_id}</span>, <StatusBadge key="st" status={e.status} />, <SourceTag key="m" executionMode={e.execution_mode} />,
-            ["preparing", "running"].includes(e.status) ? <Countdown key="c" deadline={e.deadline} /> : "—", e.created_by,
+            COUNTING.includes(e.status) ? <Countdown key="c" deadline={e.deadline} /> : "—", e.created_by,
             e.failure_reason ? <span key="f" className="text-xs text-bad">{e.failure_reason}</span> : <span key="f" className="font-mono text-xs">{String(e.inject_result.faulty_commit ?? "").slice(0, 10)}</span>,
-            canOperate && ACTIVE.includes(e.status)
+            canOperate && RESTORABLE.includes(e.status)
               ? <ConfirmButton key="r" label={t("lab.restore")} variant="danger" onConfirm={() => restore.mutateAsync({ id: e.id })} /> : null,
           ])} />
         )}</QueryState>

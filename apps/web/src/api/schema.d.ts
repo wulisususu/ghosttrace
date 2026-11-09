@@ -1669,6 +1669,8 @@ export interface components {
         };
         /** ExperimentOut */
         ExperimentOut: {
+            /** Attention From */
+            attention_from: string | null;
             /** Baseline State */
             baseline_state: {
                 [key: string]: unknown;
@@ -1691,6 +1693,10 @@ export interface components {
             execution_mode: string;
             /** Failure Reason */
             failure_reason: string | null;
+            /** History */
+            history: {
+                [key: string]: unknown;
+            }[];
             /**
              * Id
              * Format: uuid
@@ -1702,16 +1708,22 @@ export interface components {
             inject_result: {
                 [key: string]: unknown;
             };
+            /** Restore Commit */
+            restore_commit: string | null;
             /** Restore Evidence */
             restore_evidence: {
                 [key: string]: unknown;
             };
             /** Restore Job Id */
             restore_job_id: string | null;
+            /** Restore Reason */
+            restore_reason: string | null;
             /** Scenario Id */
             scenario_id: string;
             /** Status */
             status: string;
+            /** Step Job Id */
+            step_job_id: string | null;
             /**
              * Target Id
              * Format: uuid

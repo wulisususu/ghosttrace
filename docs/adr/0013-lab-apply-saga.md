@@ -85,8 +85,7 @@ Statuses: `requested`, `committed`, `dispatched`, `applied`, `simulated`,
 - `POST /patches/{id}/apply-to-lab` now returns the outbox job id and the
   apply id; the lab commit appears when the worker runs (seconds later).
 - New table `lab_applies` (migration `0002`).
-- Fault Lab experiments (`lab/experiments.py`) still commit fault and restore
-  trees to the lab repository inside the request transaction; they have the
-  same class of problem and are **not** covered by this ADR (follow-up).
+- Fault Lab experiments (`lab/experiments.py`) had the same class of problem;
+  they were converted to the same pattern in ADR-0016.
 - Lab repository git calls run with `core.autocrlf=false` and byte-exact stdin,
   so the trailers, diffs and file lists are the same on every host.

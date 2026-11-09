@@ -597,6 +597,8 @@ en.status = {
   applied_to_lab: "applied to lab", superseded: "superseded",
   passed: "passed", not_run: "not run", inconclusive: "inconclusive", flaky: "flaky", not_reproduced: "not reproduced",
   preparing: "preparing", restoring: "restoring", restored: "restored", restore_failed: "restore failed",
+  requested: "requested", fault_committed: "fault committed", restore_requested: "restore requested",
+  restore_committed: "restore committed", needs_attention: "needs attention",
   allow: "allow", deny: "deny", ask: "ask", error: "error", info: "info", warning: "warning",
   approved: "approved", active: "active", consumed: "consumed", expired: "expired", revoked: "revoked",
   online: "online", offline: "offline", draining: "draining",

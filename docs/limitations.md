@@ -98,11 +98,14 @@ Tracked with acceptance commands in [plan/remote-lab-pending.md](plan/remote-lab
   failing POST is reproducible only when its fault scenario declares the exact
   `request.json_body`; otherwise the manifest is refused (`manifest_unavailable`)
   instead of replaying an empty or guessed body. All shipped scenarios are GET.
-- **Fault Lab and the lab repository.** Apply-to-lab is a recoverable saga
-  (ADR-0013), but Fault Lab experiments (`lab/experiments.py`) still commit the
-  fault and restore trees to the lab repository inside the request transaction;
-  a database failure after that git commit leaves the lab HEAD ahead of the
-  database. Not yet converted.
+- **Fault Lab and the lab repository.** Apply-to-lab (ADR-0013) and Fault Lab
+  inject/restore (ADR-0016) are recoverable sagas: requests only write the
+  database, git steps run in the worker and adopt their own commits after a
+  crash. Remaining gap: the two sagas do not share a per-repository lock. Each
+  commits only when HEAD is exactly what it expects and otherwise stops in
+  `needs_attention`/`failed`; a restore no longer overwrites commits it did not
+  make, so it may need a person to resolve the lab repository first. The saga
+  has been tested with the simulated runner only; not yet run on the lab host.
 - **Real Docker runner.** The lab database's writable tmpfs, the `pg_isready` /
   API readiness gates, exit-code checks and cleanup are verified against a
   recorded `docker` stand-in only; behaviour on a real daemon is RL-06/RL-08
