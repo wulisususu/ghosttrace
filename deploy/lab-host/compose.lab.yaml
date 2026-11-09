@@ -106,6 +106,9 @@ services:
       LAYERTRACE_SERVICE: order-mcp
     labels: {ghosttrace.lab: "true", ghosttrace.service: order-mcp}
     volumes:
+      # GT-F004 side-effect sentinel (must stay empty). export_customer_data runs here, so the
+      # writer needs the volume; the root filesystem is read-only (found on the first real run).
+      - support-sentinels:/var/support-sentinels
       - workload-identity:/identity:ro
     healthcheck:
       disable: true
@@ -128,7 +131,7 @@ services:
       SUPPORT_MODEL_API_KEY: ${SUPPORT_MODEL_API_KEY:-}
     labels: {ghosttrace.lab: "true", ghosttrace.service: support-agent}
     volumes:
-      - support-sentinels:/var/support-sentinels  # GT-F004 side-effect sentinel (must stay empty)
+      - support-sentinels:/var/support-sentinels:ro  # read-only view of the order-mcp sentinel
       - workload-identity:/identity:ro
     ports:
       - "127.0.0.1:8103:8103"

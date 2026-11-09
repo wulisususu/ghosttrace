@@ -56,7 +56,7 @@ cp deploy/lab-host/env.example deploy/lab-host/.env && chmod 600 deploy/lab-host
 ```
 
 - `GHOSTTRACE_LAB_SRC` 是 Runner 维护的稳定符号链接，指向当前部署的实验仓库 commit；compose 从它构建 `deploy/Dockerfile.order-api`。
-- `order-api` 挂载 `support-lab-fault` 卷（GT-F003 故障文件）；`support-agent` 挂载 `support-sentinels` 卷（GT-F004 副作用哨兵，必须始终为空）。
+- `order-api` 挂载 `support-lab-fault` 卷（GT-F003 故障文件）；`order-mcp`（`export_customer_data` 的执行者）读写挂载 `support-sentinels` 卷（GT-F004 副作用哨兵，必须始终为空），`support-agent` 只读挂载同一卷。
 - 数据库只在 `lab-internal`（internal 网络）上；服务通过 `egress` 网络向控制面发送遥测、访问可选模型端点。
 
 ## 5. Runner 预注册、登记与运行（RL-06、RL-14，ADR-0015）
