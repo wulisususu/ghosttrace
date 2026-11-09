@@ -20,7 +20,7 @@ export function LoginPage() {
           <p className="font-wide text-5xl font-black leading-[1.05] tracking-tight sm:text-6xl">{t("login.headline1")}<br />{t("login.headline2")}</p>
           <p className="mt-4 max-w-md opacity-80">{t("login.pitch")}</p>
         </div>
-        <div className="font-mono text-xs opacity-60">{t("app.builtOn")}</div>
+        <div aria-hidden="true" />
       </div>
       <div className="flex flex-[1_1_420px] flex-col justify-center gap-6 p-8 sm:p-12">
         <div className="flex items-center justify-between gap-3">

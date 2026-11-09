@@ -5,7 +5,6 @@ export const zh: Dict = {
   app: {
     product: "AI Agent 故障实验室",
     tagline: "面向 AI Agent 的证据驱动故障诊断、复现与经验证的修复。",
-    builtOn: "基于 LayerTrace 与 AI Aegis（Apache-2.0）",
   },
   common: {
     loading: "加载中…",

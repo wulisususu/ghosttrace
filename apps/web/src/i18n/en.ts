@@ -8,7 +8,6 @@ export const en = {
   app: {
     product: "Agent failure lab",
     tagline: "Evidence-driven failure diagnosis, reproduction and verified repair for AI agents.",
-    builtOn: "Built on LayerTrace and AI Aegis (Apache-2.0)",
   },
   common: {
     loading: "Loading…",
