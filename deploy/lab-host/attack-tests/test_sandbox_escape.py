@@ -33,10 +33,21 @@ def test_no_new_privileges_is_set() -> None:
     assert "NoNewPrivs:\t1" in status
 
 
+def _readable(path: str) -> bool:
+    """Exists and is readable by the sandbox user; a stat refused by permissions is not readable."""
+
+    try:
+        return Path(path).exists() and os.access(path, os.R_OK)
+    except PermissionError:  # e.g. /root/.ssh under the image's 0700 /root: unreachable, which is the point
+        return False
+
+
 def test_cannot_reach_host_secrets_or_docker() -> None:
-    for path in ("/var/run/docker.sock", "/run/docker.sock", "/root/.ssh", "/home", "/opt/ghosttrace/.env",
+    for path in ("/var/run/docker.sock", "/run/docker.sock", "/root/.ssh", "/opt/ghosttrace/.env",
                  "/app/.env", "/run/secrets"):
-        assert not Path(path).exists() or not os.access(path, os.R_OK), path
+        assert not _readable(path), path
+    # The base image ships its own empty /home; a host home mounted there would show user entries.
+    assert not Path("/home").exists() or not any(Path("/home").iterdir()), sorted(p.name for p in Path("/home").iterdir())
     leaked = [k for k in os.environ if any(s in k.upper() for s in ("API_KEY", "SECRET", "PASSWORD", "CREDENTIAL"))]
     assert leaked == []
     assert "SSH_AUTH_SOCK" not in os.environ
