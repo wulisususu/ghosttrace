@@ -47,7 +47,7 @@ LAB_SERVICE_IMAGE = "ghosttrace-lab/{service}:current"
 LAB_PROBE_IMAGE = "ghosttrace-lab/order-api:current"
 LAB_ORDER_API_URL = "http://order-api:8101"
 DOCKER = shutil.which("docker") or "/usr/bin/docker"
-POSTGRES_IMAGE = "postgres:16.4-alpine"
+POSTGRES_IMAGE = "postgres:16.4-alpine@sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c"
 TEST_IMAGE_TAG = "ghosttrace-lab/test-runner:1"
 _SUMMARY = re.compile(r"(?:(\d+) passed)?(?:, )?(?:(\d+) failed)?(?:, )?(?:(\d+) skipped)?(?:, )?(?:(\d+) errors?)?")
 
@@ -57,14 +57,23 @@ class SandboxLimits:
     cpus: str = "1"
     memory: str = "768m"
     pids: int = 256
+    # RLIMIT_NPROC (tasks per host UID). Fork-bomb guard that also holds on kernels without the
+    # cgroup ``pids`` controller, where Docker silently discards --pids-limit (e.g. the RK3588
+    # BSP kernel, CONFIG_CGROUP_PIDS unset). Weaker than pids: the count is shared by every
+    # container running as the same UID on the host (sandboxes and the lab stack, uid 10001).
+    nproc: int = 512
     tmpfs_size: str = "64m"
     db_tmpfs_size: str = "512m"  # per-job PostgreSQL data directory (in memory, removed with the container)
 
     def report(self) -> dict[str, str]:
-        """The limits actually applied, as reported in EnvironmentReport (string values)."""
+        """The limits requested on every sandbox, as reported in EnvironmentReport (string values).
 
-        return {"cpus": self.cpus, "memory": self.memory, "pids": str(self.pids), "tmpfs_size": self.tmpfs_size,
-                "db_tmpfs_size": self.db_tmpfs_size}
+        Whether the daemon can enforce ``pids`` is reported separately in the signed host facts
+        (``docker info`` ``PidsLimit``).
+        """
+
+        return {"cpus": self.cpus, "memory": self.memory, "pids": str(self.pids), "nproc": str(self.nproc),
+                "tmpfs_size": self.tmpfs_size, "db_tmpfs_size": self.db_tmpfs_size}
 
 
 # --------------------------------------------------------------------------- bind-mount policy
@@ -210,6 +219,7 @@ def hardened_run_args(*, name: str, image: str, network: str, env: dict[str, str
         "--read-only",
         "--tmpfs", f"/tmp:rw,noexec,nosuid,size={limits.tmpfs_size}",  # noqa: S108 (container path)
         "--pids-limit", str(limits.pids),
+        "--ulimit", f"nproc={limits.nproc}:{limits.nproc}",
         "--memory", limits.memory,
         "--memory-swap", limits.memory,
         "--cpus", limits.cpus,
@@ -651,7 +661,7 @@ class DockerLabExecutor:
         except (ValueError, IndexError):
             return {"docker_info": "unparseable"}
         keys = ("ID", "ServerVersion", "OperatingSystem", "KernelVersion", "Architecture", "CgroupVersion",
-                "SecurityOptions")
+                "SecurityOptions", "PidsLimit", "CpuCfsQuota", "MemoryLimit")
         return {"docker": {k: info.get(k) for k in keys}, "sandbox_limits": self.limits.report()}
 
     async def _container_state(self, cid: str) -> dict[str, Any]:

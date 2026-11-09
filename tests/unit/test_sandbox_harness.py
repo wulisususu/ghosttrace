@@ -60,7 +60,8 @@ def test_attack_plan_uses_the_production_sandbox_flags() -> None:
     script = _load_attack_script()
     steps = script.plan("t1")
     suite = " ".join(steps["suite"][0])
-    for flag in ("--cap-drop ALL", "--read-only", "no-new-privileges:true", "--pids-limit 256", "--network gt-attack-t1",
+    for flag in ("--cap-drop ALL", "--read-only", "no-new-privileges:true", "--pids-limit 256",
+                 "--ulimit nproc=512:512", "--network gt-attack-t1",
                  "--user 10001:10001", "--label ghosttrace.lab=true", "readonly"):
         assert flag in suite
     assert "docker.sock" not in suite and "--privileged" not in suite

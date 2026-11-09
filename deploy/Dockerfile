@@ -1,17 +1,17 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 # SPDX-License-Identifier: Apache-2.0
 # GhostTrace platform image: API (+ built web console), worker, AI Aegis engine sidecar.
 #
 # Status: authored, NOT_RUN — Docker is not available in the development
 # environment (docs/plan/remote-lab-pending.md RL-02). Base images are pinned
-# by tag; record their digests on the lab host (RL-09) and replace the ARG
-# defaults with tag@sha256:… before any release.
+# by tag@sha256 (multi-arch index digests read from Docker Hub / ghcr on
+# 2026-11-09, RL-09), so a registry mirror cannot substitute other content.
 #
 # Build from the repository root:  docker build -f deploy/Dockerfile -t ghosttrace:dev .
 
-ARG PYTHON_IMAGE=python:3.12-slim-bookworm
-ARG NODE_IMAGE=node:24-bookworm-slim
-ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.7
+ARG PYTHON_IMAGE=python:3.12-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df
+ARG NODE_IMAGE=node:24-bookworm-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490
 
 FROM ${UV_IMAGE} AS uv
 

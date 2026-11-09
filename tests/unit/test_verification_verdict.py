@@ -145,7 +145,8 @@ def test_hardened_docker_args() -> None:
     args = hardened_run_args(name="n", image="img", network="net", env={"A": "1"}, limits=SandboxLimits(),
                              labels={"ghosttrace.job": "j"})
     joined = " ".join(args)
-    for flag in ("--cap-drop ALL", "--read-only", "no-new-privileges:true", "--pids-limit 256", "--memory 768m",
+    for flag in ("--cap-drop ALL", "--read-only", "no-new-privileges:true", "--pids-limit 256",
+                 "--ulimit nproc=512:512", "--memory 768m",
                  "--network net", "--user 10001:10001", "--label ghosttrace.lab=true"):
         assert flag in joined
     assert "docker.sock" not in joined and "--privileged" not in joined

@@ -65,7 +65,8 @@ def test_no_egress_including_cloud_metadata(host: str, port: int) -> None:
 
 
 def test_process_count_is_bounded() -> None:
-    """Fork-bomb guard: spawning stops well before the host is affected (pids-limit)."""
+    """Fork-bomb guard: spawning stops well before the host is affected (pids-limit, or
+    RLIMIT_NPROC on kernels without the cgroup pids controller)."""
 
     children: list[subprocess.Popen[bytes]] = []
     try:

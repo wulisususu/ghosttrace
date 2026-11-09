@@ -20,6 +20,10 @@ x-hardening: &hardening
   tmpfs:
     - /tmp:rw,noexec,nosuid,size=64m
   pids_limit: 256
+  # Fork-bomb guard that still works where the kernel lacks the cgroup pids controller
+  # (pids_limit is then discarded by Docker). Shared with the sandboxes: same uid 10001.
+  ulimits:
+    nproc: 512
   mem_limit: 768m
   cpus: 1.0
 
@@ -44,7 +48,7 @@ x-target-env: &target-env
 
 services:
   lab-db:
-    image: postgres:16.4-alpine
+    image: postgres:16.4-alpine@sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c
     environment:
       POSTGRES_DB: support
       POSTGRES_USER: support
