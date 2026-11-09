@@ -553,5 +553,9 @@ Evidence-based log. Test counts come from actual runs in this environment
   - 迟到结果不回退状态；
   - reconcile 重排与放弃。
   - 改写 `test_fault_lab_experiments`。
-- 本地 LF 克隆上相关 7 个测试文件 62 项 PASS；ruff、mypy（150 文件）、台账 PASS；前端 typecheck 与 23 项测试 PASS。真实 Lab 主机上 NOT_RUN（见下）。
-- 仍未做：GT-F001 5/5、RL-13 失败路径、GT-F002/F003、RL-04/05/12、RL-15 的审批与应用（需重跑）、Saga 在 Lab 主机上的真实注入/恢复。
+- 本地 LF 克隆上相关 7 个测试文件 62 项 PASS；ruff、mypy（150 文件）、台账 PASS；前端 typecheck 与 23 项测试 PASS；远端 CI（`f3966a9`）PASS。
+- Lab 主机（EC2，`f3966a9`，迁移 0004 退出码 0），真实 Runner，签名核验通过：
+  - GT-F001：POST 后 HEAD 未变（`requested`）；worker 提交带 trailer 的故障提交 `00f18c9` → `preparing` → `running`，线上探针 500；恢复请求 `restore_requested` → 恢复提交 `e6c21e0`（trailer `restore`，树等于 baseline）→ `restored`、`restore_verified=true`，探针 200。
+  - GT-F004（不用 Git）：同一状态链，无 Git 提交，`restored`、`restore_verified=true`。
+  - 崩溃恢复路径只在集成测试中验证，未在主机上制造崩溃。
+- 仍未做：GT-F001 5/5、RL-13 失败路径、GT-F002/F003、RL-04/05/12、RL-15 的审批与应用（需重跑）。

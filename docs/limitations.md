@@ -104,8 +104,9 @@ Tracked with acceptance commands in [plan/remote-lab-pending.md](plan/remote-lab
   crash. Remaining gap: the two sagas do not share a per-repository lock. Each
   commits only when HEAD is exactly what it expects and otherwise stops in
   `needs_attention`/`failed`; a restore no longer overwrites commits it did not
-  make, so it may need a person to resolve the lab repository first. The saga
-  has been tested with the simulated runner only; not yet run on the lab host.
+  make, so it may need a person to resolve the lab repository first. Crash
+  recovery is tested in the integration suite; on the lab host only the normal
+  path ran (GT-F001 and GT-F004 inject/restore, 2026-11-09).
 - **Real Docker runner.** The lab database's writable tmpfs, the `pg_isready` /
   API readiness gates, exit-code checks and cleanup are verified against a
   recorded `docker` stand-in only; behaviour on a real daemon is RL-06/RL-08
