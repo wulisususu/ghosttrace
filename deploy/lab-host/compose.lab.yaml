@@ -44,6 +44,9 @@ x-target-env: &target-env
   # 1 when the lab-host probe (compose.probe.yaml) owns instance identity; the targets then wait for
   # the identity it observed for their own container (vendored LayerTrace wait_for_identity).
   SUPPORT_IDENTITY_FROM_PROBE: ${SUPPORT_IDENTITY_FROM_PROBE:-0}
+  # The root filesystem is read-only; the agent's task-event spool lives on the /tmp tmpfs
+  # (the default ./var under /app is not writable; found on the first real run).
+  SUPPORT_WORKLOAD_STATE_DIR: /tmp/support-workload
   LAYERTRACE_IDENTITY_FILE: /identity/services.json
 
 services:
