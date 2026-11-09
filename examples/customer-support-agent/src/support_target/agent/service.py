@@ -46,7 +46,19 @@ from support_target.common.telemetry import (
 from support_target.config import TargetSettings, get_target_settings
 
 SERVICE = "support-agent"
-REPO_ROOT = Path(__file__).resolve().parents[5]
+
+
+def _default_policy_path() -> Path:
+    """``<GhostTrace repo>/policies/tools.yaml`` when running from a source checkout.
+
+    Lab images install the package under ``/app/src`` (no repository around it) and set
+    ``SUPPORT_POLICY_FILE`` instead, so this is only consulted when that setting is empty.
+    """
+
+    parents = Path(__file__).resolve().parents
+    if len(parents) <= 5:
+        raise RuntimeError("SUPPORT_POLICY_FILE is not set and no GhostTrace checkout surrounds this package")
+    return parents[5] / "policies" / "tools.yaml"
 
 
 class ChatIn(BaseModel):
@@ -91,7 +103,7 @@ class SupportAgentRuntime:
             service=SERVICE,
             instance_id=settings.service_instance_id or service_instance_id(SERVICE),
         )
-        policy_path = Path(settings.policy_file) if settings.policy_file else REPO_ROOT / "policies" / "tools.yaml"
+        policy_path = Path(settings.policy_file) if settings.policy_file else _default_policy_path()
         self.policy = PolicySet(policy_path)
         self.security = security or AegisSecurityProvider(self.policy)
         self.sink = EventDecisionSink(self.events)
