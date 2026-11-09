@@ -319,6 +319,19 @@
       },
       "CompleteIn": {
         "properties": {
+          "attestation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "signed evidence manifest; required for real results (ADR-0015)",
+            "title": "Attestation"
+          },
           "lease_token": {
             "maxLength": 64,
             "minLength": 8,
@@ -686,6 +699,54 @@
           }
         },
         "title": "DiagnosisRequest",
+        "type": "object"
+      },
+      "EnrollChallengeIn": {
+        "properties": {
+          "name": {
+            "maxLength": 128,
+            "minLength": 3,
+            "pattern": "^[a-z0-9][a-z0-9\\-\\.]*$",
+            "title": "Name",
+            "type": "string"
+          },
+          "registration_secret": {
+            "maxLength": 512,
+            "minLength": 16,
+            "title": "Registration Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "registration_secret",
+          "name"
+        ],
+        "title": "EnrollChallengeIn",
+        "type": "object"
+      },
+      "EnrollChallengeOut": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "nonce": {
+            "title": "Nonce",
+            "type": "string"
+          },
+          "runner_id": {
+            "format": "uuid",
+            "title": "Runner Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "runner_id",
+          "nonce",
+          "expires_at"
+        ],
+        "title": "EnrollChallengeOut",
         "type": "object"
       },
       "EvidenceOut": {
@@ -1564,6 +1625,181 @@
         "title": "JobOut",
         "type": "object"
       },
+      "LabApplyOut": {
+        "properties": {
+          "acceptance": {
+            "additionalProperties": true,
+            "description": "per-stage acceptance evidence and recovery report (ADR-0014)",
+            "title": "Acceptance",
+            "type": "object"
+          },
+          "actor_id": {
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "applied_commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied Commit"
+          },
+          "approval_id": {
+            "format": "uuid",
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "attention_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attention From"
+          },
+          "baseline_sha": {
+            "title": "Baseline Sha",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lab": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "live lab HEAD compared with the recorded state",
+            "title": "Lab"
+          },
+          "last_error": {
+            "additionalProperties": true,
+            "title": "Last Error",
+            "type": "object"
+          },
+          "patch_digest": {
+            "title": "Patch Digest",
+            "type": "string"
+          },
+          "patch_id": {
+            "format": "uuid",
+            "title": "Patch Id",
+            "type": "string"
+          },
+          "rollback_commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rollback Commit"
+          },
+          "row_version": {
+            "title": "Row Version",
+            "type": "integer"
+          },
+          "runner_job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runner Job Id"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "step_attempts": {
+            "title": "Step Attempts",
+            "type": "integer"
+          },
+          "step_job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Job Id"
+          },
+          "steps_scheduled": {
+            "title": "Steps Scheduled",
+            "type": "integer"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "patch_id",
+          "approval_id",
+          "target_id",
+          "actor_id",
+          "baseline_sha",
+          "patch_digest",
+          "status",
+          "attention_from",
+          "applied_commit",
+          "rollback_commit",
+          "runner_job_id",
+          "step_job_id",
+          "step_attempts",
+          "steps_scheduled",
+          "last_error",
+          "history",
+          "row_version",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "LabApplyOut",
+        "type": "object"
+      },
       "LeaseIn": {
         "properties": {
           "lease_token": {
@@ -2229,6 +2465,75 @@
         "title": "ProbeRegistrationResult",
         "type": "object"
       },
+      "ProvisionIn": {
+        "properties": {
+          "allowed_targets": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Allowed Targets",
+            "type": "array"
+          },
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Capabilities",
+            "type": "array"
+          },
+          "executor_kind": {
+            "pattern": "^(docker|simulated)$",
+            "title": "Executor Kind",
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "object"
+          },
+          "max_concurrency": {
+            "default": 1,
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Max Concurrency",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 3,
+            "pattern": "^[a-z0-9][a-z0-9\\-\\.]*$",
+            "title": "Name",
+            "type": "string"
+          },
+          "public_key": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "minLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ed25519 node public key (PEM or base64 of the raw 32 bytes)",
+            "title": "Public Key"
+          }
+        },
+        "required": [
+          "name",
+          "executor_kind",
+          "capabilities"
+        ],
+        "title": "ProvisionIn",
+        "type": "object"
+      },
       "ReassociateIn": {
         "properties": {
           "external_id": {
@@ -2325,11 +2630,37 @@
             "title": "Name",
             "type": "string"
           },
+          "nonce": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nonce"
+          },
           "registration_secret": {
             "maxLength": 512,
             "minLength": 16,
             "title": "Registration Secret",
             "type": "string"
+          },
+          "signature": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signature"
           },
           "version": {
             "maxLength": 64,
@@ -2618,6 +2949,17 @@
             "title": "Id",
             "type": "string"
           },
+          "key_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Fingerprint"
+          },
           "labels": {
             "additionalProperties": true,
             "title": "Labels",
@@ -2642,6 +2984,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "provisioned_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provisioned By"
           },
           "registered_at": {
             "format": "date-time",
@@ -5219,6 +5572,103 @@
         ]
       }
     },
+    "/api/v1/lab-applies/{apply_id}": {
+      "get": {
+        "operationId": "get_lab_apply_api_v1_lab_applies__apply_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "apply_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Apply Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabApplyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Lab Apply",
+        "tags": [
+          "approvals"
+        ]
+      }
+    },
+    "/api/v1/lab-applies/{apply_id}/reconcile": {
+      "post": {
+        "description": "Re-drive an apply out of needs_attention after the lab repository was fixed by hand.",
+        "operationId": "reconcile_lab_apply_api_v1_lab_applies__apply_id__reconcile_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "apply_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Apply Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabApplyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reconcile Lab Apply",
+        "tags": [
+          "approvals"
+        ]
+      }
+    },
     "/api/v1/lab/experiments": {
       "get": {
         "operationId": "list_experiments_api_v1_lab_experiments_get",
@@ -5737,6 +6187,58 @@
           }
         ],
         "summary": "Decide",
+        "tags": [
+          "approvals"
+        ]
+      }
+    },
+    "/api/v1/patches/{patch_id}/lab-applies": {
+      "get": {
+        "operationId": "list_lab_applies_api_v1_patches__patch_id__lab_applies_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Patch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LabApplyOut"
+                  },
+                  "title": "Response List Lab Applies Api V1 Patches  Patch Id  Lab Applies Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Lab Applies",
         "tags": [
           "approvals"
         ]
@@ -6669,6 +7171,92 @@
           }
         ],
         "summary": "List Runners",
+        "tags": [
+          "runners"
+        ]
+      },
+      "post": {
+        "description": "Admin pre-registration of a runner, its targets and its pinned node key (ADR-0015).",
+        "operationId": "provision_api_v1_runners_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProvisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Provision",
+        "tags": [
+          "runners"
+        ]
+      }
+    },
+    "/api/v1/runners/enroll-challenge": {
+      "post": {
+        "operationId": "enroll_challenge_api_v1_runners_enroll_challenge_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollChallengeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollChallengeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enroll Challenge",
         "tags": [
           "runners"
         ]

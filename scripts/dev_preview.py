@@ -166,6 +166,7 @@ def main() -> None:
         "GHOSTTRACE_TOKENS": f"admin:viewer|operator|approver|admin:{ADMIN_TOKEN},ingest:ingest:{INGEST_TOKEN}",
         "GHOSTTRACE_SESSION_SECRET": _local_secret("session") + _local_secret("session-2"),
         "RUNNER_REGISTRATION_SECRET": _local_secret("runner-registration"),
+        "RUNNER_ALLOW_SIMULATED_SELF_REGISTRATION": "true",  # local preview drives a simulated runner
         "LAB_REPO_PATH": str(STATE / "lab" / "target-repo"), "MODEL_PROVIDER": "none",
         "GHOSTTRACE_ARTIFACT_ROOT": str(STATE / "artifacts"), "GHOSTTRACE_WORKTREE_ROOT": str(STATE / "worktrees"),
     })

@@ -44,3 +44,15 @@ async def run_patch_generation(session: AsyncSession, job: Job) -> dict[str, Any
         raise PermanentJobError(exc.code, str(exc)) from exc
     return {"patch_id": str(patch.id), "status": patch.status, "version": patch.version,
             "violations": patch.risk.get("violations", [])}
+
+
+@handler("lab.apply.advance")
+async def run_lab_apply_step(session: AsyncSession, job: Job) -> dict[str, Any]:
+    """Outbox consumer of the apply-to-lab saga (ADR-0013)."""
+
+    from ghosttrace.approval.lab_apply import LabApplyError, run_step_job
+
+    try:
+        return await run_step_job(session, job)
+    except LabApplyError as exc:
+        raise PermanentJobError(exc.code, str(exc)) from exc

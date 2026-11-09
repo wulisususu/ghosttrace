@@ -14,7 +14,15 @@ import json
 from typing import Any
 
 from ghosttrace.runner.executors.base import ClaimedJob, ExecutionContext
-from ghosttrace.runner.protocol import EnvironmentReport, RunnerResult, RunOutcome, TestRunReport
+from ghosttrace.runner.protocol import (
+    ACCEPTANCE_STAGES,
+    EnvironmentReport,
+    LabAcceptanceReport,
+    RunnerResult,
+    RunOutcome,
+    StageReport,
+    TestRunReport,
+)
 
 
 class FakeLabExecutor:
@@ -81,8 +89,22 @@ class FakeLabExecutor:
                                          failed=1 if mode == "regression_fails" else 0, errors=0, skipped=0,
                                          duration_ms=120),
             )
-        if job.kind in ("lab.inject_fault", "lab.restore_fault", "lab.apply_patch", "lab.health_check"):
+        if job.kind == "lab.apply_patch":
+            # The three acceptance stages are walked so the protocol is exercised; nothing was deployed,
+            # and the control plane never turns a simulated apply into business_recovered.
+            stages: list[StageReport] = []
+            for s in ACCEPTANCE_STAGES:
+                stages.append(StageReport(stage=s, ok=mode != f"{s}_fails", detail={"simulated": True}))
+                if not stages[-1].ok:
+                    break
+            report = LabAcceptanceReport(service=p["service"], commit=p["applied_commit"], stages=stages)
+            failed = report.failed_stage()
+            return RunnerResult(execution_mode="simulated", status="failed" if failed else "succeeded",
+                                acceptance=report, lab={"action": job.kind, "simulated": True,
+                                                        "commit": p["applied_commit"]},
+                                error={"code": f"{failed}_failed", "stage": failed} if failed else None)
+        if job.kind in ("lab.inject_fault", "lab.restore_fault", "lab.health_check"):
             return RunnerResult(execution_mode="simulated", status="succeeded",
                                 lab={"action": job.kind, "simulated": True, "restore_verified": job.kind == "lab.restore_fault",
-                                     "healthy": True, "commit": p.get("lab_commit") or p.get("applied_commit")})
+                                     "healthy": True, "commit": p.get("lab_commit")})
         return RunnerResult(execution_mode="simulated", status="failed", error={"code": "unsupported_kind"})

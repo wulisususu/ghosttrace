@@ -48,7 +48,7 @@ AI Aegis `ai-aegis==1.0.3` (= `f95d5b86afdd4be1ecfad9ad57442439eb815098`).
 | A5 | `aegis.core.modes.local.local_analyzer` + community rules | dependency | `security/aegis.py` | `test_aegis_provider.py`, `test_gt_f004_injection.py` | dependency-tested |
 | A6 | `sdks/aegis-sdk-langgraph/_core.py` (vendored byte-identical) + Aegis `runtime_pipeline` route | vendored + route served by `security/aegis_engine.py` | `security/sidecar.py` | `tests/integration/test_aegis_sidecar.py` (real uvicorn HTTP) | vendored-tested |
 | A7 | `custom_tools._compute_audit_row_hash`, chain verify | adapted | `audit/chain.py` | `test_incident_detection.py::test_workflow_transition_cas_and_audit_chain` | adapted-tested |
-| A8 | `jit_access` grants | adapted | `approval/service.py` (bounded single-use approvals bound to digest/version/target/baseline; status transitions only, never deleted) | `tests/integration/test_approval_and_lab.py` | adapted-tested |
+| A8 | `jit_access` grants | adapted | `approval/service.py` (bounded single-use approvals bound to digest/version/target/baseline; status transitions only, never deleted). The apply saga that consumes an approval (`approval/lab_apply.py`, ADR-0013) is original | `tests/integration/test_approval_and_lab.py`, `tests/integration/test_lab_apply_saga.py` | adapted-tested |
 | A9 | `skill_scanner.SkillScannerService` | dependency | `repair/risk.py` (scans the patched worktree; introduced findings ≥ high block the patch) | `tests/integration/test_repro_and_patch.py` (clean patch, shell/code-exec patch blocked) | dependency-tested |
 | A10 | `aegis.utils.security` | dependency | `ingestion/redact.py` (mask_sensitive_value), `security/source_scope.py` (secure_path_join inside the single source-scope policy used by `diagnosis/engine.py`, `rca/context.py`, `rca/validator.py` and `repair/`) | `test_redaction.py`, `test_source_scope.py`, `test_diagnosis.py`, `test_diff_policy.py`, `test_repro_and_patch.py` | dependency-tested |
 | A11 | `aegis.app.services.siem_ocsf` (OCSF 1.3.0 encoder) | dependency (P1) | `security/ocsf.py` → `GET /api/v1/security/events/export` (class 1007, `minimal`/`standard` tiers, `raw_data` null) | `tests/integration/test_ocsf_export.py` | dependency-tested |
@@ -67,6 +67,7 @@ reclassified to move either number; both are recorded.
 | M13 | 61.0 % | 71.1 % | the HTTP API layer (≈2.1 k original lines, routers/serialisation for the console) is outside the §2.3 enumeration and pulls the whole-tree share below the 65–75 % band. The rules' primary measure is the capability list (§3 vs §4); which code-line scope applies is for the rules owner to confirm. |
 | M14 | 61.1 % | 71.1 % | retention (L18) added |
 | M14+ | 63.4 % | 72.2 % | probe API (L15, adapted), `unresolved.py` / `probe_service.py` (vendored), OCSF export (A11). Ported upstream tests: 143. |
+| P1-03…P1-05 | 59.7 % | 67.6 % | review fixes are original code: apply-to-lab saga (ADR-0013), staged lab acceptance (ADR-0014), runner node identity and signed evidence manifests (`runner/attestation.py`, ADR-0015; Ed25519 via `cryptography`, no upstream equivalent). The Docker executor's acceptance stages extend the LayerTrace-adapted `executors/docker.py`. |
 
 Per-milestone notes are in `docs/plan/development-progress.md`.
 

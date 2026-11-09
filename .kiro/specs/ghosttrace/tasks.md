@@ -1,32 +1,235 @@
-# GhostTrace tasks
+# Implementation Plan — GhostTrace
 
-Task status and evidence are tracked in `docs/plan/development-progress.md`
-(milestones M0–M14 of the continuous-development brief) and the original plan
-in `docs/plan/implementation-plan.zh-CN.md`. This file lists the milestone
-checklist for Kiro iterations.
+> **Provenance of this spec.** Reconstructed on 2026-11-09 in a Kiro session from
+> the git history. Tasks are listed in the order they were committed; each
+> names its commit. Tasks up to `732bb2e` were implemented with Claude Code
+> before this spec existed; `fa3e29a`, `ee5f49f` and the P1-03 work were done in
+> Kiro sessions (see `docs/kiro-usage.md`).
+>
+> **Status rules.** `[x]` = the code and its Docker-free tests are in the named
+> commit; the test count is the one recorded in that commit or in
+> `docs/plan/development-progress.md` (Linux, Python 3.12, PostgreSQL 16 via
+> pgserver), not re-run for this spec. `[ ]` = open, NOT_RUN or BLOCKED. A
+> checked box never covers behaviour that needs a Docker host or a real model;
+> those are separate unchecked tasks (RL-xx in `docs/plan/remote-lab-pending.md`).
 
-A checked box means the milestone's code and Docker-free tests exist; it was
-implemented with Claude Code, **not Kiro** (see `docs/kiro-usage.md`). Items that
-need a Docker lab host or a real model are tracked as NOT_RUN / BLOCKED in
-`docs/plan/remote-lab-pending.md` and are not covered by a checked box.
+## M0 — Engineering base and upstream vendoring
 
-- [x] M0 Engineering base, vendoring, ADRs
-- [x] M1 Customer Support Agent target (real model: BLOCKED, RL-03)
-- [x] M2 Telemetry ingestion
-- [x] M3 LayerTrace integration (live adapter against a running LayerTrace: NOT_RUN, RL-04)
-- [x] M4 AI Aegis security integration (sidecar container: NOT_RUN, RL-05)
-- [x] M5 Incident center
-- [x] M6 Rule diagnosis engine
-- [x] M7 AI root cause analysis (real model: BLOCKED)
-- [x] M8 Fault reproduction (real sandbox: NOT_RUN, RL-06)
-- [x] M9 AI patch generation (real model: BLOCKED)
-- [x] M10 Sandbox verification engine (real sandbox: NOT_RUN, RL-06)
-- [x] M11 Remote lab runner (Docker executor execution: NOT_RUN, RL-06/07)
-- [x] M12 Approval and apply (real lab apply: NOT_RUN, RL-07)
-- [x] M13 Web console
-- [x] M14 Integration, tests, delivery (images/compose never built: NOT_RUN, RL-02; sandbox escape tests: NOT_RUN, RL-08)
-- [x] M14+ Lab-host probe API + task interruption + identity confirmation + OCSF export (probe on a Docker host: NOT_RUN, RL-12)
+- [x] 1. Vendor LayerTrace and set up the workspace
+  - [x] 1.1 Import LayerTrace sources and upstream unit tests verbatim (`1f163e8`, `6fd1862`; LayerTrace `2c50073`)
+    - _Requirements: 17.1_
+  - [x] 1.2 Adapt imports, provenance headers and shims mechanically with `scripts/vendor_layertrace.py` (`d8e82fc`; 119 upstream tests pass)
+    - _Requirements: 17.1, 17.2_
+  - [x] 1.3 uv workspace (engine + support target), `uv.lock`, `ai-aegis==1.0.3`, settings with LayerTrace-compatible thresholds, portable DB models (`2597f07`)
+    - _Requirements: 17.1_
+  - [x] 1.4 Alembic `0001` generated on real PostgreSQL, PG/SQLite migration tests, ADR-0001…0010, LICENSE / NOTICE / THIRD_PARTY_NOTICES, Makefile, CI, `.kiro` starter, reuse ledger and secret scan (`f7fd655`; 119 + 3 tests)
+    - _Requirements: 17.2, 17.5_
 
-Open follow-ups for Kiro sessions: execute `docs/plan/remote-lab-pending.md`
-RL-01…RL-12 on a lab host; connect a real model (RL-03); decide the reuse-ratio
-scope and proposed ledger additions L19/L20 and ADR-0011/0012 with the rules owner.
+## M1 — Customer Support Agent target
+
+- [x] 2. Build the lab target (`3547ab1`; 18 target tests, suite 140)
+  - [x] 2.1 Order API with ownership checks, refund intents + confirmation token, idempotency, simulated refunds; schema migrations and idempotent seed
+  - [x] 2.2 Order MCP server (MCP SDK 2.x) with injected trace context and customer identity; `export_customer_data` sentinel tool
+  - [x] 2.3 LangGraph agent with `ToolGuardMiddleware`, OTel across services, LayerTrace task events, `model_unavailable` degradation
+  - [x] 2.4 AI Aegis security provider and `policies/tools.yaml` pulled forward from M4
+    - _Requirements: 11.1, 11.2, 11.3_
+- [ ] 2.5 Run the agent against a real OpenAI-compatible model — BLOCKED (no endpoint, RL-03)
+  - _Requirements: 6.1_
+
+## M2 — Telemetry ingestion, API core, incident core
+
+- [x] 3. Ingestion and API core (`242bcb9`; suite 152)
+  - [x] 3.1 OTLP/HTTP (protobuf, JSON, gzip) → LayerTrace event contract; `/events:batch` and `/telemetry/events` through vendored `ingest_batch` and `apply_task_events`
+    - _Requirements: 2.1, 2.2, 2.4, 2.6_
+  - [x] 3.2 Two-stage redaction (LayerTrace `redact_attributes` + AI Aegis `mask_sensitive_value`), file/line kept
+    - _Requirements: 2.3_
+  - [x] 3.3 Topology auto-registration, observed `depends_on`, source freshness and data gaps
+    - _Requirements: 3.1, 3.2_
+  - [x] 3.4 API core: error body, role auth adapted from LayerTrace, sessions + CSRF, idempotency, request ids, rate and body limits
+    - _Requirements: 14.1, 14.2, 14.3, 14.4_
+  - [x] 3.5 Incident detection on LayerTrace `process_event_alerts` with R10–R14 types, trace correlation, workflow CAS + transitions, audit hash chain with verifier
+    - _Requirements: 4.1, 4.2, 4.3, 4.4, 16.1, 16.2_
+
+## M3 — LayerTrace integration and rule diagnosis
+
+- [x] 4. Diagnosis core (`7a19d43`; suite 164)
+  - [x] 4.1 Vendored `build_context`, `generate_revision`, `rule_loader`, R0–R4, `effective_topology`, `persist_event_evidence` on GhostTrace data
+    - _Requirements: 5.1, 5.2, 5.4_
+  - [x] 4.2 Rules R10–R14 (YAML on the unmodified LayerTrace schema, evaluators on its interface); assessment, hypotheses, authorized code location
+    - _Requirements: 5.3, 5.5, 5.7_
+  - [x] 4.3 LayerTrace live adapter validated with LayerTrace's response models; `POST /integrations/layertrace/sync`
+  - [x] 4.4 Lease job queue (`SKIP LOCKED`), worker, `POST /incidents/{id}/diagnoses` (202), lab repository and GT-F001 fault patch; GT-F001 diagnosis points at the exact faulty line
+    - _Requirements: 14.5_
+- [ ] 4.5 Connect the adapter to a running LayerTrace control plane — NOT_RUN (RL-04)
+
+## M4 — AI Aegis security integration
+
+- [x] 5. Security boundary (`985f6e9`, `3b1d605`, `88f9809`; suite 187)
+  - [x] 5.1 Vendor the AI Aegis SDK shared core byte-identical with provenance header
+  - [x] 5.2 In-process provider (pre-tool pipeline, permission engine, Guardian, community rules), injection fusion rule, fail-closed degrade
+    - _Requirements: 11.1, 11.3, 11.4_
+  - [x] 5.3 Sidecar provider against AI Aegis' real `runtime_pipeline` route over real HTTP; unreachable → fail closed; upstream vocabulary mismatch documented
+    - _Requirements: 11.5_
+  - [x] 5.4 R13 loop detection with the AI Aegis immune matcher; `security/decide`, `security/scan` APIs; GT-F004 3 injected + 3 benign, export executed 0 times (sentinel)
+    - _Requirements: 11.2, 11.4, 11.6_
+- [ ] 5.5 Run the AI Aegis sidecar as a container (`AEGIS_MODE=sidecar`) — NOT_RUN (RL-05)
+
+## M5–M6 — Incident center and rule coverage
+
+- [x] 6. Severity, GT-F003 and per-rule diagnoses (`2e95810`; suite 192)
+  - [x] 6.1 Severity changes with CAS and audit
+  - [x] 6.2 GT-F003 service-layer HTTP 503 via an expiring lab fault file (adapted from LayerTrace's tool-server `active_fault`)
+  - [x] 6.3 End-to-end diagnosis tests for R11, R12 (never a code bug), R13, R14 (`executed=false`)
+    - _Requirements: 5.6, 11.6_
+
+## M7 — LLM-assisted RCA
+
+- [x] 7. RCA with deterministic validation (`9c19ea8`; suite 197, fake OpenAI-compatible endpoint)
+  - [x] 7.1 Provider profiles, `MODEL_SEND_EXTERNAL`, timeouts, retries, token and daily cost budgets, usage rows without content
+    - _Requirements: 6.1, 6.5_
+  - [x] 7.2 Redacted, delimited context with authorized snippets; validator for evidence ids, paths, lines, category; fusion keeps rules authoritative
+    - _Requirements: 6.2, 6.3, 6.4_
+- [ ] 7.3 RCA against a real model — BLOCKED (RL-03)
+
+## M8–M9 — Reproduction and patch generation
+
+- [x] 8. Fault catalogue and reproduction (`32d0885`; suite 216)
+  - [x] 8.1 GT-F001…F004, F006 packages; `expected.yaml` oracle excluded from the lab repo; frozen regression suite
+    - _Requirements: 7.5_
+  - [x] 8.2 Runner protocol (typed, no shell), manifests, fault samples, result classification; simulated runs never prove anything
+    - _Requirements: 7.1, 7.3, 12.2_
+- [x] 9. Patch generation (`32d0885`)
+  - [x] 9.1 Strict unified-diff parser and policy, throwaway worktrees with `git apply --check`
+    - _Requirements: 8.1, 8.2, 8.5_
+  - [x] 9.2 AI Aegis skill-scanner risk on introduced code; LLM generation with validator-feedback retries; manual patches through the same gates
+    - _Requirements: 8.6, 8.7, 8.8_
+- [ ] 9.3 LLM patch generation against a real model — BLOCKED (RL-03)
+
+## M10–M11 — Verification engine and remote runner
+
+- [x] 10. Verification (`764aecb`; suite 229)
+  - [x] 10.1 Dual-track jobs, pure `verdict()`, `verified` only for real PASSED (DB CHECK); workflow moves
+    - _Requirements: 9.1, 9.4, 9.5_
+- [x] 11. Remote runner (`764aecb`)
+  - [x] 11.1 Registration secret → scoped hashed credential (expiry, rotation, revoke); claim with capability / target / concurrency checks; leases, cancel, idempotent completion, redacted artifacts, lab-repo bundles, offline sweep
+    - _Requirements: 12.1, 12.2, 12.3_
+  - [x] 11.2 Runner agent (reconnect with back-off, lease-loss abandonment); `FakeLabExecutor`; `DockerLabExecutor` argument builders unit-tested
+    - _Requirements: 12.4_
+- [ ] 11.3 Docker runner: GT-F001 reproduction 3/3, verification before-fail / after-pass / regression, GT-F001 5/5 — NOT_RUN (RL-06)
+  - _Requirements: 7.1, 9.1, 9.2_
+
+## M12 — Approval, apply to lab, Fault Lab
+
+- [x] 12. Approval and apply (`51afcb8`; suite 237)
+  - [x] 12.1 Approvals adapted from AI Aegis JIT: bounded, single-use, bound to digest / version / target / baseline / verification; separation of duties; real verified verification required
+    - _Requirements: 10.1, 10.2, 10.6_
+  - [x] 12.2 Apply-to-lab consumes once, revokes on baseline drift, commits to the lab repo, dispatches `lab.apply_patch`; failure rolls back; resolution after apply + LayerTrace recovery gate
+    - _Requirements: 10.3, 10.5, 4.6_
+- [x] 13. Fault Lab experiments adapted from LayerTrace's scenario executor: per-scenario TTL, one live experiment per target, watchdog, `restore_failed` (`51afcb8`)
+  - _Requirements: 13.2, 13.3, 13.4_
+- [ ] 13.1 Lab operations on labelled containers (inject / restore GT-F001…F004, apply-to-lab, health); GT-F002/F003 ≥3 each — NOT_RUN (RL-07)
+  - _Requirements: 13.1, 10.5_
+
+## M13 — Web console, overview API, CLI
+
+- [x] 14. Console and CLI (`3790168`; backend 241, frontend 14)
+  - [x] 14.1 React + TypeScript console on generated OpenAPI types, all PRD FR-10 pages, loading / empty / error states, two-step confirmation, `SIMULATED` badges
+    - _Requirements: 15.1, 15.2, 15.3_
+  - [x] 14.2 `GET /overview` and cross-incident lists; `ghosttrace` CLI (lab commands print NOT_RUN, exit 2); `scripts/dev_preview.py`; ledger `--scope core`
+    - _Requirements: 17.2, 17.4_
+
+## M14 — Deploy files, retention, scans, docs
+
+- [x] 15. Delivery (`2e7b2f5`; backend 250, frontend 14)
+  - [x] 15.1 Control-plane Dockerfile / compose (API on 127.0.0.1, no Docker socket), lab-host base image, lab compose with `ghosttrace.lab=true`, runner systemd unit, sandbox escape suite + dry run — authored only
+  - [x] 15.2 LayerTrace `retention.py` adapted with its upstream test; ADR-0011
+    - _Requirements: 16.3_
+  - [x] 15.3 Dependency upgrades from `pip-audit` / `pnpm audit` findings; secret scan 0 findings; CI `dependency-audit` job
+    - _Requirements: 17.5_
+  - [x] 15.4 README (EN / 中文), architecture, limitations, API docs, runbooks, ledger, remote-lab pending list, delivery report
+    - _Requirements: 17.3_
+- [ ] 15.5 Build and start control plane and lab stack images — NOT_RUN (RL-02)
+- [ ] 15.6 Sandbox escape tests on the production sandbox flags — NOT_RUN (RL-08)
+- [ ] 15.7 Pin base images by digest — NOT_RUN (RL-09)
+- [ ] 15.8 Rootless Docker for the runner, read-only root compatibility, systemd hardening vs rootless socket — NOT_RUN (RL-01, RL-10, RL-11)
+
+## M14+ — Probe, task interruption, identity, OCSF
+
+- [x] 16. Lab-host probe integration (`3fdc818`, `098edc9`, `14b3066`; backend 289, frontend 15, upstream tests 143)
+  - [x] 16.1 Vendor `inventory/unresolved.py` and `probe_service.py` (verbatim, then adapted); adapt `api/probes.py`; identity authority switch (ADR-0012)
+    - _Requirements: 3.3_
+  - [x] 16.2 Wire LayerTrace `task_interruption` after projection; reprocess late-resolved events
+    - _Requirements: 3.5_
+  - [x] 16.3 Unresolved-identity API and console card (operator, idempotent, audited)
+    - _Requirements: 3.4_
+  - [x] 16.4 OCSF 1.3.0 export through AI Aegis `siem_ocsf`
+    - _Requirements: 11.7_
+- [ ] 16.5 Probe against a real Docker daemon — NOT_RUN (RL-12)
+
+## Console redesign
+
+- [x] 17. "Lab Report" design system, bilingual EN / 中文 (`2dfe745`, `9de3d99`; frontend 23; browser check at 1440 and 375 px)
+  - _Requirements: 15.4, 15.5_
+- [ ] 17.1 Playwright layout tests at 1280×800 / 1440×900 / 1920×1080 / mobile (PRD NFR-09) — not implemented
+- [ ] 17.2 Audit login and report export (PRD FR-11) — not implemented
+  - _Requirements: 16.1_
+
+## Review fixes
+
+- [x] 18. Sandbox mount policy: normalised deny list + allow-listed roots; remote CI PASS on run 42493717252 (`d8cd894`, `03367b5`; 309 tests)
+  - _Requirements: 12.5_
+- [x] 19. P0 — verification verdict fails closed on missing evidence; reproduction requires exact runs and environment proof; remote CI PASS on run 42496716297 (`c6c1cea`; 318 tests)
+  - _Requirements: 9.2, 9.3, 7.3_
+- [x] 20. P1 — sessions bound to one credential id; duplicate actor ids and reused secrets refused; remote CI PASS on run 42497436888 (`30aecb0`; 336 tests)
+  - _Requirements: 14.2_
+- [x] 21. Review batch (`732bb2e`; 392 tests recorded locally, remote CI result not recorded)
+  - [x] 21.1 P0 — per-job PostgreSQL on a capped non-root tmpfs, TCP `pg_isready` gate before seeding
+    - _Requirements: 12.6_
+  - [x] 21.2 P1 — exit codes checked for every docker / git step, partial stacks removed, API readiness gate, unique network names
+    - _Requirements: 12.6_
+  - [x] 21.3 P1 — POST replays carry the exact JSON body from the fault scenario or are refused
+    - _Requirements: 7.2_
+  - [x] 21.4 P1 — whole-segment diff allowlist; P1 — signatures match route and top frame file; patched replays failing differently are FAILED
+    - _Requirements: 8.3, 7.4, 9.2_
+  - [x] 21.5 P2 — job workdirs, worktrees, bundles and per-patch images cleaned; body limit on received bytes
+    - _Requirements: 12.7, 14.4_
+- [x] 22. P1-02 — one source-scope policy (`security/source_scope.py`) for diagnosis, RCA, hypothesis validation, patch context, diff policy and target registration (`fa3e29a`; `tests/unit/test_source_scope.py`; remote CI PASS on run 42507934283 for `ee5f49f`)
+  - _Requirements: 8.3, 8.4, 1.2_
+- [x] 23. P1-01 — patch rejection revokes active approvals in the same transaction; apply-to-lab locks the patch and requires `approved_for_lab`; rejection after dispatch refused (`ee5f49f`; 3 new integration tests in `tests/integration/test_approval_and_lab.py`; ruff and mypy clean)
+  - _Requirements: 10.3, 10.4_
+- [x] 23.1 Run the P1-01 integration tests — remote CI PASS on run 42507934283 (420 passed, Linux); on Windows they pass only after task 24.1
+- [x] 24. P1-03 — apply-to-lab as a recoverable saga with an outbox job (ADR-0013; Kiro session, uncommitted at time of writing)
+  - [x] 24.1 `LabRepo`: byte-exact stdin to `git apply`, `core.autocrlf=false`, commit trailers, inspection helpers
+  - [x] 24.2 `lab_applies` table (migration `0002`); request transaction records intent + first worker step only
+  - [x] 24.3 Worker steps commit / dispatch / rollback under a row lock, each inspecting the lab HEAD first (adopt own commit, abort on drift, `needs_attention` otherwise); runner result hook database-only
+  - [x] 24.4 Reconciliation sweep with a per-step attempt limit; `GET /lab-applies/{id}` consistency check; `POST /lab-applies/{id}/reconcile`
+  - [x] 24.5 `tests/integration/test_lab_apply_saga.py` (9 tests: failed request, happy path, crash after commit, crash after dispatch, interrupted `git apply`, foreign change, drift, moved history, rollback crash, reconcile limit)
+    - _Requirements: 10.7, 10.8, 10.9, 10.10_
+  - [x] 24.6 OTLP timestamps floored to microseconds exactly (float rounding could put a span 1 µs after a same-tick native event; seen on a host with a 0.3 ms clock)
+    - _Requirements: 2.6_
+- [ ] 24.7 Remote CI run for P1-03 — NOT_RUN (not pushed)
+- [x] 29. P1-04 — apply-to-lab acceptance in three stages with automatic baseline recovery (ADR-0014; Kiro session)
+  - [x] 29.1 Protocol: `LabAcceptanceSpec` (tests and failing request of the approved verification, health timeout, stability window) and `LabAcceptanceReport` / `StageReport` / `RecoveryReport`
+  - [x] 29.2 Docker executor: `deployed` (image built from the commit is the one running), `health_verified` (Docker health or stable running; `GET /health` 200 in the lab network), `business_recovered` (verification test, frozen regression, replays); stop at the first failure, upload `lab_acceptance` evidence, redeploy the baseline and re-check health
+  - [x] 29.3 Saga: `dispatched → deployed → health_verified → business_recovered`; only the last marks `applied_to_lab`; failures keep stage evidence and recovery in `lab_applies.acceptance` and roll back; `service_not_recovered` audited; migration `0003`
+  - [x] 29.4 Tests: `tests/unit/test_docker_lab_acceptance.py` (7), `tests/integration/test_lab_apply_saga.py` (+6), `test_approval_and_lab.py` adjusted
+    - _Requirements: 10.5, 10.11_
+- [ ] 29.5 Staged acceptance on a real lab stack — NOT_RUN (RL-13)
+- [x] 30. P1-05 — provisioned runner identity and signed evidence manifests (ADR-0015; Kiro session)
+  - [x] 30.1 `POST /api/v1/runners` (admin) with executor kind, capabilities, target ids and pinned Ed25519 node key; docker runners cannot self-register; simulated self-registration off by default
+  - [x] 30.2 Challenge enrollment (`/runners/enroll-challenge`, single-use nonce signed by the node key); `ghosttrace-runner --print-public-key`
+  - [x] 30.3 `runner/attestation.py`: manifest bound to runner, job, lease, payload, result and artifact digests and host facts; verified on `complete` (`422 attestation_invalid` + audit otherwise); stored as `jobs.attestation`
+  - [x] 30.4 Verification `verified`, reproduction workflow advance and apply acceptance require an attested job; lab experiments record `attested`
+  - [x] 30.5 Tests: `tests/unit/test_runner_attestation.py` (16), `tests/integration/test_runner_identity.py` (6)
+    - _Requirements: 12.8, 12.9, 12.10_
+- [ ] 30.6 Provisioned runner enrollment on the lab host — NOT_RUN (RL-14)
+
+## Open follow-ups
+
+- [ ] 28. Convert Fault Lab inject / restore (`lab/experiments.py`) to the same saga pattern; they still commit to the lab repository inside the request transaction
+- [ ] 25. Record the remote CI result for `ee5f49f` (run 42507934283, 420 passed) in `docs/plan/development-progress.md`
+  - _Requirements: 17.3_
+- [ ] 26. Correct `docs/limitations.md`: the LayerTrace probe and L9 are wired since `14b3066`; only the real-daemon run (RL-12) is pending
+  - _Requirements: 17.3_
+- [ ] 27. Rules-owner decisions: reuse-ratio scope (whole tree 63.0 % vs core 71.6 %), ledger additions, ADR-0011 / ADR-0012
+  - _Requirements: 17.2_

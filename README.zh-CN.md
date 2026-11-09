@@ -39,4 +39,4 @@ make preview      # http://127.0.0.1:8080，令牌文件路径会在启动时打
 | [docs/adr/](docs/adr/) | 架构决策记录 ADR-0001…0012 |
 | [docs/plan/development-progress.md](docs/plan/development-progress.md) | 各里程碑进展与测试记录 |
 | [docs/plan/final-delivery-report.zh-CN.md](docs/plan/final-delivery-report.zh-CN.md) | 最终交付与验收报告 |
-| [docs/kiro-usage.md](docs/kiro-usage.md) | Kiro 使用记录（如实记录：目前为 Claude Code 开发，无 Kiro 会话） |
+| [docs/kiro-usage.md](docs/kiro-usage.md) | Kiro 使用记录（如实记录：`732bb2e` 及之前由 Claude Code 开发；2026-11-09 起使用 Kiro IDE） |

@@ -6,7 +6,8 @@ Only these job kinds exist. Every parameter is validated by a Pydantic model
 with ``extra="forbid"``; there is no free-form command, shell string,
 arbitrary git URL or Docker passthrough anywhere in the protocol. Runners
 report ``execution_mode`` explicitly; ``simulated`` results can never become
-verified facts.
+verified facts, and ``real`` results count only with a verified signed
+manifest from a provisioned runner (ADR-0015, ``runner/attestation.py``).
 """
 
 from __future__ import annotations
@@ -170,6 +171,20 @@ class LabHealthParams(_Strict):
     services: list[Literal["order-api", "order-mcp", "support-agent"]] = Field(min_length=1)
 
 
+class LabAcceptanceSpec(_Strict):
+    """What the runner must prove after deploying a patch to the lab (ADR-0014, P1-04).
+
+    ``tests`` and ``manifest`` are the selection and the failing request of the verification
+    the approval was based on, so the live lab is held to the same business bar.
+    """
+
+    health_timeout_seconds: int = Field(default=120, ge=10, le=900)
+    stability_seconds: int = Field(default=10, ge=0, le=300)  # services without a Docker healthcheck
+    tests: TestSelection
+    manifest: ReproductionManifest | None = None
+    replay_runs: int = Field(default=3, ge=1, le=10)
+
+
 class LabApplyPatchParams(_Strict):
     patch_id: str
     approval_id: str
@@ -178,6 +193,7 @@ class LabApplyPatchParams(_Strict):
     baseline_sha: str
     applied_commit: str
     service: Literal["order-api", "order-mcp", "support-agent"]
+    acceptance: LabAcceptanceSpec
 
     @field_validator("baseline_sha", "applied_commit")
     @classmethod
@@ -235,6 +251,47 @@ class EnvironmentReport(_Strict):
     runner_version: str
 
 
+AcceptanceStage = Literal["deployed", "health_verified", "business_recovered"]
+ACCEPTANCE_STAGES: tuple[AcceptanceStage, ...] = ("deployed", "health_verified", "business_recovered")
+
+
+class StageReport(_Strict):
+    stage: AcceptanceStage
+    ok: bool
+    duration_ms: int = Field(default=0, ge=0)
+    detail: dict[str, Any] = Field(default_factory=dict)
+    tests: list[TestRunReport] = Field(default_factory=list)
+    runs: list[RunOutcome] = Field(default_factory=list)
+    evidence_sha256: list[str] = Field(default_factory=list, max_length=20)  # artifacts uploaded for this stage
+    error: str | None = Field(default=None, max_length=2000)
+
+
+class RecoveryReport(_Strict):
+    """Automatic redeploy of the approved baseline after a failed acceptance stage."""
+
+    attempted: bool
+    ok: bool
+    commit: str | None = None
+    stages: list[StageReport] = Field(default_factory=list)
+    error: str | None = Field(default=None, max_length=2000)
+
+
+class LabAcceptanceReport(_Strict):
+    service: str
+    commit: str
+    stages: list[StageReport] = Field(default_factory=list, max_length=3)
+    recovery: RecoveryReport | None = None
+
+    def failed_stage(self) -> str | None:
+        """First stage that did not pass, including stages that never ran."""
+
+        passed = [s.stage for s in self.stages if s.ok]
+        for index, stage in enumerate(ACCEPTANCE_STAGES):
+            if index >= len(passed) or passed[index] != stage:
+                return stage
+        return None
+
+
 class RunnerResult(_Strict):
     protocol_version: Literal["1.0"] = "1.0"
     execution_mode: Literal["real", "simulated"]
@@ -246,6 +303,7 @@ class RunnerResult(_Strict):
     regression: TestRunReport | None = None
     side_effects: dict[str, Any] = Field(default_factory=dict)
     lab: dict[str, Any] = Field(default_factory=dict)
+    acceptance: LabAcceptanceReport | None = None  # lab.apply_patch (ADR-0014)
     error: dict[str, Any] | None = None
 
 

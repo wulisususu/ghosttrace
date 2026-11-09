@@ -29,6 +29,7 @@ from ghosttrace.db.models import Job, LabExperiment, Target
 from ghosttrace.domain.ports import RunnerJobSpec
 from ghosttrace.lab.repository import GitError, LabRepo, init_lab_repo
 from ghosttrace.reproduction.scenarios import FaultScenario, fault_patch_text, load_scenarios
+from ghosttrace.runner.attestation import is_attested
 from ghosttrace.runner.dispatch import RunnerDispatcher, on_result
 from ghosttrace.runner.protocol import RunnerResult
 
@@ -159,7 +160,8 @@ async def inject_result(session: AsyncSession, job: Job, result: RunnerResult | 
     if result is not None and result.status == "succeeded":
         experiment.status = "running"
         experiment.execution_mode = result.execution_mode
-        experiment.inject_result = {**experiment.inject_result, **dict(result.lab), "execution_mode": result.execution_mode}
+        experiment.inject_result = {**experiment.inject_result, **dict(result.lab), "execution_mode": result.execution_mode,
+                                    "attested": is_attested(job)}  # ADR-0015
         await chain.append(session, actor_id="ghosttrace:runner", action="lab.injected", entity_type="lab_experiment",
                            entity_id=experiment.id, decision=result.execution_mode, details=dict(result.lab))
         return
@@ -181,7 +183,8 @@ async def restore_result(session: AsyncSession, job: Job, result: RunnerResult |
     experiment.ended_at = datetime.now(UTC)
     if result is not None and result.status == "succeeded" and result.lab.get("restore_verified"):
         experiment.status = "restored"
-        experiment.restore_evidence = {**dict(result.lab), "execution_mode": result.execution_mode}
+        experiment.restore_evidence = {**dict(result.lab), "execution_mode": result.execution_mode,
+                                       "attested": is_attested(job)}  # ADR-0015
         await chain.append(session, actor_id="ghosttrace:runner", action="lab.restored", entity_type="lab_experiment",
                            entity_id=experiment.id, decision=result.execution_mode)
         return

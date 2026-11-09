@@ -15,7 +15,8 @@ and the runner returned exactly ``manifest.runs`` replays per track. Any missing
 evidence is INCONCLUSIVE, never PASSED (``evidence_gaps``).
 Otherwise: FAILED, BLOCKED, FLAKY or INCONCLUSIVE. Simulated runs are recorded
 with ``execution_mode=simulated`` and can never be ``verified`` (also enforced
-by a database CHECK constraint).
+by a database CHECK constraint). A real result is ``verified`` only when the
+runner's signed evidence manifest was verified for this job (ADR-0015).
 """
 
 from __future__ import annotations
@@ -43,6 +44,7 @@ from ghosttrace.incidents import workflow
 from ghosttrace.reproduction.manifest import digest
 from ghosttrace.reproduction.scenarios import load_scenarios
 from ghosttrace.reproduction.service import matches
+from ghosttrace.runner.attestation import is_attested
 from ghosttrace.runner.dispatch import RunnerDispatcher, on_result
 from ghosttrace.runner.protocol import (
     FailureSignature,
@@ -273,9 +275,15 @@ async def apply_verification_result(session: AsyncSession, job: Job, result: Run
         outcome, reasons, facts = verdict(result, VerificationExpectation.from_payload(job.payload))
         run.execution_mode = result.execution_mode
         run.result = outcome
-        run.verified = outcome == "PASSED" and result.execution_mode == "real"
+        attested = is_attested(job)
+        # ADR-0015: "real" is the runner's claim; verified also needs its signed manifest to verify.
+        run.verified = outcome == "PASSED" and result.execution_mode == "real" and attested
         if outcome == "PASSED" and result.execution_mode == "simulated":
             reasons = ["simulated runner: flow validated, no real sandbox execution — not a verified result"]
+        elif outcome == "PASSED" and not attested:
+            reasons = ["runner result is not attested by a provisioned node key — not a verified result"]
+        facts = {**facts, "attestation": {k: (job.attestation or {}).get(k)
+                                          for k in ("status", "key_fingerprint", "manifest_digest")}}
         run.reasons = reasons
         run.status = "completed"
         run.before = result.before.model_dump(mode="json") if result.before else {}

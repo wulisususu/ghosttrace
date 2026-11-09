@@ -21,6 +21,9 @@ dependencies = [
   "opentelemetry-proto>=1.27,<2",
   "protobuf>=5,<7",
   "python-multipart>=0.0.9",
+  # Ed25519 runner node identity and signed evidence manifests (ADR-0015); already locked
+  # transitively before it became a direct dependency.
+  "cryptography>=46,<51",
   # AI Aegis 1.0.3 from PyPI is byte-identical to Goodevenin9/ai-aegis@f95d5b8
   # for every module GhostTrace reuses (see docs/adr/0003-ai-aegis-version.md).
   "ai-aegis==1.0.3",

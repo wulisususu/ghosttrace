@@ -19,6 +19,7 @@ from ghosttrace.db.models import (
     Approval,
     Incident,
     Job,
+    LabApply,
     LabExperiment,
     PatchCandidate,
     VerificationRun,
@@ -26,10 +27,21 @@ from ghosttrace.db.models import (
 from ghosttrace.lab.experiments import enforce_deadlines
 from ghosttrace.lab.repository import LabRepo
 from ghosttrace.runner.dispatch import RESULT_HOOKS
-from ghosttrace.runner.protocol import EnvironmentReport, RunnerResult, RunOutcome, TestRunReport
+from ghosttrace.runner.protocol import (
+    ACCEPTANCE_STAGES,
+    EnvironmentReport,
+    LabAcceptanceReport,
+    RecoveryReport,
+    RunnerResult,
+    RunOutcome,
+    StageReport,
+    TestRunReport,
+)
+from ghosttrace.worker.main import drain
 from tests.conftest import AUTH
 from tests.integration.test_repro_and_patch import FIX, diagnosed
 from tests.integration.test_runner_protocol import agent
+from tests.support.attested import mark_attested
 
 pytestmark = [pytest.mark.pg, pytest.mark.integration]
 
@@ -72,6 +84,46 @@ def real_verified_result(payload: dict) -> RunnerResult:  # type: ignore[type-ar
                         environment=real_env(payload["baseline_sha"], manifest.get("lock_digest")))
 
 
+def accepted_result(job: Job, *, failing: str | None = None, recovered: bool = True) -> RunnerResult:
+    """A real lab.apply_patch report (ADR-0014): the three stages for exactly this job's commit/service.
+
+    ``failing`` names the first stage that fails; the runner then reports its baseline redeploy.
+    """
+
+    p = job.payload
+    stages: list[StageReport] = []
+    for stage in ACCEPTANCE_STAGES:
+        ok_ = stage != failing
+        stages.append(StageReport(
+            stage=stage, ok=ok_, duration_ms=7,
+            detail={"commit": p["applied_commit"], "container_id": "c" * 64, "method": "docker_healthcheck"},
+            tests=[ok(2, ["/checks/" + p["acceptance"]["tests"]["verification_test"]])]
+            if stage == "business_recovered" else [],
+            error=None if ok_ else f"{stage} check failed"))
+        if not ok_:
+            break
+    recovery = None if failing is None else RecoveryReport(
+        attempted=True, ok=recovered, commit=p["baseline_sha"],
+        stages=[StageReport(stage="deployed", ok=True), StageReport(stage="health_verified", ok=recovered)],
+        error=None if recovered else "baseline container unhealthy")
+    report = LabAcceptanceReport(service=p["service"], commit=p["applied_commit"], stages=stages, recovery=recovery)
+    if failing is None:
+        return RunnerResult(execution_mode="real", status="succeeded", acceptance=report, lab={"applied": True})
+    return RunnerResult(execution_mode="real", status="failed", acceptance=report,
+                        error={"code": f"{failing}_failed", "stage": failing, "recovered": recovered})
+
+
+async def _runner_job(session, apply_id: str) -> Job:  # type: ignore[no-untyped-def]
+    """The lab.apply_patch runner job the saga dispatched."""
+
+    row = await session.get(LabApply, uuid.UUID(apply_id))
+    await session.refresh(row)
+    assert row.status == "dispatched" and row.runner_job_id is not None, row.history
+    job = await session.get(Job, row.runner_job_id)
+    assert job is not None
+    return job  # type: ignore[no-any-return]
+
+
 async def verified_patch(api, session, lab_db, tmp_path, monkeypatch, settings):  # type: ignore[no-untyped-def]
     inc, diag, repo, baseline, faulty = await diagnosed(api, session, lab_db, tmp_path, monkeypatch, settings)
     repro = await api.post(f"/api/v1/incidents/{inc['id']}/reproductions", json={},
@@ -80,12 +132,14 @@ async def verified_patch(api, session, lab_db, tmp_path, monkeypatch, settings):
     manifest = rjob.payload["manifest"]
     real_repro = RunnerResult(execution_mode="real", status="succeeded", runs=real_replays(manifest)[:int(manifest["runs"])],
                               environment=real_env(manifest["source_commit"], manifest.get("lock_digest")))
+    mark_attested(rjob)
     await RESULT_HOOKS["repro.run"](session, rjob, real_repro, None)
     await session.commit()
     patch = (await api.post(f"/api/v1/diagnoses/{diag['id']}/patches/manual", headers=AUTH["operator"],
                             json={"diff": FIX, "rationale": "reviewed fix"})).json()
     v = await api.post(f"/api/v1/patches/{patch['id']}/verifications", headers={**AUTH["operator"], "Idempotency-Key": f"vf-{uuid.uuid4().hex[:10]}"})
     vjob = await session.get(Job, uuid.UUID(v.json()["job_id"]))
+    mark_attested(vjob)
     await RESULT_HOOKS["verify.run"](session, vjob, real_verified_result(vjob.payload), None)
     await session.commit()
     return inc, patch, repo, faulty
@@ -153,15 +207,25 @@ async def test_apply_to_lab_consumes_once_and_resolves_after_business_success(ap
     second = await api.post(f"/api/v1/patches/{patch['id']}/apply-to-lab", headers={**AUTH["approver"], "Idempotency-Key": "apply-000002"})
     assert second.status_code == 409 and second.json()["error"]["code"] == "approval_required"
     lab = LabRepo(repo.path)
+    assert lab.head() == faulty  # the request records the intent only; git is a worker step (ADR-0013)
+    await drain()
     assert lab.head() != faulty and 'row["tracking_status"]' in (repo.path / "src/support_target/order_api/repository.py").read_text()
-    job = await session.get(Job, uuid.UUID(r.json()["job_id"]))
+    job = await _runner_job(session, r.json()["apply_id"])
     assert job.kind == "lab.apply_patch" and job.payload["applied_commit"] == lab.head()
-    await RESULT_HOOKS["lab.apply_patch"](session, job, RunnerResult(execution_mode="real", status="succeeded",
-                                                                     lab={"applied": True}), None)
+    # The acceptance bar is the approved verification's tests and failing request (ADR-0014).
+    vjob = (await session.execute(select(Job).where(Job.kind == "verify.run"))).scalar_one()
+    assert job.payload["acceptance"]["tests"] == vjob.payload["tests"]
+    assert job.payload["acceptance"]["manifest"] == vjob.payload["manifest"]
+    mark_attested(job)
+    await RESULT_HOOKS["lab.apply_patch"](session, job, accepted_result(job), None)
     await session.commit()
     p = await session.get(PatchCandidate, uuid.UUID(patch["id"]))
     await session.refresh(p)
     assert p.status == "applied_to_lab"
+    row = await session.get(LabApply, uuid.UUID(r.json()["apply_id"]))
+    await session.refresh(row)
+    assert [h["to"] for h in row.history][-3:] == ["deployed", "health_verified", "business_recovered"]
+    assert row.status == "business_recovered" and row.acceptance["attested"] is True
     approval = (await session.execute(select(Approval))).scalar_one()
     assert approval.status == "consumed" and approval.consumed_by_job == job.id
     # Business success: the fixed order API serves the request again (fresh success span resolves alerts).
@@ -212,10 +276,12 @@ async def test_expiry_and_failed_apply_rollback(api, session, lab_db, tmp_path, 
     await api.post(f"/api/v1/patches/{patch['id']}/approvals", headers={**AUTH["approver"], "Idempotency-Key": "ap-exp-000002"},
                    json={"decision": "approved", "patch_digest": p2["diff_digest"], "patch_version": p2["version"]})
     r = await api.post(f"/api/v1/patches/{patch['id']}/apply-to-lab", headers={**AUTH["approver"], "Idempotency-Key": "apply-fail-01"})
-    job = await session.get(Job, uuid.UUID(r.json()["job_id"]))
+    await drain()
+    job = await _runner_job(session, r.json()["apply_id"])
     await RESULT_HOOKS["lab.apply_patch"](session, job, RunnerResult(execution_mode="real", status="failed",
                                                                      error={"code": "health_check_failed"}), None)
     await session.commit()
+    await drain()  # the git rollback is a saga step
     await session.refresh(p)
     assert p.status == "failed" and p.risk["lab_apply"]["rollback_commit"]
     assert 'row["shipping_status"]' in (repo.path / "src/support_target/order_api/repository.py").read_text()

@@ -431,6 +431,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lab-applies/{apply_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Lab Apply */
+        get: operations["get_lab_apply_api_v1_lab_applies__apply_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab-applies/{apply_id}/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reconcile Lab Apply
+         * @description Re-drive an apply out of needs_attention after the lab repository was fixed by hand.
+         */
+        post: operations["reconcile_lab_apply_api_v1_lab_applies__apply_id__reconcile_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lab/experiments": {
         parameters: {
             query?: never;
@@ -597,6 +634,23 @@ export interface paths {
         put?: never;
         /** Decide */
         post: operations["decide_api_v1_patches__patch_id__approvals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patches/{patch_id}/lab-applies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Lab Applies */
+        get: operations["list_lab_applies_api_v1_patches__patch_id__lab_applies_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -889,7 +943,28 @@ export interface paths {
         /** List Runners */
         get: operations["list_runners_api_v1_runners_get"];
         put?: never;
-        post?: never;
+        /**
+         * Provision
+         * @description Admin pre-registration of a runner, its targets and its pinned node key (ADR-0015).
+         */
+        post: operations["provision_api_v1_runners_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runners/enroll-challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enroll Challenge */
+        post: operations["enroll_challenge_api_v1_runners_enroll_challenge_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1373,6 +1448,13 @@ export interface components {
         };
         /** CompleteIn */
         CompleteIn: {
+            /**
+             * Attestation
+             * @description signed evidence manifest; required for real results (ADR-0015)
+             */
+            attestation?: {
+                [key: string]: unknown;
+            } | null;
             /** Lease Token */
             lease_token: string;
             /** Result */
@@ -1515,6 +1597,28 @@ export interface components {
              * @default true
              */
             use_llm: boolean;
+        };
+        /** EnrollChallengeIn */
+        EnrollChallengeIn: {
+            /** Name */
+            name: string;
+            /** Registration Secret */
+            registration_secret: string;
+        };
+        /** EnrollChallengeOut */
+        EnrollChallengeOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Nonce */
+            nonce: string;
+            /**
+             * Runner Id
+             * Format: uuid
+             */
+            runner_id: string;
         };
         /** EvidenceOut */
         EvidenceOut: {
@@ -1848,6 +1952,85 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** LabApplyOut */
+        LabApplyOut: {
+            /**
+             * Acceptance
+             * @description per-stage acceptance evidence and recovery report (ADR-0014)
+             */
+            acceptance?: {
+                [key: string]: unknown;
+            };
+            /** Actor Id */
+            actor_id: string;
+            /** Applied Commit */
+            applied_commit: string | null;
+            /**
+             * Approval Id
+             * Format: uuid
+             */
+            approval_id: string;
+            /** Attention From */
+            attention_from: string | null;
+            /** Baseline Sha */
+            baseline_sha: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** History */
+            history: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Lab
+             * @description live lab HEAD compared with the recorded state
+             */
+            lab?: {
+                [key: string]: unknown;
+            } | null;
+            /** Last Error */
+            last_error: {
+                [key: string]: unknown;
+            };
+            /** Patch Digest */
+            patch_digest: string;
+            /**
+             * Patch Id
+             * Format: uuid
+             */
+            patch_id: string;
+            /** Rollback Commit */
+            rollback_commit: string | null;
+            /** Row Version */
+            row_version: number;
+            /** Runner Job Id */
+            runner_job_id: string | null;
+            /** Status */
+            status: string;
+            /** Step Attempts */
+            step_attempts: number;
+            /** Step Job Id */
+            step_job_id: string | null;
+            /** Steps Scheduled */
+            steps_scheduled: number;
+            /**
+             * Target Id
+             * Format: uuid
+             */
+            target_id: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** LeaseIn */
         LeaseIn: {
             /** Lease Token */
@@ -2086,6 +2269,31 @@ export interface components {
             /** Vm Id */
             vm_id: string;
         };
+        /** ProvisionIn */
+        ProvisionIn: {
+            /** Allowed Targets */
+            allowed_targets?: string[];
+            /** Capabilities */
+            capabilities: string[];
+            /** Executor Kind */
+            executor_kind: string;
+            /** Labels */
+            labels?: {
+                [key: string]: string;
+            };
+            /**
+             * Max Concurrency
+             * @default 1
+             */
+            max_concurrency: number;
+            /** Name */
+            name: string;
+            /**
+             * Public Key
+             * @description Ed25519 node public key (PEM or base64 of the raw 32 bytes)
+             */
+            public_key?: string | null;
+        };
         /** ReassociateIn */
         ReassociateIn: {
             /** External Id */
@@ -2126,8 +2334,12 @@ export interface components {
             max_concurrency: number;
             /** Name */
             name: string;
+            /** Nonce */
+            nonce?: string | null;
             /** Registration Secret */
             registration_secret: string;
+            /** Signature */
+            signature?: string | null;
             /** Version */
             version: string;
         };
@@ -2241,6 +2453,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Key Fingerprint */
+            key_fingerprint?: string | null;
             /** Labels */
             labels: {
                 [key: string]: unknown;
@@ -2251,6 +2465,8 @@ export interface components {
             max_concurrency: number;
             /** Name */
             name: string;
+            /** Provisioned By */
+            provisioned_by?: string | null;
             /**
              * Registered At
              * Format: date-time
@@ -3449,6 +3665,68 @@ export interface operations {
             };
         };
     };
+    get_lab_apply_api_v1_lab_applies__apply_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                apply_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabApplyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reconcile_lab_apply_api_v1_lab_applies__apply_id__reconcile_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                apply_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabApplyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_experiments_api_v1_lab_experiments_get: {
         parameters: {
             query?: never;
@@ -3775,6 +4053,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApprovalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_lab_applies_api_v1_patches__patch_id__lab_applies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabApplyOut"][];
                 };
             };
             /** @description Validation Error */
@@ -4380,6 +4689,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunnerOut"][];
+                };
+            };
+        };
+    };
+    provision_api_v1_runners_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProvisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunnerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enroll_challenge_api_v1_runners_enroll_challenge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollChallengeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrollChallengeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

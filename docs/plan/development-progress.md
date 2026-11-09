@@ -444,3 +444,57 @@ Evidence-based log. Test counts come from actual runs in this environment
   `test_diff_policy.py` +15（整段路径范围，含 `src/service_evil.py`）；`test_verification_verdict.py` +1（补丁后换形态失败）；
   集成：POST 无 body 拒绝复现、路由/文件不符、分块与声明偏小的请求体 413（修复前两项失败）、Runner 作业目录清理。
 - 结果：`/opt` 检出与 `$HOME` 全新克隆均 392 PASS / 0 FAIL / 0 SKIP；`-m security` 123 PASS；ruff、mypy、沙箱步骤 22 PASS、台账（全树 63.0%、核心 71.6%）、dry run（2）、密钥扫描通过。远端 CI：待推送。
+
+## 评审修复：P1-01、P1-02、P1-03（2026-11-09）
+
+- P1-01（`ee5f49f`，Kiro 会话）：拒绝补丁在同一事务内撤销该补丁的有效审批并审计，事故退回 `patch_proposed`；已用于应用的审批存在时拒绝操作返回 `apply_dispatched`；
+  apply-to-lab 锁住补丁行并要求 `approved_for_lab`。新增 3 项集成测试。
+- P1-02（`fa3e29a`）：统一源码范围策略 `security/source_scope.py`（整段路径比较、AI Aegis `secure_path_join`、拒绝软链接、只认普通文件），
+  用于诊断定位、RCA 片段、假设校验、补丁上下文、Diff 策略和 Target 注册；`tests/unit/test_source_scope.py`。
+- P1-03（未提交）：apply-to-lab 原来在请求事务中直接 `git commit`，数据库回滚后 git 提交仍在。改为 Saga + outbox（ADR-0013，`approval/lab_apply.py`，迁移 `0002` 新表 `lab_applies`）：
+  - 请求事务只做校验、消费审批、写 `requested` 行和入队 Worker 步骤作业 `lab.apply.advance`，不碰 git；
+  - Worker 在行锁下逐步执行并各自提交：`requested → committed`（提交带 `GhostTrace-Lab-Apply` / `GhostTrace-Patch-Digest` trailer）→ `dispatched`（Runner 作业，幂等键不变）；
+  - 每步先看 lab HEAD：是基线就应用（本补丁文件范围内的中断残留先复位，范围外的未提交改动 → `needs_attention`）；是本 apply 的提交就认领、不重复提交；
+    HEAD 已变且无本 apply 提交 → `aborted`（审批撤销、补丁回到 `proposed`）；本 apply 提交之上又有别的提交 → `needs_attention`；
+  - Runner 结果钩子只改数据库；失败 → 补丁 `failed`、Saga `rollback_pending` 并同事务入队回滚步骤（回滚提交带 `GhostTrace-Lab-Rollback`，可认领）；
+  - 对账清扫重排丢失/终止的步骤，每步最多 5 次后 `needs_attention`；`GET /api/v1/lab-applies/{id}` 返回 lab HEAD 与记录的一致性，
+    `POST /api/v1/lab-applies/{id}/reconcile`（approver）在人工修复后从 `needs_attention` 继续。
+- 顺带修复（验证时发现）：
+  - `lab/repository.py` 以文本模式把补丁写入 `git apply` 的 stdin，Windows 上 `\n` 变成 `\r\n`，补丁无法应用；改为字节输入并固定 `core.autocrlf=false`。
+  - `ingestion/otlp.py::_ts` 经浮点 `nanos / 1e9` 转换并四舍五入，可能比同一时钟刻度上 `datetime.now()`（向下取整）记录的原生事件晚 1 µs；
+    时钟粗的主机上（本机约 0.3 ms 一跳）会让 `resources.last_seen < first_seen`，触发 CHECK 约束。改为整数向下取整到微秒。
+- 测试：新增 `tests/integration/test_lab_apply_saga.py` 9 项（请求事务失败时 git 无变化、正常路径与审计、git 提交后崩溃→认领不重复、派发后崩溃→只有一个 Runner 作业、
+  中断的 `git apply` 复位、范围外改动 → `needs_attention` 后人工继续、基线漂移 → `aborted`、历史越过本提交 → `needs_attention`、失败回滚崩溃后认领、对账上限）；
+  `test_approval_and_lab.py` 按 Saga 调整。Windows 检出（LF 副本，`PYTHONUTF8=1`）上这两个文件与迁移测试 24 项 PASS。
+  同环境全量 `pytest -m "not docker"`：391 PASS / 26 FAIL / 1 SKIP，另有 2 个模块因 POSIX 专用（`fcntl`、Unix socket）无法在 Windows 收集而排除；
+  26 项失败均为 Windows 路径语义（沙箱挂载策略与 Docker 参数的 POSIX 路径、R10 只认 `/` 开头的栈帧路径），与本改动无关，Linux CI 上应按原样通过——未在本机证实。
+  前端 `gen:api` 重新生成类型，typecheck 与 23 项测试 PASS；ruff、mypy（147 文件）、台账 `--check` PASS；沿用比例全树 61.4%、核心 69.7%（新增原创 Saga 代码）。
+  远端 CI：`ee5f49f`（含 P1-01、P1-02）在 [run 42507934283](https://github.com/wulisususu/ghosttrace/actions/runs/42507934283) PASS（420 passed）；P1-03 未推送，NOT_RUN。
+## 评审修复：P1-04、P1-05（2026-11-09，Kiro 会话）
+- P1-04（ADR-0014）：Lab 应用成功不等于业务恢复。原先 `docker compose up -d --build` 后只确认有一个带标签的运行中容器，补丁就成了 `applied_to_lab`。
+  - Runner 在同一个 `lab.apply_patch` 作业里依次验证三段并逐段上报（`RunnerResult.acceptance`）：
+    `deployed`（唯一带标签容器运行的正是由该提交构建的镜像）→ `health_verified`（超时内 Docker `healthy`；无健康检查的服务要求在稳定窗口内持续运行且重启次数不变；order-api 另在 Lab 网络内 `GET /health` 返回 200）→
+    `business_recovered`（以批准所依据的验证作业的验证测试、冻结回归集，以及复现清单里失败请求的重放，对正在运行的 Lab 执行；无可重放请求即失败）。
+  - 首个失败阶段即停止；上传 `lab_acceptance` 证据产物（各阶段报告 + 服务日志尾部）；自动重新部署批准的基线并复查部署与健康（基线本身带故障，不复查业务）。
+  - Saga：`dispatched → deployed → health_verified → business_recovered`，只有最后一段把补丁设为 `applied_to_lab`；失败时记录已通过的阶段，再 `rollback_pending → rolled_back`，
+    证据与恢复报告保存在 `lab_applies.acceptance` 和 `patch.risk.lab_apply`；Runner 未能证明基线恢复健康时记 `service_recovered=false` 并审计 `lab_apply.service_not_recovered`。
+    未经签名核验的 real 结果、报告的提交或服务不符，按 `acceptance_unproven` 失败处理；模拟 Runner 走完三段，Saga 只到 `simulated`。
+  - 迁移 `0003`：新状态与 `lab_applies.acceptance`；0003 之前的 `applied` 迁为 `deployed`（其唯一证据是容器在运行）。
+- P1-05（ADR-0015）：真实 Runner 的执行结果仍属自报。
+  - 真实 Runner 必须先由管理员 `POST /api/v1/runners` 预注册：执行器、能力、明确的 Lab target 列表、在 Lab 主机上生成的 Ed25519 节点公钥（`ghosttrace-runner --print-public-key`）；
+    能力与 target 以记录为准，登记请求无法扩大。登记需注册密钥 + 节点私钥签署的一次性挑战（`/runners/enroll-challenge`，失败也作废）。
+    只有模拟 Runner 可自行注册，且默认关闭（`RUNNER_ALLOW_SIMULATED_SELF_REGISTRATION=false`），模拟 Runner 永远拿不到 `docker` 能力。
+  - 每个 real 结果附签名证据清单（`runner/attestation.py`）：绑定 Runner、指纹、作业与类型、租约次数、target、参数摘要、租约摘要、结果文档摘要、上传产物的 SHA-256（服务端另存 `artifacts.received_sha256`）、
+    主机信息（`docker info` 子集、沙箱限制）与时间；控制面用固定公钥逐项核验，任一不符 → `422 attestation_invalid` + 审计，结果不入库；通过的记录存 `jobs.attestation`。
+  - `execution_mode=real` 不再当作证据：验证 `verified`、复现推进工作流、应用验收都要求 `is_attested(job)`；Fault Lab 记录 `attested`。
+  - 边界如实写入 ADR 与 `docs/limitations.md`：签名证明结果出自被固定的节点密钥、针对该作业与租约、事后未被改动；不证明主机真的执行了（无 TPM/SEV/Nitro，主机信息为签名自述）。
+  - `cryptography` 改为直接依赖（此前已在锁文件中作为间接依赖，`uv lock` 只改动根包依赖项）。
+- 测试：新增 `tests/unit/test_runner_attestation.py` 16 项（与队列的参数摘要一致、10 种绑定逐项篡改、签名后篡改与他人密钥、登记签名绑定、PEM/base64 解析、密钥文件只生成一次且 0600）；
+  `tests/unit/test_docker_lab_acceptance.py` 7 项（记录式 docker 替身：三段通过、运行但 unhealthy → 停在健康阶段并上传证据、重新部署基线、业务失败、镜像不符、恢复失败、缺 Lab 令牌、无健康检查的稳定窗口）；
+  `tests/integration/test_runner_identity.py` 6 项（真实 Ed25519 密钥 + 真实 API + PostgreSQL：docker 不能自行注册、自注册默认关闭、预注册只限 admin 且严格、他人密钥与无签名登记被拒、能力/target 不被扩大、
+  缺失/改结果/他人签名/虚构产物的清单均 422 并审计、正确清单被接受且绑定产物、Agent 端到端签名、其他 target 的作业领不到）；
+  `tests/integration/test_lab_apply_saga.py` +6（unhealthy 不算应用、业务失败且恢复失败被标记、未核验的全绿报告不接受、他提交的报告不接受、模拟只到 `simulated`、缺批准所依据的验证 → `needs_attention`）；
+  `test_approval_and_lab.py` 改为三段验收结果，并断言验收标准取自批准的验证作业。直接把 real 结果喂给钩子的代码路径测试用 `tests/support/attested.py` 标记已核验（核验本身由 `test_runner_identity.py` 覆盖）。
+- 结果（本机 Windows，LF 副本，`PYTHONUTF8=1`）：全量 `pytest -m "not docker"` 426 PASS / 26 FAIL / 1 SKIP；26 项失败与 P1-03 记录的相同（沙箱挂载策略、Docker 参数的 POSIX 路径、R10 只认 `/` 开头的栈帧），
+  另有 2 个 POSIX 专用模块无法在 Windows 收集而排除。ruff、mypy（149 文件）、台账 `--check`、密钥扫描 PASS；沿用比例全树 59.7%、核心 67.6%（本批均为原创代码）。
+  前端 `gen:api` 重新生成类型，typecheck、23 项测试与构建 PASS。真实 Lab 主机上的三段验收与节点登记为 RL-13 / RL-14，NOT_RUN；远端 CI：NOT_RUN（未推送）。

@@ -3,7 +3,8 @@
 # Upstream: LayerTrace@2c500731c4011d1a0d510856ae82956e54cec531:scenarios/real_lab.py
 #   (docker CLI wrapper, label gate, exact-config snapshot, bounded duration, restore verification)
 # Changes: GhostTrace job model (typed params), hardened sandbox flags, per-job internal networks,
-#   lab-repo bundles instead of a local checkout, before/after verification orchestration.
+#   lab-repo bundles instead of a local checkout, before/after verification orchestration,
+#   staged apply-to-lab acceptance with automatic baseline recovery (ADR-0014).
 """Docker executor for the trusted lab runner host (**never run in the dev environment**).
 
 Every Docker invocation is an argument list built by a pure function below
@@ -18,6 +19,8 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
+import hashlib
 import json
 import re
 import secrets
@@ -28,9 +31,21 @@ from pathlib import Path
 from typing import Any
 
 from ghosttrace.runner.executors.base import ClaimedJob, ExecutionContext
-from ghosttrace.runner.protocol import EnvironmentReport, RunnerResult, RunOutcome, TestRunReport
+from ghosttrace.runner.protocol import (
+    EnvironmentReport,
+    LabAcceptanceReport,
+    RecoveryReport,
+    RunnerResult,
+    RunOutcome,
+    StageReport,
+    TestRunReport,
+)
 
 LAB_LABEL = "ghosttrace.lab=true"
+# compose.lab.yaml image names and the order API address inside the lab network (ADR-0014).
+LAB_SERVICE_IMAGE = "ghosttrace-lab/{service}:current"
+LAB_PROBE_IMAGE = "ghosttrace-lab/order-api:current"
+LAB_ORDER_API_URL = "http://order-api:8101"
 DOCKER = shutil.which("docker") or "/usr/bin/docker"
 POSTGRES_IMAGE = "postgres:16.4-alpine"
 TEST_IMAGE_TAG = "ghosttrace-lab/test-runner:1"
@@ -307,6 +322,14 @@ async def _run_sandbox(args: list[str], *, limit_seconds: float) -> tuple[int, s
     return code, out
 
 
+def _monotonic() -> float:
+    return time.monotonic()  # patchable clock for the health wait (tests)
+
+
+def _ms(started: float) -> int:
+    return int((_monotonic() - started) * 1000)
+
+
 def _repoint(link: Path, target: Path) -> None:
     if link.is_symlink():
         link.unlink()
@@ -467,7 +490,7 @@ class DockerLabExecutor:
             await _run([DOCKER, "network", "rm", stack["network"]], limit_seconds=60)
 
     async def _replay(self, stack: dict[str, str], params: dict[str, Any], tag: str, start_index: int,
-                      runs: int) -> list[RunOutcome]:
+                      runs: int, *, token: str | None = None) -> list[RunOutcome]:
         req = params["input"]
         out: list[RunOutcome] = []
         for i in range(runs):
@@ -475,7 +498,8 @@ class DockerLabExecutor:
             code, text = await _run_sandbox(hardened_run_args(
                 name=f"gt-probe-{secrets.token_hex(4)}", image=tag, network=stack["network"], limits=self.limits,
                 detach=False, labels={"ghosttrace.role": "probe"},
-                env={"SUPPORT_TEST_BASE_URL": stack["base_url"], "SUPPORT_TEST_SERVICE_TOKEN": self.service_token},
+                env={"SUPPORT_TEST_BASE_URL": stack["base_url"],
+                     "SUPPORT_TEST_SERVICE_TOKEN": token if token is not None else self.service_token},
                 command=probe_command(req)), limit_seconds=60)
             data: dict[str, Any] = {}
             try:
@@ -491,12 +515,13 @@ class DockerLabExecutor:
         return out
 
     async def _pytest(self, stack: dict[str, str], tag: str, mounts: dict[str, str], paths: list[str],
-                      roots: tuple[Path, ...]) -> TestRunReport:
+                      roots: tuple[Path, ...], *, token: str | None = None) -> TestRunReport:
         started = time.monotonic()
         code, text = await _run_sandbox(hardened_run_args(
             name=f"gt-tests-{secrets.token_hex(4)}", image=tag, network=stack["network"], limits=self.limits,
             detach=False, labels={"ghosttrace.role": "tests"}, read_only_mounts=mounts, mount_roots=roots,
-            env={"SUPPORT_TEST_BASE_URL": stack["base_url"], "SUPPORT_TEST_SERVICE_TOKEN": self.service_token},
+            env={"SUPPORT_TEST_BASE_URL": stack["base_url"],
+                 "SUPPORT_TEST_SERVICE_TOKEN": token if token is not None else self.service_token},
             command=pytest_command(paths)), limit_seconds=600)
         passed, failed, skipped, errors = parse_pytest_summary(text)
         return TestRunReport(selection=paths, exit_code=code, passed=passed, failed=failed, errors=errors,
@@ -591,6 +616,13 @@ class DockerLabExecutor:
         return ids[0]
 
     async def _lab_rebuild(self, job: ClaimedJob, ctx: ExecutionContext, service: str, sha: str) -> dict[str, Any]:
+        info, _src = await self._lab_rebuild_at(job, ctx, service, sha)
+        return info
+
+    async def _lab_rebuild_at(self, job: ClaimedJob, ctx: ExecutionContext, service: str,
+                              sha: str) -> tuple[dict[str, Any], Path]:
+        """Rebuild and restart one lab service from ``sha``; returns its info and the checkout it runs."""
+
         src = await self._checkout(job, ctx, sha, dest_root=self.lab_checkouts)
         stable = Path(ctx.extras.get("lab_src_dir", self.lab_checkouts / "current"))
         await asyncio.to_thread(_repoint, stable, src)
@@ -605,7 +637,187 @@ class DockerLabExecutor:
             if old != src:
                 await self._remove_worktree(old)
         await _run(["git", "worktree", "prune"], limit_seconds=60, cwd=self.lab_mirror)
-        return {"container_id": container, "commit": sha}
+        return {"container_id": container, "commit": sha}, src
+
+    # ------------------------------------------------------------------ apply-to-lab acceptance (ADR-0014)
+    async def host_claims(self) -> dict[str, Any]:
+        """Docker daemon facts signed into every manifest (self-reported, ADR-0015)."""
+
+        code, out = await _run([DOCKER, "info", "--format", "{{json .}}"], limit_seconds=30)
+        if code != 0:
+            return {"docker_info": "unavailable"}
+        try:
+            info = json.loads(out.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            return {"docker_info": "unparseable"}
+        keys = ("ID", "ServerVersion", "OperatingSystem", "KernelVersion", "Architecture", "CgroupVersion",
+                "SecurityOptions")
+        return {"docker": {k: info.get(k) for k in keys}, "sandbox_limits": self.limits.report()}
+
+    async def _container_state(self, cid: str) -> dict[str, Any]:
+        code, out = await _run([DOCKER, "inspect", "--format",
+                                "{{.Image}} {{.RestartCount}} {{.State.Running}} "
+                                "{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}", cid], limit_seconds=30)
+        parts = out.split()
+        if code != 0 or len(parts) != 4:
+            return {"image": None, "restart_count": None, "running": False, "health": "unknown"}
+        return {"image": parts[0], "restart_count": int(parts[1]) if parts[1].isdigit() else None,
+                "running": parts[2] == "true", "health": parts[3]}
+
+    async def _lab_deployed(self, job: ClaimedJob, ctx: ExecutionContext, service: str,
+                            sha: str) -> tuple[StageReport, str | None, Path | None]:
+        """Stage 1: the service was rebuilt from ``sha`` and its one labelled container runs that image."""
+
+        started = _monotonic()
+        try:
+            info, src = await self._lab_rebuild_at(job, ctx, service, sha)
+        except RuntimeError as exc:  # includes StackError
+            return StageReport(stage="deployed", ok=False, duration_ms=_ms(started), error=str(exc)[:500],
+                               detail={"commit": sha}), None, None
+        cid = str(info["container_id"])
+        expected = await self._image_digest(LAB_SERVICE_IMAGE.format(service=service))
+        state = await self._container_state(cid)
+        ok = bool(state["running"]) and expected != "unknown" and state["image"] == expected
+        return StageReport(stage="deployed", ok=ok, duration_ms=_ms(started),
+                           detail={"commit": sha, "container_id": cid, "image_id": state["image"],
+                                   "built_image_id": expected, "running": state["running"]},
+                           error=None if ok else "the running container is not the image built from this commit"), cid, src
+
+    async def _lab_healthy(self, service: str, cid: str, spec: dict[str, Any], network: str,
+                           token: str) -> StageReport:
+        """Stage 2: Docker reports healthy (or, without a healthcheck, a stable running container),
+        and for order-api its /health endpoint answers 200 from inside the lab network."""
+
+        started = _monotonic()
+        deadline = started + int(spec.get("health_timeout_seconds", 120))
+        stability = int(spec.get("stability_seconds", 10))
+        polls = 0
+        first = await self._container_state(cid)
+        stable_since: float | None = None
+        docker_ok = False
+        state = first
+        while _monotonic() < deadline:
+            polls += 1
+            state = await self._container_state(cid)
+            if not state["running"]:
+                return StageReport(stage="health_verified", ok=False, duration_ms=_ms(started),
+                                   detail={"polls": polls, **state}, error="container is not running: "
+                                   + (await self._logs(cid))[-400:])
+            if state["health"] == "healthy":
+                docker_ok = True
+                break
+            if state["health"] == "none":
+                if state["restart_count"] != first["restart_count"]:
+                    first, stable_since = state, None  # restarted: the stability window starts again
+                if stable_since is None:
+                    stable_since = _monotonic()
+                if _monotonic() - stable_since >= stability:
+                    docker_ok = True
+                    break
+            await asyncio.sleep(2)
+        detail: dict[str, Any] = {"polls": polls, "docker_health": state["health"], "restart_count": state["restart_count"],
+                                  "method": "docker_healthcheck" if state["health"] != "none" else "stable_running"}
+        if not docker_ok:
+            return StageReport(stage="health_verified", ok=False, duration_ms=_ms(started), detail=detail,
+                               error=f"not healthy within {spec.get('health_timeout_seconds', 120)}s "
+                                     f"(docker health: {state['health']})")
+        if service == "order-api":
+            code, text = await _run_sandbox(hardened_run_args(
+                name=f"gt-health-{secrets.token_hex(4)}", image=LAB_PROBE_IMAGE, network=network, limits=self.limits,
+                detach=False, labels={"ghosttrace.role": "lab-health"},
+                env={"SUPPORT_TEST_BASE_URL": LAB_ORDER_API_URL, "SUPPORT_TEST_SERVICE_TOKEN": token},
+                command=["python", "-m", "support_target.client.probe", "GET", "/health", "readiness"]), limit_seconds=30)
+            status = None
+            try:
+                status = json.loads(text.strip().splitlines()[-1]).get("status")
+            except (ValueError, IndexError, AttributeError):
+                pass
+            detail["http_status"] = status
+            if code != 0 or status != 200:
+                return StageReport(stage="health_verified", ok=False, duration_ms=_ms(started), detail=detail,
+                                   error=f"GET /health answered {status} (exit {code})")
+        return StageReport(stage="health_verified", ok=True, duration_ms=_ms(started), detail=detail)
+
+    async def _lab_business(self, ctx: ExecutionContext, spec: dict[str, Any], src: Path, network: str,
+                            token: str) -> StageReport:
+        """Stage 3: the target task works on the live lab — the verification test, the frozen
+        regression suite and replays of the request that failed, all against the deployed service."""
+
+        started = _monotonic()
+        if not token:
+            return StageReport(stage="business_recovered", ok=False, duration_ms=_ms(started),
+                               error="GHOSTTRACE_LAB_SERVICE_TOKEN is not configured; business checks cannot run")
+        tests = spec["tests"]
+        stack = {"network": network, "base_url": LAB_ORDER_API_URL}
+        catalogue = {str(ctx.catalogue_root / "faults"): "/checks/faults"}
+        frozen = {str(src / "regression"): "/checks/regression"}
+        verification = await self._pytest(stack, LAB_PROBE_IMAGE, catalogue, ["/checks/" + tests["verification_test"]],
+                                          (ctx.catalogue_root / "faults",), token=token)
+        regression = await self._pytest(stack, LAB_PROBE_IMAGE, frozen, ["/checks/" + t for t in tests["regression_suite"]],
+                                        (self.lab_checkouts,), token=token)
+        runs: list[RunOutcome] = []
+        manifest = spec.get("manifest")
+        if manifest:
+            runs = await self._replay(stack, manifest, LAB_PROBE_IMAGE, 0, int(spec.get("replay_runs", 3)), token=token)
+        problems = [f"{name} tests failed (exit {r.exit_code}, {r.failed} failed, {r.errors} errors)"
+                    for name, r in (("verification", verification), ("regression", regression))
+                    if r.exit_code != 0 or r.failed or r.errors or not r.passed]
+        if manifest:
+            path = manifest["input"]["path"]
+            bad = [r for r in runs if r.route != path or r.exception_type or r.http_status is None
+                   or not 200 <= r.http_status < 400]
+            if bad:
+                problems.append(f"{len(bad)}/{len(runs)} replays of {manifest['input']['method']} {path} still fail")
+        else:
+            problems.append("no replayable request from the verification; the failing task was not re-run")
+        return StageReport(stage="business_recovered", ok=not problems, duration_ms=_ms(started),
+                           tests=[verification, regression], runs=runs, error="; ".join(problems)[:2000] or None,
+                           detail={"base_url": LAB_ORDER_API_URL, "replays": len(runs)})
+
+    async def _lab_recover(self, job: ClaimedJob, ctx: ExecutionContext, service: str, baseline: str,
+                           spec: dict[str, Any], network: str, token: str) -> RecoveryReport:
+        """Redeploy the approved baseline (the state before this apply) and check it is healthy again."""
+
+        deployed, cid, _src = await self._lab_deployed(job, ctx, service, baseline)
+        stages = [deployed]
+        if deployed.ok and cid:
+            stages.append(await self._lab_healthy(service, cid, spec, network, token))
+        ok = all(s.ok for s in stages) and len(stages) == 2
+        return RecoveryReport(attempted=True, ok=ok, commit=baseline, stages=stages,
+                              error=None if ok else next((s.error for s in stages if not s.ok), "recovery incomplete"))
+
+    async def _lab_apply(self, job: ClaimedJob, ctx: ExecutionContext) -> RunnerResult:
+        p = job.params
+        service, spec = p["service"], p["acceptance"]
+        network = str(ctx.extras.get("lab_network", "ghosttrace-lab_lab-internal"))
+        token = str(ctx.extras.get("lab_service_token") or "")
+        deployed, cid, src = await self._lab_deployed(job, ctx, service, p["applied_commit"])
+        stages = [deployed]
+        if deployed.ok and cid and src:
+            health = await self._lab_healthy(service, cid, spec, network, token)
+            stages.append(health)
+            if health.ok:
+                try:
+                    stages.append(await self._lab_business(ctx, spec, src, network, token))
+                except (ValueError, RuntimeError) as exc:  # e.g. a refused test mount: fail the stage, still recover
+                    stages.append(StageReport(stage="business_recovered", ok=False, error=str(exc)[:500]))
+        report = LabAcceptanceReport(service=service, commit=p["applied_commit"], stages=stages)
+        failed = report.failed_stage()
+        if failed is None:
+            return RunnerResult(execution_mode="real", status="succeeded", acceptance=report,
+                                lab={"applied": True, "container_id": cid, "commit": p["applied_commit"]})
+        # Keep the failure evidence (stage reports + container log tail) before touching the lab again.
+        logs = await self._logs(cid) if cid else ""
+        evidence = json.dumps({"failed_stage": failed, "stages": [s.model_dump(mode="json") for s in stages],
+                               "container_log_tail": logs[-4000:]}, sort_keys=True).encode()
+        sha = hashlib.sha256(evidence).hexdigest()
+        with contextlib.suppress(Exception):  # an upload failure must not prevent the recovery
+            await ctx.upload_artifact("lab_acceptance", f"lab-acceptance-{failed}.json", evidence)
+        stages = [s.model_copy(update={"evidence_sha256": [sha]}) if not s.ok else s for s in stages]
+        recovery = await self._lab_recover(job, ctx, service, p["baseline_sha"], spec, network, token)
+        report = LabAcceptanceReport(service=service, commit=p["applied_commit"], stages=stages, recovery=recovery)
+        return RunnerResult(execution_mode="real", status="failed", acceptance=report,
+                            error={"code": f"{failed}_failed", "stage": failed, "recovered": recovery.ok})
 
     async def _lab(self, job: ClaimedJob, ctx: ExecutionContext) -> RunnerResult:
         p = job.params
@@ -619,8 +831,7 @@ class DockerLabExecutor:
                     health[svc] = {"container_id": cid, "health": out.strip() if code == 0 else "unknown"}
                 return RunnerResult(execution_mode="real", status="succeeded", lab={"health": health})
             if job.kind == "lab.apply_patch":
-                info = await self._lab_rebuild(job, ctx, service, p["applied_commit"])
-                return RunnerResult(execution_mode="real", status="succeeded", lab={"applied": True, **info})
+                return await self._lab_apply(job, ctx)
             kind = p["kind"]
             if kind in ("code_patch", "config_patch"):
                 info = await self._lab_rebuild(job, ctx, service, p["lab_commit"])

@@ -23,8 +23,10 @@ from pathlib import Path
 EXCLUDE_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "var", "faults", ".venv", "node_modules"}
 EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".sqlite3", ".db"}
 GIT_BIN = shutil.which("git") or "/usr/bin/git"
+# core.autocrlf=false: the lab repository stores exactly the bytes GhostTrace wrote, whatever the
+# host's git configuration, so diffs, trailers and file lists compare equal on every host.
 GIT_IDENTITY = ["-c", "user.name=GhostTrace Lab", "-c", "user.email=lab@ghosttrace.invalid",
-                "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"]
+                "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false"]
 
 
 class GitError(RuntimeError):
@@ -34,13 +36,22 @@ class GitError(RuntimeError):
 def _git(repo: Path, *args: str, input_text: str | None = None, check: bool = True) -> str:
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env["GIT_TERMINAL_PROMPT"] = "0"
+    # Bytes, not text mode: text-mode pipes translate "\n" to "\r\n" on Windows and corrupt patches.
     result = subprocess.run(  # noqa: S603 - fixed argv, no shell
-        [GIT_BIN, *GIT_IDENTITY, *args], cwd=repo, input=input_text, capture_output=True, text=True,
-        env=env, timeout=60, check=False,
+        [GIT_BIN, *GIT_IDENTITY, *args], cwd=repo, input=input_text.encode("utf-8") if input_text is not None else None,
+        capture_output=True, env=env, timeout=60, check=False,
     )
+    stdout = result.stdout.decode("utf-8", errors="replace")
     if check and result.returncode != 0:
-        raise GitError(f"git {args[0]} failed: {result.stderr.strip()[:500]}")
-    return result.stdout
+        stderr = result.stderr.decode("utf-8", errors="replace")
+        raise GitError(f"git {args[0]} failed: {stderr.strip()[:500]}")
+    return stdout
+
+
+def commit_message(subject: str, trailers: dict[str, str]) -> str:
+    """Commit message with git trailers (``Key: value`` lines after a blank line)."""
+
+    return subject + ("\n\n" + "\n".join(f"{k}: {v}" for k, v in trailers.items()) if trailers else "") + "\n"
 
 
 @dataclass(frozen=True)
@@ -66,10 +77,13 @@ class LabRepo:
                 out.add(path)
         return out
 
-    def commit_patch(self, patch: str, message: str) -> str:
+    def check_patch(self, patch: str) -> None:
         _git(self.path, "apply", "--check", "--index", "-", input_text=patch)
+
+    def commit_patch(self, patch: str, message: str) -> str:
+        self.check_patch(patch)
         _git(self.path, "apply", "--index", "-", input_text=patch)
-        _git(self.path, "commit", "-m", message)
+        _git(self.path, "commit", "-q", "-F", "-", input_text=message)
         return self.head()
 
     def restore_tree(self, sha: str, message: str) -> str:
@@ -78,8 +92,48 @@ class LabRepo:
         _git(self.path, "read-tree", "-u", "--reset", sha)
         status = _git(self.path, "status", "--porcelain")
         if status.strip():
-            _git(self.path, "commit", "-m", message)
+            _git(self.path, "commit", "-q", "-F", "-", input_text=message)
         return self.head()
+
+    def parents(self, sha: str) -> list[str]:
+        return _git(self.path, "rev-list", "--parents", "-n", "1", sha).split()[1:]
+
+    def trailers(self, sha: str) -> dict[str, str]:
+        """Trailers of a commit message (last ``Key: value`` block), as git parses them."""
+
+        out = _git(self.path, "show", "-s", "--format=%(trailers:only,unfold)", sha)
+        pairs = (line.split(":", 1) for line in out.splitlines() if ":" in line)
+        return {key.strip(): value.strip() for key, value in pairs}
+
+    def changed_files(self, older: str, newer: str) -> set[str]:
+        return {p for p in _git(self.path, "diff", "--name-only", "-z", older, newer).split("\0") if p}
+
+    def commits_with_trailer(self, key: str, value: str, rev: str = "HEAD") -> list[str]:
+        """Commits reachable from ``rev`` whose message carries ``key: value`` (newest first)."""
+
+        out = _git(self.path, "log", "--format=%H", "--fixed-strings", f"--grep={key}: {value}", rev)
+        return [sha for sha in out.split() if self.trailers(sha).get(key) == value]
+
+    def tree(self, sha: str) -> str:
+        return _git(self.path, "rev-parse", f"{sha}^{{tree}}").strip()
+
+    def dirty_paths(self) -> set[str]:
+        """Tracked paths with staged or unstaged changes (untracked files are ignored)."""
+
+        out: set[str] = set()
+        records = iter(_git(self.path, "status", "--porcelain", "-z", "--untracked-files=no").split("\0"))
+        for record in records:
+            if len(record) < 4:
+                continue
+            out.add(record[3:])
+            if record[0] in "RC":  # rename/copy: the next record is the original path
+                out.add(next(records, ""))
+        return {p for p in out if p}
+
+    def reset_to_head(self) -> None:
+        """Discard staged and unstaged changes to tracked files (lab repository only)."""
+
+        _git(self.path, "read-tree", "-u", "--reset", "HEAD")
 
     def add_worktree(self, sha: str, dest: Path) -> Path:
         dest.parent.mkdir(parents=True, exist_ok=True)

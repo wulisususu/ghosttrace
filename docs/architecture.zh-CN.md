@@ -26,7 +26,8 @@
 7. **复现**：`reproduction/manifest.py` 生成清单（代码 SHA、依赖锁、镜像 digest、输入、故障条件、种子、超时、≥3 次）；派发 `repro.run` 给 Runner。
 8. **补丁**：`repair/` 在一次性 git worktree 中生成 unified diff；Diff 策略（路径白名单、拒绝删除/重命名/二进制/权限/依赖变更）+ AI Aegis `secure_path_join` + `SkillScannerService` 风险扫描。
 9. **验证**：`verify.run` —— before（未修复，故障测试须通过以证明故障存在）/ after（修复后验证测试通过）/ 冻结回归集（取自 baseline）；`verification/service.py` 给出判定，`verified` 只对真实执行成立（数据库 CHECK 约束）。
-10. **审批与应用**：`approval/service.py`（改写自 AI Aegis JIT）—— 单次、15 分钟/1 小时过期、绑定补丁 digest + 版本 + 目标 + baseline SHA + 验证记录；作者不能批准自己的补丁；自动化主体不能批准。应用只提交到授权实验仓库，并派发 `lab.apply_patch`。
+10. **审批与应用**：`approval/service.py`（改写自 AI Aegis JIT）—— 单次、15 分钟/1 小时过期、绑定补丁 digest + 版本 + 目标 + baseline SHA + 验证记录；作者不能批准自己的补丁；自动化主体不能批准；拒绝补丁在同一事务内撤销其有效审批。应用是一个 Saga（`approval/lab_apply.py`，ADR-0013）：请求事务只消费审批、写 `lab_applies`（`requested`）并入队 Worker 步骤作业（outbox），不碰 git；Worker 在行锁下逐步执行「提交到授权实验仓库（带 `GhostTrace-Lab-Apply` trailer）→ 派发 `lab.apply_patch`」，每步先检查 lab HEAD，崩溃后重跑会认领自己的提交而不重复提交；Runner 失败只改数据库并排入回滚步骤；对账清扫重排丢失的步骤，无法识别的 git 状态进入 `needs_attention`。
+    **应用验收**（ADR-0014）：Runner 在同一个 `lab.apply_patch` 作业里依次验证 `deployed`（唯一带标签的容器运行的是由该提交构建的镜像）→ `health_verified`（Docker 健康或无健康检查时稳定运行，order-api 在 Lab 网络内 `GET /health` 返回 200）→ `business_recovered`（以批准所依据的验证的验证测试、冻结回归集和失败请求重放对正在运行的 Lab 执行）；首个失败阶段即停止，上传 `lab_acceptance` 证据，自动重新部署批准的基线并复查健康，Saga 回滚实验仓库。只有经过签名核验的结果到达 `business_recovered`，补丁才是 `applied_to_lab`。
 11. **恢复**：LayerTrace 恢复门禁（告警全部恢复 + 稳定窗口 + 数据源非 stale）之上再要求新的业务成功证据，Incident 才 `resolved`。
 
 ## 3. Incident 工作流
@@ -47,6 +48,7 @@ resolved → investigating（同一指纹再次触发时重开）
 
 - **工具执行点**：靶场 Agent 的每次工具调用经 `sdk/guard.py`（LangChain `AgentMiddleware`）→ `security/aegis.py`：AI Aegis 五段管线 + 工具权限引擎 + Guardian/社区规则（只作证据）。deny 时工具不执行（哨兵文件证明）；Aegis 不可用时敏感工具拒绝（fail closed），只读查询按显式策略降级并标 `security_source_unavailable`。
 - **沙箱**（`runner/executors/docker.py`）：非 root、`--cap-drop ALL`、`no-new-privileges`、只读根 + noexec tmpfs、CPU/内存/PID 上限、每作业 `--internal` 网络、无 Docker socket/HOME/SSH/凭据；拒绝把密钥类环境变量传入沙箱；超时后按名称删除容器；所有 docker 调用为参数列表，无 `shell=True`。
+- **Runner 身份与证据**（ADR-0015）：真实 Runner 由管理员预注册（执行器、能力、Lab target、固定的 Ed25519 节点公钥），凭注册密钥 + 节点私钥签署的一次性挑战登记；每个 real 结果附签名证据清单，绑定作业、租约、参数摘要、结果摘要与上传产物摘要，控制面核验通过才接受。`execution_mode=real` 本身不算证据。签名证明「出自哪个节点、未被篡改」，不证明主机真的执行了（无硬件远程证明）。
 - **Lab 门控**：只操作带 `ghosttrace.lab=true` 与服务标签的容器，按完整容器 ID；每个实验有截止时间与独立恢复路径（ADR-0005）。
 - **导出**：工具执行决策可经 AI Aegis `siem_ocsf` 编码为 OCSF 1.3.0（class 1007，`raw_data` 恒为空）拉取导出。
 - **审计**：只追加 SHA-256 哈希链（改写自 AI Aegis，PostgreSQL 事务锁串行化），`GET /api/v1/audit/integrity` 校验。

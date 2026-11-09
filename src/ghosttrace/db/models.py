@@ -752,6 +752,58 @@ class Approval(UUIDPrimaryKey, CreatedAtMixin, Base):
     consumed_by_job: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
 
 
+LAB_APPLY_STATUSES = (
+    "requested",
+    "committed",
+    "dispatched",
+    # ADR-0014: acceptance after the runner deployed the patch, in this order. Only
+    # business_recovered marks the patch applied_to_lab.
+    "deployed",
+    "health_verified",
+    "business_recovered",
+    "simulated",
+    "rollback_pending",
+    "rolled_back",
+    "aborted",
+    "needs_attention",
+)
+
+
+class LabApply(UUIDPrimaryKey, CreatedAtMixin, UpdatedAtMixin, Base):
+    """Apply-to-lab saga (ADR-0013): one row per consumed approval, advanced step by step."""
+
+    __tablename__ = "lab_applies"
+    __table_args__ = (
+        CheckConstraint(_in("status", LAB_APPLY_STATUSES), name="lab_apply_status"),
+        UniqueConstraint("approval_id", name="uq_lab_apply_approval"),
+        Index("ix_lab_apply_status", "status", "updated_at"),
+        Index("ix_lab_apply_patch", "patch_id", "created_at"),
+    )
+
+    patch_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("patch_candidates.id", ondelete="CASCADE"), nullable=False
+    )
+    approval_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("approvals.id"), nullable=False)
+    target_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("targets.id"), nullable=False)
+    project_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    actor_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    baseline_sha: Mapped[str] = mapped_column(String(64), nullable=False)
+    patch_digest: Mapped[str] = mapped_column(String(80), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="requested")
+    attention_from: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    applied_commit: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    rollback_commit: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    runner_job_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    step_job_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    step_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # since the last transition
+    steps_scheduled: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # ever; names step jobs
+    last_error: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False, default=dict)
+    history: Mapped[list[Any]] = mapped_column(JSONType, nullable=False, default=list)
+    row_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    # ADR-0014: the runner's per-stage acceptance evidence and recovery report (kept on failure).
+    acceptance: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False, default=dict)
+
+
 EXPERIMENT_STATUSES = (
     "preparing",
     "running",
@@ -827,6 +879,8 @@ class Job(UUIDPrimaryKey, CreatedAtMixin, UpdatedAtMixin, Base):
     runner_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # ADR-0015: the control plane's verification of the runner's signed evidence manifest.
+    attestation: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
 
 
 class Runner(UUIDPrimaryKey, Base):
@@ -849,6 +903,13 @@ class Runner(UUIDPrimaryKey, Base):
     registered_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)
     last_heartbeat_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # ADR-0015: admin-provisioned node identity. Capabilities, targets and executor kind of a
+    # provisioned runner come from this row, never from the runner's registration request.
+    provisioned_by: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    public_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    key_fingerprint: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    enroll_nonce_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    enroll_nonce_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 class Artifact(UUIDPrimaryKey, CreatedAtMixin, Base):
@@ -863,6 +924,8 @@ class Artifact(UUIDPrimaryKey, CreatedAtMixin, Base):
     content_type: Mapped[str] = mapped_column(String(128), nullable=False)
     size: Mapped[int] = mapped_column(Integer, nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    # SHA-256 of the bytes the runner sent, before redaction (bound into its signed manifest).
+    received_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     storage_path: Mapped[str] = mapped_column(Text, nullable=False)
     redaction_version: Mapped[str] = mapped_column(String(16), nullable=False, default="v1")
     uploaded_by: Mapped[str] = mapped_column(String(256), nullable=False)

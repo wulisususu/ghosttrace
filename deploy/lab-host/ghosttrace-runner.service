@@ -23,16 +23,19 @@ Wants=network-online.target
 Type=simple
 User=ghosttrace-runner
 Group=ghosttrace-runner
-# runner.env: GHOSTTRACE_API=https://…, RUNNER_REGISTRATION_SECRET=… (the runner registers itself and
-# keeps the scoped credential in memory) or GHOSTTRACE_RUNNER_CREDENTIAL=…,
+# runner.env: GHOSTTRACE_API=https://…, RUNNER_REGISTRATION_SECRET=… (ADR-0015: an admin provisions
+# this runner with its node public key first; the runner signs an enrollment challenge with
+# GHOSTTRACE_RUNNER_IDENTITY_KEY and keeps the scoped credential in memory) or GHOSTTRACE_RUNNER_CREDENTIAL=…,
 # DOCKER_HOST=unix:///run/user/<uid>/docker.sock,
-# GHOSTTRACE_LAB_SRC=/var/lib/ghosttrace-runner/lab-src
+# GHOSTTRACE_LAB_SRC=/var/lib/ghosttrace-runner/lab-src,
+# GHOSTTRACE_LAB_NETWORK=ghosttrace-lab_lab-internal, GHOSTTRACE_LAB_SERVICE_TOKEN=… (ADR-0014 acceptance)
 EnvironmentFile=/etc/ghosttrace/runner.env
 WorkingDirectory=/opt/ghosttrace
 ExecStart=/opt/ghosttrace/.venv/bin/ghosttrace-runner --executor docker \
   --catalogue /opt/ghosttrace/examples/customer-support-agent \
   --lab-mirror /var/lib/ghosttrace-runner/lab-mirror \
-  --lab-compose-file /opt/ghosttrace/deploy/lab-host/compose.lab.yaml
+  --lab-compose-file /opt/ghosttrace/deploy/lab-host/compose.lab.yaml \
+  --identity-key /var/lib/ghosttrace-runner/node-identity.pem
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=yes

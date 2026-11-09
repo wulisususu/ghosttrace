@@ -466,7 +466,7 @@ export const en = {
     subtitle: "Only remote trusted runners touch Docker. Simulated runners exercise the protocol but never produce verified results.",
     registered: "Registered runners",
     empty: "No lab runner registered",
-    emptyBody: "Start ghosttrace-runner --executor docker on the lab host with RUNNER_REGISTRATION_SECRET.",
+    emptyBody: "Provision the runner with its node public key (POST /api/v1/runners, admin), then start ghosttrace-runner --executor docker on the lab host.",
     colRunner: "Runner",
     colStatus: "Status",
     colExecutor: "Executor",
@@ -489,7 +489,7 @@ export const en = {
     dockerNote: "Runs reproductions and verifications in hardened sandboxes on the lab host.",
     simNote: "Exercises the job protocol; its results are labelled and can never be approved.",
     noDocker: "No Docker runner yet",
-    noDockerBody: "Start ghosttrace-runner --executor docker on the dedicated lab host with RUNNER_REGISTRATION_SECRET. It registers itself and pulls jobs; GhostTrace never connects to Docker.",
+    noDockerBody: "An admin provisions the runner with the public key generated on the dedicated lab host (ghosttrace-runner --print-public-key). The runner then enrolls by signing a challenge, pulls jobs and signs every real result; GhostTrace never connects to Docker.",
   },
   settings: {
     kicker: "11 — Operate",

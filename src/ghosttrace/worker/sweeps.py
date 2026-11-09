@@ -32,6 +32,7 @@ async def run_retention_if_due(*, force: bool = False) -> dict[str, int] | None:
 
 
 async def run_all() -> dict[str, int]:
+    from ghosttrace.approval.lab_apply import reconcile as reconcile_lab_applies
     from ghosttrace.approval.service import expire_approvals
     from ghosttrace.incidents.detection import detect_incidents, sweep_incident_recovery
     from ghosttrace.ingestion.sources import sweep_staleness
@@ -46,7 +47,7 @@ async def run_all() -> dict[str, int]:
         out["incidents"] = len(await detect_incidents(session, project))
         out["recovered"] = len(await sweep_incident_recovery(session))
     for name, fn in (("lab_deadlines", enforce_deadlines), ("runners_offline", mark_offline_runners),
-                     ("approvals_expired", expire_approvals)):
+                     ("approvals_expired", expire_approvals), ("lab_apply_steps_requeued", reconcile_lab_applies)):
         async with session_scope() as session:
             out[name] = int(await fn(session))
     retention = await run_retention_if_due()

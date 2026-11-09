@@ -6,6 +6,11 @@ Registration exchanges the registration secret for a scoped runner credential.
 Runner credentials can only reach ``/api/v1/runner/*`` and only act on jobs
 leased to that runner. Jobs are typed and validated; results are validated
 against the protocol before any domain state changes.
+
+ADR-0015: real runners are provisioned by an admin (``POST /runners``) with a
+pinned node key and enroll with a signed challenge; a real result is accepted
+only with a signed manifest that verifies against the job, the lease, the
+result document and the uploaded artifacts.
 """
 
 from __future__ import annotations
@@ -32,9 +37,16 @@ from ghosttrace.db.session import get_session
 from ghosttrace.ingestion.redact import scrub_text
 from ghosttrace.jobs import queue
 from ghosttrace.lab.repository import GIT_BIN
-from ghosttrace.runner import dispatch
+from ghosttrace.runner import attestation, dispatch
 from ghosttrace.runner.protocol import JOB_KINDS, PROTOCOL_VERSION, SHA_RE, RunnerResult
-from ghosttrace.runner.registry import RegistrationError, register_runner, revoke_runner
+from ghosttrace.runner.registry import (
+    ProvisioningError,
+    RegistrationError,
+    issue_enroll_nonce,
+    provision_runner,
+    register_runner,
+    revoke_runner,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["runners"])
 ARTIFACT_TYPES = {"text/plain", "application/json", "application/x-ndjson"}
@@ -49,6 +61,31 @@ class RegisterIn(BaseModel):
     labels: dict[str, str] = Field(default_factory=dict)
     allowed_targets: list[str] = Field(default_factory=list, max_length=50)
     max_concurrency: int = Field(default=1, ge=1, le=8)
+    # ADR-0015: a provisioned runner with a node key answers the enrollment challenge.
+    nonce: str | None = Field(default=None, min_length=16, max_length=128)
+    signature: str | None = Field(default=None, min_length=16, max_length=256)
+
+
+class ProvisionIn(BaseModel):
+    name: str = Field(min_length=3, max_length=128, pattern=r"^[a-z0-9][a-z0-9\-\.]*$")
+    executor_kind: str = Field(pattern=r"^(docker|simulated)$")
+    capabilities: list[str] = Field(min_length=1, max_length=20)
+    allowed_targets: list[uuid.UUID] = Field(default_factory=list, max_length=50)
+    public_key: str | None = Field(default=None, min_length=40, max_length=1024,
+                                   description="Ed25519 node public key (PEM or base64 of the raw 32 bytes)")
+    labels: dict[str, str] = Field(default_factory=dict)
+    max_concurrency: int = Field(default=1, ge=1, le=8)
+
+
+class EnrollChallengeIn(BaseModel):
+    registration_secret: str = Field(min_length=16, max_length=512)
+    name: str = Field(min_length=3, max_length=128, pattern=r"^[a-z0-9][a-z0-9\-\.]*$")
+
+
+class EnrollChallengeOut(BaseModel):
+    runner_id: uuid.UUID
+    nonce: str
+    expires_at: datetime
 
 
 class RegisterOut(BaseModel):
@@ -72,6 +109,8 @@ class RunnerOut(BaseModel):
     registered_at: datetime
     last_heartbeat_at: datetime | None
     credential_expires_at: datetime
+    provisioned_by: str | None = None
+    key_fingerprint: str | None = None
     running_jobs: int = 0
 
 
@@ -89,6 +128,8 @@ class LeaseIn(BaseModel):
 
 class CompleteIn(LeaseIn):
     result: dict[str, Any]
+    attestation: dict[str, Any] | None = Field(
+        default=None, description="signed evidence manifest; required for real results (ADR-0015)")
 
 
 class FailIn(LeaseIn):
@@ -110,20 +151,70 @@ async def _leased(session: AsyncSession, runner: Runner, job_id: uuid.UUID) -> J
     return job
 
 
+def runner_out(runner: Runner, running: int = 0) -> RunnerOut:
+    return RunnerOut(**{k: getattr(runner, k) for k in RunnerOut.model_fields if k != "running_jobs"},
+                     running_jobs=running)
+
+
+@router.post("/runners", response_model=RunnerOut, status_code=201)
+async def provision(
+    body: ProvisionIn,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    principal: Annotated[Principal, Depends(require_role("admin"))],
+) -> RunnerOut:
+    """Admin pre-registration of a runner, its targets and its pinned node key (ADR-0015)."""
+
+    for target_id in body.allowed_targets:
+        target = await session.get(Target, target_id)
+        if target is None or target.project_id != principal.project_id:
+            raise api_error(422, "unknown_target", f"target {target_id} does not exist in this project")
+        if body.executor_kind == "docker" and target.environment != "lab":
+            raise api_error(422, "not_lab_target", "real runners only serve lab targets")
+    try:
+        runner = await provision_runner(
+            session, name=body.name, executor_kind=body.executor_kind, capabilities=body.capabilities,
+            allowed_targets=[str(t) for t in body.allowed_targets], public_key=body.public_key,
+            actor_id=principal.actor_id, labels=body.labels, max_concurrency=body.max_concurrency)
+    except ProvisioningError as exc:
+        raise api_error(exc.status, exc.code, str(exc)) from exc
+    await chain.append(session, actor_id=principal.actor_id, action="runner.provision", entity_type="runner",
+                       entity_id=runner.id, details={"executor_kind": runner.executor_kind,
+                                                     "capabilities": runner.capabilities,
+                                                     "allowed_targets": runner.allowed_targets,
+                                                     "key_fingerprint": runner.key_fingerprint})
+    return runner_out(runner)
+
+
+@router.post("/runners/enroll-challenge", response_model=EnrollChallengeOut, status_code=201)
+async def enroll_challenge(body: EnrollChallengeIn,
+                           session: Annotated[AsyncSession, Depends(get_session)]) -> EnrollChallengeOut:
+    try:
+        runner, nonce, expires = await issue_enroll_nonce(session, registration_secret=body.registration_secret,
+                                                          name=body.name)
+    except RegistrationError as exc:
+        raise api_error(401, "registration_rejected", str(exc)) from exc
+    return EnrollChallengeOut(runner_id=runner.id, nonce=nonce, expires_at=expires)
+
+
 @router.post("/runners/register", response_model=RegisterOut, status_code=201)
 async def register(body: RegisterIn, session: Annotated[AsyncSession, Depends(get_session)]) -> RegisterOut:
     try:
         runner, token = await register_runner(
             session, registration_secret=body.registration_secret, name=body.name, capabilities=body.capabilities,
             executor_kind=body.executor_kind, version=body.version, labels=body.labels,
-            allowed_targets=body.allowed_targets, max_concurrency=body.max_concurrency)
+            allowed_targets=body.allowed_targets, max_concurrency=body.max_concurrency,
+            nonce=body.nonce, signature=body.signature)
     except RegistrationError as exc:
+        # The consumed challenge must be persisted even though the request fails.
+        await session.commit()
         raise api_error(401, "registration_rejected", str(exc)) from exc
     except ValueError as exc:
         raise api_error(422, "invalid_capabilities", str(exc)) from exc
     await chain.append(session, actor_id=f"runner:{body.name}", action="runner.register", entity_type="runner",
-                       entity_id=runner.id, details={"executor_kind": body.executor_kind,
-                                                     "capabilities": runner.capabilities})
+                       entity_id=runner.id, details={"executor_kind": runner.executor_kind,
+                                                     "capabilities": runner.capabilities,
+                                                     "provisioned": bool(runner.provisioned_by),
+                                                     "key_fingerprint": runner.key_fingerprint})
     return RegisterOut(runner_id=runner.id, credential=token, credential_expires_at=runner.credential_expires_at,
                        lease_seconds=get_settings().runner_lease_seconds, protocol_version=PROTOCOL_VERSION)
 
@@ -138,8 +229,7 @@ async def list_runners(
     for r in rows:
         running = (await session.execute(select(func.count(Job.id)).where(Job.runner_id == r.id,
                                                                           Job.status == "running"))).scalar_one()
-        out.append(RunnerOut(**{k: getattr(r, k) for k in RunnerOut.model_fields if k != "running_jobs"},
-                             running_jobs=int(running)))
+        out.append(runner_out(r, int(running)))
     return out
 
 
@@ -155,7 +245,7 @@ async def revoke(
         raise api_error(404, "not_found", "runner not found") from exc
     await chain.append(session, actor_id=principal.actor_id, action="runner.revoke", entity_type="runner",
                        entity_id=runner.id)
-    return RunnerOut(**{k: getattr(runner, k) for k in RunnerOut.model_fields if k != "running_jobs"})
+    return runner_out(runner)
 
 
 @router.post("/runner/heartbeat")
@@ -239,6 +329,32 @@ async def complete_job(
         raise api_error(422, "execution_mode_mismatch", "a simulated runner cannot report real execution")
     if job.status == "succeeded" and job.result == result.model_dump(mode="json"):
         return {"job_id": str(job.id), "status": job.status, "idempotent_replay": True}
+    if job.lease_token != body.lease_token:
+        raise api_error(409, "lease_lost", "lease not held")
+    if result.execution_mode == "real":
+        # ADR-0015: "real" is a claim, not evidence. Only a provisioned runner with a pinned node
+        # key may report it, and only with a manifest that verifies against this job and lease.
+        if not runner.provisioned_by or not runner.public_key or not runner.key_fingerprint:
+            raise api_error(422, "attestation_required", "real results need a provisioned runner with a pinned node key")
+        artifacts = (await session.execute(select(Artifact).where(Artifact.job_id == job.id))).scalars().all()
+        record, problems = attestation.verify_attestation(body.attestation, attestation.Expected(
+            runner_id=str(runner.id), key_fingerprint=runner.key_fingerprint, public_key=runner.public_key,
+            job_id=str(job.id), job_kind=job.kind, attempt=job.attempts,
+            target_id=str(job.target_id) if job.target_id else None, payload_digest=job.payload_digest,
+            lease_token=body.lease_token, result_digest=attestation.result_digest(result.model_dump(mode="json")),
+            started_at=job.started_at,
+            artifacts={a.received_sha256: (str(a.id), a.kind) for a in artifacts if a.received_sha256}))
+        if problems:
+            await chain.append(session, actor_id=f"runner:{runner.name}", action="runner.attestation_rejected",
+                               entity_type="job", entity_id=job.id, decision="rejected",
+                               details={"problems": problems[:10], "key_fingerprint": runner.key_fingerprint})
+            await session.commit()  # keep the audit record; the result itself is not accepted
+            raise api_error(422, "attestation_invalid", "the signed evidence manifest does not verify",
+                            {"problems": problems[:10]})
+        job.attestation = record
+    else:
+        job.attestation = {"status": "not_applicable", "execution_mode": "simulated"}
+    await session.flush()  # the domain hook reads job.attestation (ADR-0015)
     try:
         job = await dispatch.record_result(session, job, body.lease_token, result)
     except queue.LeaseLost as exc:
@@ -309,7 +425,8 @@ async def upload_artifact(
     path = root / f"{sha[:16]}-{safe_name}"
     path.write_bytes(payload)
     row = Artifact(job_id=job.id, kind=kind, name=safe_name, content_type=content_type, size=len(payload), sha256=sha,
-                   storage_path=str(path), uploaded_by=f"runner:{runner.name}")
+                   received_sha256=hashlib.sha256(data).hexdigest(), storage_path=str(path),
+                   uploaded_by=f"runner:{runner.name}")
     session.add(row)
     await session.flush()
     return {"artifact_id": str(row.id), "sha256": sha, "size": len(payload), "redacted": payload != data}

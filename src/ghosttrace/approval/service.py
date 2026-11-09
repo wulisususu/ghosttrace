@@ -10,6 +10,8 @@
 #   apply-to-lab job, and requires a real verified verification and separation of duties.
 #   Every patch rejection revokes the patch's active approvals in the same transaction, and
 #   apply-to-lab re-reads the locked patch row and refuses unless it is still approved_for_lab.
+#   Apply-to-lab only records the intent; the lab git commit, the runner job and any rollback
+#   are steps of the saga in approval/lab_apply.py (ADR-0013).
 """ApprovalService (PRD FR-08, M12)."""
 
 from __future__ import annotations
@@ -17,19 +19,24 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ghosttrace.approval import lab_apply
 from ghosttrace.audit import chain
-from ghosttrace.db.models import Approval, Incident, Job, PatchCandidate, Target, VerificationRun
-from ghosttrace.domain.ports import RunnerJobSpec
+from ghosttrace.db.models import (
+    Approval,
+    Incident,
+    LabApply,
+    PatchCandidate,
+    Target,
+    VerificationRun,
+)
 from ghosttrace.incidents import workflow
 from ghosttrace.lab.repository import GitError, LabRepo
-from ghosttrace.runner.dispatch import RunnerDispatcher, on_result
-from ghosttrace.runner.protocol import RunnerResult
 
 # AI Aegis JIT offers 15m / 1h; GhostTrace approvals are short-lived and single-use.
 APPROVAL_TTL = {"15m": timedelta(minutes=15), "1h": timedelta(hours=1)}
@@ -82,8 +89,8 @@ async def reject_patch(session: AsyncSession, patch: PatchCandidate, *, actor_id
         dispatched = (await session.execute(select(Approval.id).where(
             Approval.patch_id == patch.id, Approval.status == "consumed").limit(1))).scalar_one_or_none()
         if dispatched is not None:
-            raise ApprovalError("apply_dispatched", "the patch was already committed to the lab repository under "
-                                                    f"approval {dispatched}; restore the lab instead of rejecting")
+            raise ApprovalError("apply_dispatched", f"approval {dispatched} was already used to apply this patch to the "
+                                                    "lab; follow the lab apply instead of rejecting")
     revoked = await _revoke_active_approvals(session, patch.id, actor_id=actor_id, reason="patch rejected")
     patch.status, patch.row_version = "rejected", patch.row_version + 1
     await chain.append(session, actor_id=actor_id, action="patch.rejected", entity_type="patch", entity_id=patch.id,
@@ -191,8 +198,8 @@ async def expire_approvals(session: AsyncSession) -> int:
 
 
 async def apply_to_lab(session: AsyncSession, patch: PatchCandidate, *, actor_id: str, roles: frozenset[str],
-                       project_id: str) -> tuple[Approval, uuid.UUID]:
-    """Consume the approval exactly once and dispatch the lab apply job."""
+                       project_id: str) -> tuple[Approval, LabApply, uuid.UUID]:
+    """Consume the approval exactly once and record the apply saga with its first step job."""
 
     if "approver" not in roles and "admin" not in roles:
         raise ApprovalError("forbidden", "approver role required", 403)
@@ -231,58 +238,9 @@ async def apply_to_lab(session: AsyncSession, patch: PatchCandidate, *, actor_id
         .values(status="consumed", consumed_at=now).execution_options(synchronize_session=False))
     if consumed.rowcount != 1:  # type: ignore[attr-defined]
         raise ApprovalError("approval_consumed", "this approval was already used")
-    try:
-        applied_commit = repo.commit_patch(patch.diff_text, f"apply patch {patch.id} v{patch.version} (approval {approval.id})")
-    except GitError as exc:
-        raise ApprovalError("apply_conflict", f"patch no longer applies to the lab repository: {exc}") from exc
-    service = "order-mcp" if any(f.startswith("src/support_target/order_mcp/") or f == "deploy/lab.env" for f in patch.files) else "order-api"
-    job_id = await RunnerDispatcher(session).submit(
-        RunnerJobSpec(kind="lab.apply_patch", target_id=str(target.id), timeout_seconds=1200, params={
-            "patch_id": str(patch.id), "approval_id": str(approval.id), "patch_digest": patch.diff_digest,
-            "diff": patch.diff_text, "baseline_sha": approval.baseline_sha, "applied_commit": applied_commit,
-            "service": service}),
-        owner_id=actor_id, project_id=project_id, idempotency_key=f"apply:{approval.id}")
-    await session.execute(update(Approval).where(Approval.id == approval.id).values(consumed_by_job=job_id))
-    await chain.append(session, actor_id=actor_id, action="patch.apply_requested", entity_type="patch", entity_id=patch.id,
-                       details={"approval_id": str(approval.id), "applied_commit": applied_commit, "job_id": str(job_id),
-                                "baseline_sha": approval.baseline_sha})
+    # Intent + outbox job only: the git commit and the runner job are saga steps in the worker
+    # (ADR-0013), so a failed transaction here leaves nothing behind in the lab repository.
+    apply, step_job = await lab_apply.start(session, patch=patch, approval=approval, target=target,
+                                            actor_id=actor_id, project_id=project_id)
     await session.refresh(approval)
-    return approval, job_id
-
-
-@on_result("lab.apply_patch")
-async def apply_result(session: AsyncSession, job: Job, result: RunnerResult | None, error: dict[str, Any] | None) -> None:
-    patch = await session.get(PatchCandidate, uuid.UUID(job.payload["patch_id"]))
-    target = await session.get(Target, patch.target_id) if patch else None
-    if patch is None or target is None:
-        return
-    ok = result is not None and result.status == "succeeded"
-    real = result is not None and result.execution_mode == "real"
-    if ok and real:
-        patch.status = "applied_to_lab"
-        await chain.append(session, actor_id="ghosttrace:runner", action="patch.applied_to_lab", entity_type="patch",
-                           entity_id=patch.id, decision="applied", details={"commit": job.payload["applied_commit"],
-                                                                           "lab": dict(result.lab) if result else {}})
-        return
-    if ok and not real:
-        # Simulated runner: the lab repository commit exists but no lab container changed.
-        patch.risk = {**patch.risk, "lab_apply": {"execution_mode": "simulated", "commit": job.payload["applied_commit"],
-                                                  "note": "simulated runner; not applied to a running lab"}}
-        await chain.append(session, actor_id="ghosttrace:runner", action="patch.apply_simulated", entity_type="patch",
-                           entity_id=patch.id, decision="simulated")
-        return
-    # Failure → rollback the lab repository tree to the approved baseline (history kept).
-    repo = LabRepo(Path(target.lab_repo_path or "."))
-    rollback = None
-    try:
-        rollback = repo.restore_tree(job.payload["baseline_sha"], f"rollback failed apply of patch {patch.id}")
-    except GitError:
-        rollback = None
-    patch.status = "failed"
-    patch.risk = {**patch.risk, "lab_apply": {"error": error or (result.error if result else None),
-                                              "rollback_commit": rollback,
-                                              "recovery": "lab repository restored to the approved baseline; "
-                                                          "redeploy the lab service from that commit (lab.restore_fault) "
-                                                          "if the container was partially updated"}}
-    await chain.append(session, actor_id="ghosttrace:runner", action="patch.apply_failed", entity_type="patch",
-                       entity_id=patch.id, decision="failed", details={"rollback_commit": rollback})
+    return approval, apply, step_job.id

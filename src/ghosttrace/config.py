@@ -123,6 +123,10 @@ class Settings(BaseSettings):
     runner_lease_seconds: int = Field(default=60, ge=5, le=3600)
     runner_offline_after_seconds: int = Field(default=90, gt=0)
     runner_max_artifact_bytes: int = Field(default=5 * 1024 * 1024, gt=0)
+    # ADR-0015: real (docker) runners are always admin-provisioned with a pinned node key. This
+    # only lets a *simulated* runner register itself with the secret (development / demos).
+    runner_allow_simulated_self_registration: bool = False
+    runner_enroll_nonce_ttl_seconds: int = Field(default=120, ge=10, le=900)
 
     # --- Lab-host container probe (vendored LayerTrace vm_probe) -----------
     # "telemetry": OTLP / event batches register their own service instances (no probe; dev default).

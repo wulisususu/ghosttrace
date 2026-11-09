@@ -21,6 +21,7 @@ from ghosttrace.db.models import Diagnosis, FaultSample, Incident, Job, Reproduc
 from ghosttrace.domain.ports import RunnerJobSpec
 from ghosttrace.incidents import workflow
 from ghosttrace.reproduction.manifest import build_manifest, digest
+from ghosttrace.runner.attestation import is_attested
 from ghosttrace.runner.dispatch import RunnerDispatcher, on_result
 from ghosttrace.runner.protocol import FailureSignature, RunnerResult, RunOutcome
 
@@ -140,11 +141,14 @@ async def apply_reproduction_result(session: AsyncSession, job: Job, result: Run
     if repro.result == "reproduced" and (env is None or env.source_commit != repro.manifest["source_commit"]):
         repro.result = "inconclusive"  # no proof the replays ran the manifest's commit
     repro.status = "completed"
+    attested = is_attested(job)
     await chain.append(session, actor_id="ghosttrace:runner", action="reproduction.completed", entity_type="reproduction",
                        entity_id=repro.id, decision=repro.result,
-                       details={"execution_mode": result.execution_mode, "runs": len(result.runs)})
+                       details={"execution_mode": result.execution_mode, "runs": len(result.runs), "attested": attested,
+                                "manifest_digest": (job.attestation or {}).get("manifest_digest")})
     incident = await session.get(Incident, repro.incident_id)
-    if (incident is not None and repro.result == "reproduced" and result.execution_mode == "real"
+    # ADR-0015: only an attested real result moves the workflow; execution_mode alone is a claim.
+    if (incident is not None and repro.result == "reproduced" and result.execution_mode == "real" and attested
             and incident.workflow_status == "investigating"):
         await workflow.transition(session, incident, "reproduced", actor_id="ghosttrace:runner",
                                   reason=f"failure reproduced {len(result.runs)}/{len(result.runs)} times in the lab",

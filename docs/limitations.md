@@ -77,18 +77,43 @@ Tracked with acceptance commands in [plan/remote-lab-pending.md](plan/remote-lab
 
 ## Process
 
-- **Kiro.** Development so far was done with Claude Code, not Kiro, and is
-  recorded as such in [kiro-usage.md](kiro-usage.md). The `.kiro/` spec and
-  steering files exist; no Kiro usage is claimed.
+- **Kiro.** Development up to `732bb2e` was done with Claude Code, not Kiro,
+  and is recorded as such in [kiro-usage.md](kiro-usage.md). Kiro IDE has been
+  used since 2026-11-09: the P1-01 and P1-02 fixes (`ee5f49f`, `fa3e29a`), the
+  P1-03…P1-05 fixes, and the `.kiro/specs/ghosttrace/` spec, which was
+  reconstructed from the git history after the code was written.
 - **POST replays.** Ingestion never records request bodies (redaction, L11), so a
   failing POST is reproducible only when its fault scenario declares the exact
   `request.json_body`; otherwise the manifest is refused (`manifest_unavailable`)
   instead of replaying an empty or guessed body. All shipped scenarios are GET.
+- **Fault Lab and the lab repository.** Apply-to-lab is a recoverable saga
+  (ADR-0013), but Fault Lab experiments (`lab/experiments.py`) still commit the
+  fault and restore trees to the lab repository inside the request transaction;
+  a database failure after that git commit leaves the lab HEAD ahead of the
+  database. Not yet converted.
 - **Real Docker runner.** The lab database's writable tmpfs, the `pg_isready` /
   API readiness gates, exit-code checks and cleanup are verified against a
   recorded `docker` stand-in only; behaviour on a real daemon is RL-06/RL-08
   (NOT_RUN).
-- **Reuse ratio.** The code-line share of upstream code is 63.0 % for the whole
-  `src/ghosttrace` tree and 71.6 % for the core-engine scope of rules §2.3; which
+- **Runner evidence is signed, not hardware-attested** (ADR-0015). A real
+  result counts only with a manifest signed by the node key an admin pinned for
+  that runner, bound to the job, lease, parameters, result document and
+  uploaded artifacts. This proves *which* node produced it and that nothing was
+  changed afterwards; it does not prove the host executed what it reports. A
+  compromised lab host or a stolen node key can still sign false results, and
+  host facts (`docker info`, limits) are signed self-reports. There is no TPM /
+  SEV-SNP / Nitro attestation and no independent observer of the lab (the
+  control plane has no network path into it). Enrollment on a real lab host is
+  RL-14 (NOT_RUN).
+- **Apply-to-lab acceptance** (ADR-0014). `business_recovered` means the
+  approved verification's tests, the frozen regression suite and replays of the
+  failing request passed against the live lab, as reported by the attested
+  runner. The automatic recovery redeploys the baseline and checks deploy and
+  health only (the baseline still has the fault). On a real lab stack this is
+  RL-13 (NOT_RUN); if the recovery fails, the lab service needs a manual
+  redeploy (`lab_apply.service_not_recovered` in the audit log).
+- **Reuse ratio.** The code-line share of upstream code is 59.7 % for the whole
+  `src/ghosttrace` tree and 67.6 % for the core-engine scope of rules §2.3 (after
+  the original P1-03…P1-05 review fixes); which
   scope applies is for the rules owner to confirm
   ([upstream-integration.md](upstream-integration.md#reuse-ratio)).

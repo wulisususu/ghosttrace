@@ -463,7 +463,7 @@ export const zh: Dict = {
     subtitle: "只有远程可信 Runner 会操作 Docker。模拟 Runner 只用来走通协议，永远不会产生已验证的结果。",
     registered: "已注册的 Runner",
     empty: "尚未注册实验 Runner",
-    emptyBody: "在实验主机上用 RUNNER_REGISTRATION_SECRET 启动 ghosttrace-runner --executor docker。",
+    emptyBody: "先由管理员用节点公钥预注册 Runner（POST /api/v1/runners），再在实验主机上启动 ghosttrace-runner --executor docker。",
     colRunner: "Runner",
     colStatus: "状态",
     colExecutor: "执行器",
@@ -486,7 +486,7 @@ export const zh: Dict = {
     dockerNote: "在实验主机的加固沙箱中执行复现与验证。",
     simNote: "只用于走通任务协议；结果都有标记，永远不能被批准。",
     noDocker: "尚无 Docker Runner",
-    noDockerBody: "在专用实验主机上用 RUNNER_REGISTRATION_SECRET 启动 ghosttrace-runner --executor docker。它会自行注册并拉取任务；GhostTrace 从不连接 Docker。",
+    noDockerBody: "管理员用专用实验主机上生成的节点公钥（ghosttrace-runner --print-public-key）预注册 Runner；Runner 签署挑战完成登记，拉取任务并为每个真实结果签名；GhostTrace 从不连接 Docker。",
   },
   settings: {
     kicker: "11 — 运维",

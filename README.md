@@ -131,7 +131,8 @@ Key settings (full list in [.env.example](.env.example) and `src/ghosttrace/conf
 | `LAB_ENABLED` | Fault Lab and apply-to-lab; keep `false` outside a dedicated lab |
 | `MODEL_PROVIDER`, `MODEL_NAME`, `MODEL_BASE_URL`, `MODEL_API_KEY` | Optional OpenAI-compatible model (BYOK). Without it, diagnosis is rules-only and LLM patching reports `model_unavailable` |
 | `AEGIS_MODE` | `in_process` (default) or `sidecar` |
-| `RUNNER_REGISTRATION_SECRET` | Exchanged once by a lab runner for a scoped, revocable credential |
+| `RUNNER_REGISTRATION_SECRET` | Used by a lab runner, together with a signature from its admin-pinned node key, to obtain a scoped, revocable credential (ADR-0015) |
+| `RUNNER_ALLOW_SIMULATED_SELF_REGISTRATION` | `false` by default. `true` lets a *simulated* runner register itself with the secret (development only); real runners are always provisioned via `POST /api/v1/runners` |
 | `RETENTION_*` | LayerTrace retention policy (events/diagnoses 30 days by default) |
 
 ## Running with Docker (control plane and lab host)

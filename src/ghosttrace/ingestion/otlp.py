@@ -19,7 +19,7 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from google.protobuf.json_format import MessageToDict
@@ -103,8 +103,14 @@ def _hex(value: str | None, size: int) -> str | None:
     return raw.hex() if raw else None
 
 
+_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+
+
 def _ts(nanos: Any) -> datetime:
-    return datetime.fromtimestamp(int(nanos) / 1e9, tz=UTC)
+    # Exact integer floor to microseconds, like datetime.now(). Going through a float
+    # (nanos / 1e9) rounds to nearest and can land 1 µs after a native event taken at the same
+    # clock tick, which on hosts with a coarse clock moved last_seen before first_seen.
+    return _EPOCH + timedelta(microseconds=int(nanos) // 1000)
 
 
 def parse_otlp(body: bytes, content_type: str) -> OTLPBatch:

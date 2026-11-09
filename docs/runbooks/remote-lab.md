@@ -59,20 +59,49 @@ cp deploy/lab-host/env.example deploy/lab-host/.env && chmod 600 deploy/lab-host
 - `order-api` 挂载 `support-lab-fault` 卷（GT-F003 故障文件）；`support-agent` 挂载 `support-sentinels` 卷（GT-F004 副作用哨兵，必须始终为空）。
 - 数据库只在 `lab-internal`（internal 网络）上；服务通过 `egress` 网络向控制面发送遥测、访问可选模型端点。
 
-## 5. Runner 注册与运行（RL-06）
+## 5. Runner 预注册、登记与运行（RL-06、RL-14，ADR-0015）
 
-1. Runner 启动时用 `RUNNER_REGISTRATION_SECRET` 调用 `POST /api/v1/runners/register` 自行注册，换取带作用域、可撤销、有有效期的凭据（只保存在进程内存；凭据过期或重启后自动重新注册）。也可预先注册后通过 `GHOSTTRACE_RUNNER_CREDENTIAL` 提供凭据。
-2. 写入 `/etc/ghosttrace/runner.env`（权限 600，属主 ghosttrace-runner）：
+真实（docker）Runner 不能凭注册密钥自行注册：管理员先在控制面预注册它的名称、能力、可服务的 Lab target，
+以及在 Lab 主机上生成的 Ed25519 节点公钥；Runner 用私钥签署一次性挑战后才换到凭据，每个 real 结果都附带签名证据清单。
+
+1. 在 Lab 主机上生成节点密钥（只生成一次，私钥 0600，不离开主机），记下公钥与指纹：
+
+   ```bash
+   sudo -u ghosttrace-runner ghosttrace-runner --print-public-key \
+     --identity-key /var/lib/ghosttrace-runner/node-identity.pem
+   # {"public_key": "<base64>", "fingerprint": "ed25519:<sha256>"}
+   ```
+
+2. 管理员在控制面预注册（target id 取自 `GET /api/v1/targets`，只能是 Lab target）：
+
+   ```bash
+   curl -sS -X POST https://ghosttrace.example.internal/api/v1/runners -H "Authorization: Bearer $ADMIN_TOKEN" \
+     -H 'Content-Type: application/json' -d '{"name": "lab-runner-1", "executor_kind": "docker",
+       "capabilities": ["docker","repro.run","verify.run","lab.inject_fault","lab.restore_fault","lab.apply_patch","lab.health_check"],
+       "allowed_targets": ["<target-id>"], "public_key": "<base64>"}'
+   ```
+
+   返回的 `key_fingerprint` 必须与第 1 步一致。能力和 target 以这条记录为准，Runner 的登记请求无法扩大它们。
+3. Runner 启动时先 `POST /api/v1/runners/enroll-challenge` 取一次性 nonce，再用节点私钥签名后 `POST /api/v1/runners/register`，
+   换取带作用域、可撤销、有有效期的凭据（只保存在进程内存；过期或重启后自动重新登记）。
+4. 写入 `/etc/ghosttrace/runner.env`（权限 600，属主 ghosttrace-runner）：
 
    ```dotenv
    GHOSTTRACE_API=https://ghosttrace.example.internal
    RUNNER_REGISTRATION_SECRET=<与控制面一致>
    GHOSTTRACE_RUNNER_NAME=lab-runner-1
+   GHOSTTRACE_RUNNER_IDENTITY_KEY=/var/lib/ghosttrace-runner/node-identity.pem
    DOCKER_HOST=unix:///run/user/<uid>/docker.sock
    GHOSTTRACE_LAB_SRC=/var/lib/ghosttrace-runner/lab-src
+   # apply-to-lab 验收（ADR-0014）：探针加入的 Lab 网络，以及 deploy/lab-host/.env 中的 SUPPORT_SERVICE_TOKEN
+   GHOSTTRACE_LAB_NETWORK=ghosttrace-lab_lab-internal
+   GHOSTTRACE_LAB_SERVICE_TOKEN=<与 Lab 的 SUPPORT_SERVICE_TOKEN 相同>
    ```
 
-3. 安装并启动：
+   签名只证明「结果出自被固定的节点密钥、针对这个作业与租约、事后未被改动」，不证明主机真的执行了它所报告的内容
+   （没有硬件远程证明；主机信息是签名自述），见 `docs/limitations.md`。
+
+5. 安装并启动：
 
    ```bash
    install -m 0644 deploy/lab-host/ghosttrace-runner.service /etc/systemd/system/
@@ -80,7 +109,11 @@ cp deploy/lab-host/env.example deploy/lab-host/.env && chmod 600 deploy/lab-host
    ```
 
    注意：unit 中 `ProtectSystem=strict` 是否允许连接 `/run/user/<uid>/docker.sock` 需在实机确认，必要时追加该目录到 `ReadWritePaths`。
-4. 验收：*Runner Status* 显示 `online`、执行器 `docker`；撤销（*Revoke*）后 Runner 立即无法领取作业。
+6. 验收：*Runner Status* 显示 `online`、执行器 `docker`、节点指纹与第 1 步一致；撤销（*Revoke*）后 Runner 立即无法领取作业；
+   用另一把密钥登记同名 Runner 被拒（401）；real 作业的 `jobs.attestation.status` 为 `verified`。
+7. apply-to-lab 验收（RL-13）：批准并应用补丁后，`GET /api/v1/lab-applies/{id}` 依次出现 `deployed`、`health_verified`、
+   `business_recovered`，此时补丁才是 `applied_to_lab`；把服务弄成 unhealthy 再应用，应停在 `health_verified` 失败、
+   附 `lab_acceptance` 证据产物，Runner 自动重新部署基线并恢复健康，saga 以 `rolled_back` 结束。
 
 ## 5a. 容器探针（RL-12，可选，ADR-0012）
 

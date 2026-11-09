@@ -2,8 +2,10 @@
 # Provenance: original
 """Remote lab runner agent (``ghosttrace-runner``).
 
-Pull model: register (registration secret → scoped credential) → loop
-{heartbeat, claim, execute with per-job lease heartbeats, report}. Network
+Pull model: register (registration secret → scoped credential; a docker runner
+also signs the enrollment challenge with its node key) → loop
+{heartbeat, claim, execute with per-job lease heartbeats, report — real results
+with a signed evidence manifest (ADR-0015)}. Network
 failures back off and retry; completion is retried with the same lease token
 (idempotent on the server). A lost lease abandons the job without reporting.
 Cancellation requested by an operator is observed via job heartbeats.
@@ -26,6 +28,7 @@ from typing import Any
 
 import httpx
 
+from ghosttrace.runner import attestation
 from ghosttrace.runner.executors.base import ClaimedJob, ExecutionContext, JobExecutor
 from ghosttrace.runner.protocol import RunnerResult
 
@@ -46,10 +49,19 @@ class RunnerConfig:
     catalogue_root: Path = Path(".")
     workdir: Path = Path(tempfile.gettempdir()) / "ghosttrace-runner"
     extras: dict[str, Any] = field(default_factory=dict)
+    # ADR-0015: Ed25519 node key (PEM, 0600). Required for docker executors; created on first start.
+    identity_key: Path | None = None
 
 
 class LeaseLostError(RuntimeError):
     pass
+
+
+def _runner_id_from_credential(credential: str | None) -> str | None:
+    parts = (credential or "").split("_", 2)
+    if len(parts) != 3 or parts[0] != "gtr" or len(parts[1]) != 32:
+        return None
+    return f"{parts[1][:8]}-{parts[1][8:12]}-{parts[1][12:16]}-{parts[1][16:20]}-{parts[1][20:]}"
 
 
 class RunnerAgent:
@@ -59,8 +71,12 @@ class RunnerAgent:
         self.executor = executor
         self.transport = transport
         self.credential = config.credential
+        self.runner_id = _runner_id_from_credential(config.credential)
         self.lease_seconds = 60
         self._backoff = 1.0
+        self.identity = attestation.load_or_create_identity(config.identity_key) if config.identity_key else None
+        if executor.kind == "docker" and self.identity is None:
+            raise RuntimeError("a docker runner needs a node identity key (--identity-key, ADR-0015)")
 
     def _client(self, auth: bool = True) -> httpx.AsyncClient:
         headers = {"Authorization": f"Bearer {self.credential}"} if auth and self.credential else {}
@@ -69,15 +85,26 @@ class RunnerAgent:
     async def register(self) -> dict[str, Any]:
         if not self.config.registration_secret:
             raise RuntimeError("no credential and no registration secret configured")
+        body: dict[str, Any] = {
+            "registration_secret": self.config.registration_secret, "name": self.config.name,
+            "capabilities": self.config.capabilities, "executor_kind": self.executor.kind,
+            "version": RUNNER_VERSION, "allowed_targets": self.config.allowed_targets,
+        }
         async with self._client(auth=False) as c:
-            r = await c.post("/api/v1/runners/register", json={
-                "registration_secret": self.config.registration_secret, "name": self.config.name,
-                "capabilities": self.config.capabilities, "executor_kind": self.executor.kind,
-                "version": RUNNER_VERSION, "allowed_targets": self.config.allowed_targets,
-            })
+            if self.identity is not None:
+                # Provisioned runner: prove possession of the pinned node key (single-use challenge).
+                ch = await c.post("/api/v1/runners/enroll-challenge", json={
+                    "registration_secret": self.config.registration_secret, "name": self.config.name})
+                ch.raise_for_status()
+                challenge = ch.json()
+                body["nonce"] = challenge["nonce"]
+                body["signature"] = attestation.sign_enrollment(self.identity, str(challenge["runner_id"]),
+                                                                challenge["nonce"])
+            r = await c.post("/api/v1/runners/register", json=body)
         r.raise_for_status()
         data = r.json()
         self.credential = data["credential"]
+        self.runner_id = str(data["runner_id"])
         self.lease_seconds = int(data["lease_seconds"])
         return dict(data)
 
@@ -148,11 +175,40 @@ class RunnerAgent:
             # The per-job scratch directory (bundles, checkouts, fault files) never outlives the job.
             await asyncio.to_thread(shutil.rmtree, workdir, True)
 
+    async def _host_claims(self) -> dict[str, Any]:
+        claims = getattr(self.executor, "host_claims", None)
+        if claims is None:
+            return {"executor": self.executor.kind}
+        try:
+            return {"executor": self.executor.kind, **dict(await claims())}
+        except Exception as exc:  # host facts are evidence; their absence is reported, not hidden
+            return {"executor": self.executor.kind, "host_claims_error": type(exc).__name__}
+
+    async def _attest(self, job: ClaimedJob, result: RunnerResult, uploaded: list[dict[str, str]]) -> dict[str, Any]:
+        """Signed evidence manifest for a real result (ADR-0015)."""
+
+        assert self.identity is not None
+        if self.runner_id is None:
+            raise RuntimeError("runner id unknown; cannot attest")
+        manifest = attestation.build_manifest(
+            runner_id=self.runner_id, runner_name=self.config.name, key_fingerprint=attestation.fingerprint(self.identity),
+            job_id=job.job_id, job_kind=job.kind, attempt=job.attempt, target_id=job.target_id, payload=job.params,
+            lease_token=job.lease_token, result_json=result.model_dump(mode="json"), artifacts=uploaded,
+            host=await self._host_claims(), runner_version=RUNNER_VERSION)
+        return attestation.sign_manifest(self.identity, manifest)
+
     async def _run_job_in(self, job: ClaimedJob, workdir: Path) -> dict[str, Any] | None:
         cancel = asyncio.Event()
+        uploaded: list[dict[str, str]] = []
+
+        async def upload(kind: str, name: str, data: bytes) -> dict[str, Any]:
+            reply = await self.upload_artifact(job, kind, name, data)
+            uploaded.append({"kind": kind, "name": name, "sha256": attestation.sha256_hex(data)})
+            return reply
+
         ctx = ExecutionContext(
             cancel=cancel, fetch_bundle=self.fetch_bundle,
-            upload_artifact=lambda kind, name, data: self.upload_artifact(job, kind, name, data),
+            upload_artifact=upload,
             workdir=workdir, catalogue_root=self.config.catalogue_root, runner_version=RUNNER_VERSION,
             extras=self.config.extras,
         )
@@ -192,8 +248,10 @@ class RunnerAgent:
         try:
             if cancel.is_set() and result.error and result.error.get("code") == "cancelled":
                 return await self._report(f"/api/v1/runner/jobs/{job.job_id}/cancelled", {"lease_token": job.lease_token})
-            return await self._report(f"/api/v1/runner/jobs/{job.job_id}/complete",
-                                      {"lease_token": job.lease_token, "result": result.model_dump(mode="json")})
+            body: dict[str, Any] = {"lease_token": job.lease_token, "result": result.model_dump(mode="json")}
+            if result.execution_mode == "real":
+                body["attestation"] = await self._attest(job, result, uploaded)
+            return await self._report(f"/api/v1/runner/jobs/{job.job_id}/complete", body)
         except LeaseLostError:
             return None
 
@@ -231,8 +289,20 @@ def main() -> None:  # pragma: no cover - process entry
     parser.add_argument("--lab-src-dir", default=os.environ.get("GHOSTTRACE_LAB_SRC", "/var/lib/ghosttrace-runner/lab-src"))
     parser.add_argument("--lab-compose-file",
                         default=os.environ.get("GHOSTTRACE_LAB_COMPOSE_FILE", "deploy/lab-host/compose.lab.yaml"))
+    # ADR-0014: the lab network the acceptance probes join, and the lab's service token they use.
+    parser.add_argument("--lab-network", default=os.environ.get("GHOSTTRACE_LAB_NETWORK", "ghosttrace-lab_lab-internal"))
+    # ADR-0015: node identity. The public half is printed with --print-public-key for the admin to pin.
+    parser.add_argument("--identity-key", default=os.environ.get("GHOSTTRACE_RUNNER_IDENTITY_KEY",
+                                                                 "/var/lib/ghosttrace-runner/node-identity.pem"))
+    parser.add_argument("--print-public-key", action="store_true",
+                        help="create the node key if missing, print its public key and fingerprint, and exit")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
+    if args.print_public_key:
+        key = attestation.load_or_create_identity(Path(args.identity_key))
+        print(json.dumps({"public_key": attestation.public_key_text(key),  # noqa: T201 - CLI output
+                          "fingerprint": attestation.fingerprint(key)}))
+        return
     if args.executor == "docker":
         from ghosttrace.runner.executors.docker import DockerLabExecutor
 
@@ -249,8 +319,9 @@ def main() -> None:  # pragma: no cover - process entry
                           registration_secret=os.environ.get("RUNNER_REGISTRATION_SECRET"),
                           credential=os.environ.get("GHOSTTRACE_RUNNER_CREDENTIAL"),
                           catalogue_root=Path(args.catalogue),
-                          extras={"lab_src_dir": args.lab_src_dir, "lab_compose_file": args.lab_compose_file})
+                          identity_key=Path(args.identity_key) if args.executor == "docker" else None,
+                          extras={"lab_src_dir": args.lab_src_dir, "lab_compose_file": args.lab_compose_file,
+                                  "lab_network": args.lab_network,
+                                  # same value as SUPPORT_SERVICE_TOKEN in deploy/lab-host/.env
+                                  "lab_service_token": os.environ.get("GHOSTTRACE_LAB_SERVICE_TOKEN", "")})
     asyncio.run(RunnerAgent(config, executor).run_forever())
-
-
-_ = json

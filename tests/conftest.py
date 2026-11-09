@@ -61,6 +61,9 @@ def settings(migrated_pg_url: str, tmp_path: Path) -> Iterator[Settings]:
         lab_enabled=True,
         lab_repo_path=tmp_path / "lab" / "target-repo",
         runner_registration_secret="test-runner-registration-secret-0123",
+        # Protocol tests drive simulated runners that register themselves (ADR-0015 keeps this off
+        # by default; real runners are always provisioned).
+        runner_allow_simulated_self_registration=True,
         model_provider="none",
     )
     set_settings(value)
