@@ -103,3 +103,23 @@ async def test_staleness_sweep_and_data_gap(session, lab_db, tmp_path, settings)
     await IngestionService().ingest_otlp(session, project, otlp2, "application/x-protobuf")
     await session.refresh(row)
     assert row.state == "healthy" and row.data_gaps and row.data_gaps[-1]["reason"].startswith("no data")
+
+
+async def test_out_of_order_batches_never_move_last_seen_backwards(session) -> None:
+    """Exporters deliver batches out of order; the older batch must not violate
+    CHECK first_seen <= last_seen (seen as an OTLP 500 on the first real lab run)."""
+    from ghosttrace.ingestion.otlp import ServiceIdentity
+
+    project = await ensure_default_project(session)
+    identity = ServiceIdentity(service="ooo-svc", instance_id="ooo-svc@c1", container_id="c" * 64,
+                               process_start=None, attributes={})
+    newer = datetime.now(UTC)
+    older = newer - timedelta(seconds=30)
+    service = IngestionService()
+    await service.register_identity(session, project, identity, at=newer)
+    await service.register_identity(session, project, identity, at=older)
+    await session.flush()
+    rows = (await session.execute(select(Resource).where(
+        Resource.source_id.in_(["ooo-svc", "ooo-svc@c1", "c" * 64])))).scalars().all()
+    assert {r.kind for r in rows} == {"service", "service_instance", "container"}
+    assert all(r.first_seen <= r.last_seen and r.last_seen == newer for r in rows)

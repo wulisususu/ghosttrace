@@ -99,15 +99,25 @@ class IngestionService:
     ) -> Resource:
         tenant_id = uuid.UUID(get_settings().tenant_id)
         common: dict[str, Any] = {"tenant_id": tenant_id, "project_id": project.uuid, "provider": PROVIDER,
-                                  "provider_instance": project.id, "provenance": "observed", "now": at}
-        service = await upsert_resource(
-            session, kind="service", source_id=identity.service, display_name=identity.service, **common
-        )
-        instance = await upsert_resource(
-            session, kind="service_instance", source_id=identity.instance_id,
+                                  "provider_instance": project.id, "provenance": "observed"}
+
+        async def upsert(kind: str, source_id: str, **kw: Any) -> Resource:
+            # Vendored upsert_resource sets last_seen = now. LayerTrace passes ingestion time; GhostTrace
+            # passes the span's own time, and exporters deliver batches out of order (seen on the first
+            # real lab run), so never move last_seen backwards (CHECK first_seen <= last_seen).
+            last = (await session.execute(select(Resource.last_seen).where(
+                Resource.tenant_id == tenant_id, Resource.provider == PROVIDER,
+                Resource.provider_instance == project.id, Resource.kind == kind,
+                Resource.source_id == source_id))).scalar_one_or_none()
+            return await upsert_resource(session, kind=kind, source_id=source_id, now=max(at, last) if last else at,
+                                         **common, **kw)
+
+        service = await upsert("service", identity.service, display_name=identity.service)
+        instance = await upsert(
+            "service_instance", identity.instance_id,
             display_name=identity.instance_id,
             attributes={"service": identity.service, "process_start": identity.process_start, **identity.attributes},
-            namespace=INSTANCE_NAMESPACE, external_id=identity.instance_id, **common,
+            namespace=INSTANCE_NAMESPACE, external_id=identity.instance_id,
         )
         await upsert_relationship(
             session, tenant_id=tenant_id, project_id=project.uuid, from_id=instance.id,
@@ -115,11 +125,11 @@ class IngestionService:
             source="otel.resource", provenance="observed", from_kind="service_instance", to_kind="service",
         )
         if identity.container_id:
-            container = await upsert_resource(
-                session, kind="container", source_id=identity.container_id,
+            container = await upsert(
+                "container", identity.container_id,
                 display_name=identity.container_id[:12],
                 attributes={"service": identity.service, "started_at": identity.process_start},
-                namespace=CONTAINER_NAMESPACE, external_id=identity.container_id, **common,
+                namespace=CONTAINER_NAMESPACE, external_id=identity.container_id,
             )
             await upsert_relationship(
                 session, tenant_id=tenant_id, project_id=project.uuid, from_id=container.id,
