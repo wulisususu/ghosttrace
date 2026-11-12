@@ -118,3 +118,22 @@ def test_probe_rejects_incomplete_or_unknown_arguments(argv: list[str]) -> None:
 
     with pytest.raises(SystemExit):
         probe.parse_args(argv)
+
+
+def test_probe_body_mode_reports_only_allow_listed_health_fields(monkeypatch: pytest.MonkeyPatch,
+                                                                 capsys: pytest.CaptureFixture[str]) -> None:
+    """Lab checks read lab_fault_active from /health (lab-reliability spec, task 1.1)."""
+    import httpx
+    from support_target.client import probe
+
+    def fake(method: str, url: str, **kw: Any) -> httpx.Response:
+        return httpx.Response(200, json={"status": "ok", "service": "order-api", "lab_fault_active": True,
+                                         "secret": "must-not-print"}, request=httpx.Request(method, url))
+
+    monkeypatch.setattr(httpx, "request", fake)
+    assert probe.main(["GET", "/health", "readiness", "--body"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out == {"route": "/health", "status": 200,
+                   "body": {"status": "ok", "service": "order-api", "lab_fault_active": True}}
+    with pytest.raises(SystemExit):
+        probe.main(["GET", "/orders/1001", "demo-ada", "--body"])

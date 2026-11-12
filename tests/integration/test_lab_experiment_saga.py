@@ -244,3 +244,42 @@ async def test_reconcile_requeues_a_lost_step_and_gives_up_after_bounded_attempt
     await session.commit()
     e = await row(session, eid)
     assert e.status == "needs_attention" and e.attention_from == "restore_requested"
+
+
+async def test_failed_restore_check_is_restore_failed_with_the_checks(api, session, settings) -> None:
+    """lab-reliability spec, requirement 1: restore_verified comes from the runner's checks."""
+    eid, repo, baseline, faulty = await running(api, session, settings, "sg-exp-ck-01")
+    await restore(api, eid)
+    await drain()
+    e = await row(session, eid)
+    job = await session.get(Job, e.restore_job_id)
+    checks = [{"name": "deployed", "ok": True, "detail": {}},
+              {"name": "health", "ok": False, "detail": {"docker_health": "unhealthy"}}]
+    failed = RunnerResult(execution_mode="real", status="failed", error={"code": "lab_check_failed", "check": "health"},
+                          lab={"action": "lab.restore_fault", "checks": checks, "restore_verified": False})
+    await RESULT_HOOKS["lab.restore_fault"](session, job, failed, None)
+    await session.commit()
+    e = await row(session, eid)
+    assert e.status == "restore_failed" and e.failure_reason == "lab_check_failed: health"
+    assert e.restore_evidence["checks"] == checks and e.restore_evidence["manual_steps"]
+    # A new experiment is refused until the restore is resolved; the restore can be re-driven.
+    blocked = await api.post("/api/v1/lab/experiments", json={"scenario_id": "GT-F003"},
+                             headers={**AUTH["operator"], "Idempotency-Key": "sg-exp-ck-02"})
+    assert blocked.status_code == 409
+    assert (await restore(api, eid))["status"] == "restore_requested"
+
+
+async def test_failed_inject_check_keeps_the_checks_and_restores(api, session, settings) -> None:
+    eid = await start(api, "sg-exp-ck-03", scenario="GT-F003")
+    await drain()
+    e = await row(session, eid)
+    job = await session.get(Job, e.inject_job_id)
+    checks = [{"name": "fault_written", "ok": True, "detail": {}},
+              {"name": "fault_active", "ok": False, "detail": {"lab_fault_active": False}}]
+    failed = RunnerResult(execution_mode="real", status="failed", lab={"checks": checks},
+                          error={"code": "lab_check_failed", "check": "fault_active"})
+    await RESULT_HOOKS["lab.inject_fault"](session, job, failed, None)
+    await session.commit()
+    e = await row(session, eid)
+    assert e.status == "restore_requested" and e.failure_reason == "lab_check_failed: fault_active"
+    assert e.inject_result["checks"] == checks

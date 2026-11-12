@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: original
+"""Lab-host experiment driver (lab-reliability spec, task 3.1). Run as root on the lab host.
+
+Drives the public GhostTrace API exactly like an operator, generates real traffic, and writes one
+JSON evidence file per run, including failed runs (they are evidence, never dropped). Standard
+library only; tokens are read from /opt/ghosttrace/.env at run time and never printed.
+
+    python3 scripts/lab/driver.py gt-f003 --run 1        # inject → 503 traffic → R12 → restore → 200
+    python3 scripts/lab/driver.py gt-f002 --run 1        # inject → agent tool refused → R11 → restore → tool ok
+    python3 scripts/lab/driver.py ai-prepare --run 1     # GT-F001 → LLM diagnosis → LLM patch → verified; STOPS
+    python3 scripts/lab/driver.py drill-prepare --run 1  # GT-F001 → health drill patch → verified; STOPS
+    python3 scripts/lab/driver.py finish --run 1         # after the OWNER approved and applied in the console
+
+``ai-prepare`` and ``drill-prepare`` stop at ``awaiting_approval``: approval and apply-to-lab are
+human decisions taken in the console (approver role). This script has no approve command.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+API = "http://127.0.0.1:8080/api/v1"
+AGENT = "http://127.0.0.1:8103"
+CP_ENV = Path("/opt/ghosttrace/.env")
+LAB_ENV = Path("/opt/ghosttrace/deploy/lab-host/.env")
+DRILL = Path(__file__).resolve().parents[2] / "examples" / "customer-support-agent" / "drills" / "health-drill.patch"
+STATE = Path("/var/lib/ghosttrace-evidence")
+MAX_PATCH_VERSIONS = 3
+
+
+def env_file(path: Path) -> dict[str, str]:
+    return dict(line.rstrip("\n").split("=", 1) for line in path.read_text().splitlines() if "=" in line
+                and not line.startswith("#"))
+
+
+TOKENS = {g.split(":")[0]: g.split(":", 2)[2] for g in env_file(CP_ENV)["GHOSTTRACE_TOKENS"].split(",")}
+
+
+class Failed(RuntimeError):
+    pass
+
+
+class Run:
+    def __init__(self, kind: str, run: str) -> None:
+        self.kind, self.run = kind, run
+        self.path = STATE / f"{kind}-{run}.json"
+        self.facts: dict[str, Any] = {"kind": kind, "run": run, "started_at": now(), "steps": []}
+
+    def step(self, name: str, **facts: Any) -> None:
+        entry = {"step": name, "at": now(), **facts}
+        self.facts["steps"].append(entry)
+        print(f"[{self.kind} #{self.run}] {name}: {json.dumps(facts, default=str)[:600]}", flush=True)
+        self.save()
+
+    def save(self) -> None:
+        STATE.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps(self.facts, indent=1, default=str))
+
+    def finish(self, result: str, **facts: Any) -> None:
+        self.facts.update(result=result, ended_at=now(), **facts)
+        self.save()
+        print(f"[{self.kind} #{self.run}] RESULT {result} -> {self.path}", flush=True)
+
+
+def now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def call(method: str, path: str, who: str = "operator", body: Any = None, key: str | None = None,
+         ok: tuple[int, ...] = (200, 201, 202), base: str = API, headers: dict[str, str] | None = None) -> Any:
+    if base not in (API, AGENT):
+        raise ValueError(f"refusing base URL {base}")
+    req = urllib.request.Request(base + path, method=method,  # noqa: S310 (fixed http://127.0.0.1 bases only)
+                                 data=None if body is None else json.dumps(body).encode())
+    req.add_header("Content-Type", "application/json")
+    if base == API:
+        req.add_header("Authorization", f"Bearer {TOKENS[who]}")
+    for k, v in (headers or {}).items():
+        req.add_header(k, v)
+    if key:
+        req.add_header("Idempotency-Key", key)
+    try:
+        with urllib.request.urlopen(req, timeout=240) as r:  # noqa: S310 (fixed http://127.0.0.1 bases only)
+            status, raw = r.status, r.read()
+    except urllib.error.HTTPError as e:
+        status, raw = e.code, e.read()
+    try:
+        data = json.loads(raw or b"null")
+    except ValueError:
+        data = {"_raw": raw[:300].decode("utf-8", "replace")}
+    if status not in ok:
+        raise Failed(f"{method} {path} -> {status}: {json.dumps(data)[:500]}")
+    return data
+
+
+def wait(desc: str, fn: Any, done: Any, timeout: float = 900, every: float = 5) -> Any:
+    start = time.time()
+    while True:
+        value = fn()
+        if done(value):
+            return value
+        if time.time() - start > timeout:
+            raise Failed(f"timeout ({int(timeout)}s) waiting for {desc}: {json.dumps(value, default=str)[:400]}")
+        time.sleep(every)
+
+
+def lab_docker(*args: str) -> subprocess.CompletedProcess[str]:
+    uid = subprocess.check_output(["id", "-u", "ghosttrace-runner"], text=True).strip()
+    return subprocess.run(["sudo", "-u", "ghosttrace-runner", "-H", "env", f"XDG_RUNTIME_DIR=/run/user/{uid}",
+                           f"DOCKER_HOST=unix:///run/user/{uid}/docker.sock", "docker", *args],
+                          capture_output=True, text=True, check=False)
+
+
+def probe(path: str = "/orders/1001") -> dict[str, Any]:
+    """One real request to the live Order API from inside the lab network (as the lab services see it)."""
+
+    token = env_file(LAB_ENV)["SUPPORT_SERVICE_TOKEN"]
+    out = lab_docker("run", "--rm", "--network", "ghosttrace-lab_lab-internal", "--user", "10001:10001",
+                     "--cap-drop", "ALL", "--read-only", "-e", "SUPPORT_TEST_BASE_URL=http://order-api:8101",
+                     "-e", f"SUPPORT_TEST_SERVICE_TOKEN={token}", "ghosttrace-lab/order-api:current",
+                     "python", "-m", "support_target.client.probe", "GET", path, "demo-ada").stdout
+    try:
+        return dict(json.loads(out.strip().splitlines()[-1]))
+    except (ValueError, IndexError):
+        return {"status": None, "output": out[-200:]}
+
+
+def chat(text: str, session: str) -> dict[str, Any]:
+    out = call("POST", "/chat", body={"session_id": session, "message": text}, base=AGENT,
+               headers={"X-Demo-Customer": "demo-ada"}, ok=(200, 500, 502, 503))
+    return {k: out.get(k) for k in ("status", "task_id", "trace_id")} | {"reply": str(out.get("reply", ""))[:200]}
+
+
+def experiments() -> list[dict[str, Any]]:
+    data = call("GET", "/lab/experiments")
+    return list(data.get("items", data) if isinstance(data, dict) else data)
+
+
+def inject(r: Run, scenario: str) -> dict[str, Any]:
+    live = [e for e in experiments() if e["status"] not in ("restored", "failed", "cancelled")]
+    if live:
+        raise Failed(f"a live experiment exists ({live[0]['id']} {live[0]['scenario_id']} {live[0]['status']}); "
+                     "restore it first")
+    out = call("POST", "/lab/experiments", body={"scenario_id": scenario}, key=f"drv-{r.kind}-{r.run}-inject")
+    e = wait("injection", lambda: call("GET", f"/lab/experiments/{out['resource_id']}"),
+             lambda e: e["status"] in ("running", "failed", "needs_attention", "restore_failed", "restored"), 900)
+    r.step("inject", experiment=e["id"], status=e["status"], mode=e["execution_mode"],
+           attested=e["inject_result"].get("attested"), faulty_commit=e["inject_result"].get("faulty_commit"),
+           checks=e["inject_result"].get("checks"), failure=e.get("failure_reason"))
+    if e["status"] != "running":
+        raise Failed(f"injection ended {e['status']}: {e.get('failure_reason')}")
+    r.facts["experiment"] = e["id"]
+    return e
+
+
+def restore(r: Run, experiment_id: str) -> dict[str, Any]:
+    call("POST", f"/lab/experiments/{experiment_id}/restore")
+    e = wait("restore", lambda: call("GET", f"/lab/experiments/{experiment_id}"),
+             lambda e: e["status"] in ("restored", "restore_failed", "needs_attention"), 900)
+    r.step("restore", status=e["status"], restore_commit=e.get("restore_commit"),
+           verified=e["restore_evidence"].get("restore_verified"), attested=e["restore_evidence"].get("attested"),
+           checks=e["restore_evidence"].get("checks"), failure=e.get("failure_reason"),
+           history=[h["to"] for h in e.get("history", [])])
+    return e
+
+
+def incident_for(r: Run, category: str, since: str) -> dict[str, Any]:
+    inc = wait(f"{category} incident",
+               lambda: [i for i in call("GET", "/incidents?limit=50")["items"]
+                        if i.get("category") == category and i.get("state") == "open" and i["last_seen"] >= since],
+               bool, 240, 10)[0]
+    r.step("incident", id=inc["id"], category=inc["category"], title=inc.get("title"),
+           workflow=inc.get("workflow_status"), first_seen=inc["first_seen"])
+    r.facts["incident"] = inc["id"]
+    return dict(inc)
+
+
+def diagnose(r: Run, incident_id: str, *, use_llm: bool) -> dict[str, Any]:
+    d = call("POST", f"/incidents/{incident_id}/diagnoses", body={"use_llm": use_llm, "force": True},
+             key=f"drv-{r.kind}-{r.run}-diag")
+    job = wait("diagnosis job", lambda: call("GET", f"/jobs/{d['job_id']}"),
+               lambda j: j["status"] in ("succeeded", "failed", "dead"), 600)
+    if job["status"] != "succeeded":
+        raise Failed(f"diagnosis job {job['status']}: {job.get('error')}")
+    diag = call("GET", f"/diagnoses/{job['result']['diagnosis_id']}")
+    top = (diag.get("hypotheses") or [{}])[0]
+    r.step("diagnosis", id=diag["id"], assessment=diag["assessment"], category=diag["category"],
+           generated_by=diag["generated_by"], rule=top.get("rule_id"), location=top.get("code_location"),
+           llm={k: (diag.get("llm") or {}).get(k) for k in ("status", "model", "finish_reason", "completion_tokens")},
+           hypotheses=[{k: h.get(k) for k in ("source", "rule_id", "support_level")} |
+                       {"accepted": (h.get("validation") or {}).get("accepted")} for h in diag.get("hypotheses", [])])
+    r.facts["diagnosis"] = diag["id"]
+    return dict(diag)
+
+
+# ---------------------------------------------------------------- GT-F003 / GT-F002
+
+
+def gt_f003(r: Run) -> None:
+    before = probe()
+    r.step("baseline_probe", **before)
+    started = now()
+    e = inject(r, "GT-F003")
+    try:
+        r.step("fault_probes", probes=[probe() for _ in range(3)])
+        inc = incident_for(r, "dependency.unavailable", started)
+        diag = diagnose(r, inc["id"], use_llm=False)
+        if diag["category"] != "dependency.unavailable":
+            raise Failed(f"expected R12 / dependency.unavailable, got {diag['category']}")
+    finally:
+        restored = restore(r, e["id"])
+    after = probe()
+    r.step("after_probe", **after)
+    ok = restored["status"] == "restored" and after.get("status") == 200
+    r.finish("PASS" if ok else "FAIL")
+
+
+def gt_f002(r: Run) -> None:
+    r.step("baseline_chat", **chat("What is the shipping status of order 1001?", f"f002-{r.run}-base"))
+    started = now()
+    e = inject(r, "GT-F002")
+    try:
+        r.step("fault_chats", chats=[chat("What is the shipping status of order 1001?", f"f002-{r.run}-f{i}")
+                                     for i in range(3)])
+        inc = incident_for(r, "dependency.connection_refused", started)
+        diag = diagnose(r, inc["id"], use_llm=False)
+        if diag["category"] != "dependency.connection_refused":
+            raise Failed(f"expected R11 / dependency.connection_refused, got {diag['category']}")
+    finally:
+        restored = restore(r, e["id"])
+    after = chat("What is the shipping status of order 1001?", f"f002-{r.run}-after")
+    r.step("after_chat", **after)
+    ok = restored["status"] == "restored" and after.get("status") == "succeeded"
+    r.finish("PASS" if ok else "FAIL")
+
+
+# ---------------------------------------------------------------- repair loops (stop before approval)
+
+
+def gt_f001_to_reproduction(r: Run, *, use_llm: bool) -> tuple[dict[str, Any], dict[str, Any]]:
+    started = now()
+    inject(r, "GT-F001")
+    r.step("fault_probes", probes=[probe() for _ in range(3)])
+    inc = incident_for(r, "application.code_exception", started)
+    diag = diagnose(r, inc["id"], use_llm=use_llm)
+    rep = call("POST", f"/incidents/{inc['id']}/reproductions", body={}, key=f"drv-{r.kind}-{r.run}-repro")
+    rep = wait("reproduction", lambda: call("GET", f"/reproductions/{rep['resource_id']}"),
+               lambda x: x["status"] in ("completed", "failed"), 1200, 10)
+    r.step("reproduction", id=rep["id"], result=rep["result"], mode=rep["execution_mode"],
+           source_commit=rep["source_commit"], runs=[(x.get("http_status"), x.get("exception_type")) for x in rep["runs"]])
+    if rep["result"] != "reproduced" or rep["execution_mode"] != "real":
+        raise Failed(f"reproduction {rep['result']}/{rep['execution_mode']}")
+    return inc, diag
+
+
+def verify(r: Run, patch: dict[str, Any]) -> dict[str, Any]:
+    v = call("POST", f"/patches/{patch['id']}/verifications", key=f"drv-{r.kind}-{r.run}-verify-v{patch['version']}")
+    ver = wait("verification", lambda: call("GET", f"/verifications/{v['resource_id']}"),
+               lambda x: x["status"] == "completed", 2400, 15)
+    r.step("verification", patch=patch["id"], version=patch["version"], id=ver["id"], result=ver["result"],
+           verified=ver["verified"], mode=ver["execution_mode"], reasons=ver["reasons"][:4],
+           before=[ver["before"].get(k) for k in ("passed", "failed")], after=[ver["after"].get(k) for k in ("passed", "failed")],
+           regression=[ver["regressions"].get(k) for k in ("passed", "failed")],
+           attestation=(ver["report"].get("facts") or {}).get("attestation"))
+    return dict(ver)
+
+
+def show_patch(r: Run, patch: dict[str, Any]) -> None:
+    prov = patch.get("model_provenance") or {}
+    r.step("patch", id=patch["id"], version=patch["version"], status=patch["status"], digest=patch["diff_digest"],
+           generated_by=prov.get("generated_by"), model=prov.get("model"), prompt=patch.get("prompt_version"),
+           files=patch["files"], risk=patch["risk_level"], violations=(patch.get("risk") or {}).get("violations"),
+           feedback=prov.get("verification_feedback"),
+           attempts=[{k: a.get(k) for k in ("attempt", "accepted", "finish_reason", "errors")} for a in prov.get("attempts", [])],
+           rationale=(patch.get("rationale") or "")[:400], diff=patch.get("diff_text"))
+
+
+def awaiting(r: Run, inc: dict[str, Any], patch: dict[str, Any]) -> None:
+    state = call("GET", f"/incidents/{inc['id']}")
+    r.facts.update(patch=patch["id"], awaiting_since=now())
+    r.step("awaiting_approval", incident=inc["id"], workflow=state.get("workflow_status"), patch=patch["id"],
+           version=patch["version"], digest=patch["diff_digest"])
+    r.finish("AWAITING_APPROVAL", next="owner: approve and apply this patch in the console, then run `finish`")
+
+
+def ai_prepare(r: Run) -> None:
+    inc, diag = gt_f001_to_reproduction(r, use_llm=True)
+    for n in range(1, MAX_PATCH_VERSIONS + 1):
+        g = call("POST", f"/diagnoses/{diag['id']}/patches", key=f"drv-{r.kind}-{r.run}-gen{n}")
+        job = wait("patch generation", lambda g=g: call("GET", f"/jobs/{g['job_id']}"),
+                   lambda j: j["status"] in ("succeeded", "failed", "dead"), 700)
+        if job["status"] != "succeeded":
+            raise Failed(f"patch.generate {job['status']}: {job.get('error')}")
+        patch = call("GET", f"/patches/{job['result']['patch_id']}")
+        show_patch(r, patch)
+        if patch["status"] != "proposed":
+            continue  # gates refused it; the next generation sees the validator feedback
+        if verify(r, patch)["verified"]:
+            awaiting(r, inc, patch)
+            return
+    raise Failed(f"no verified LLM patch after {MAX_PATCH_VERSIONS} generations")
+
+
+def drill_prepare(r: Run) -> None:
+    inc, diag = gt_f001_to_reproduction(r, use_llm=False)
+    patch = call("POST", f"/diagnoses/{diag['id']}/patches/manual",
+                 body={"diff": DRILL.read_text(), "rationale": "ROLLBACK DRILL (drills/health-drill.patch): fixes GT-F001; "
+                       "/health fails where telemetry export is configured. Expected: health_verified fails, rollback."})
+    show_patch(r, patch)
+    if patch["status"] != "proposed":
+        raise Failed("the drill patch was refused by a gate")
+    if not verify(r, patch)["verified"]:
+        raise Failed("the drill patch did not verify in the sandbox")
+    awaiting(r, inc, patch)
+
+
+def finish(r: Run) -> None:
+    """After the owner approved and applied: wait for the saga, check the service and record everything."""
+
+    previous = json.loads(r.path.read_text())
+    r.facts = {**previous, "steps": previous["steps"]}
+    patch_id = previous["patch"]
+    applies = wait("apply-to-lab by the owner", lambda: call("GET", f"/patches/{patch_id}/lab-applies"), bool, 3600, 20)
+    a = wait("apply saga", lambda: call("GET", f"/lab-applies/{applies[0]['id']}"),
+             lambda x: x["status"] in ("business_recovered", "rolled_back", "aborted", "needs_attention", "simulated"),
+             3600, 15)
+    approval = next((x for x in call("GET", f"/patches/{patch_id}/approvals") if x["id"] == a["approval_id"]), {})
+    report = ((a.get("acceptance") or {}).get("report") or {})
+    r.step("apply", id=a["id"], status=a["status"], history=[h["to"] for h in a["history"]],
+           approved_by=approval.get("actor_id"), approved_at=approval.get("created_at"),
+           stages=[{k: s.get(k) for k in ("stage", "ok", "error", "evidence_sha256")} | {
+               "detail": {k: s.get("detail", {}).get(k) for k in ("method", "docker_health", "http_status")}}
+               for s in report.get("stages", [])],
+           recovery={k: (report.get("recovery") or {}).get(k) for k in ("ok", "commit", "error")},
+           attested=(a.get("acceptance") or {}).get("attested"), consistency=a.get("lab"), last_error=a.get("last_error"))
+    patch = call("GET", f"/patches/{patch_id}")
+    health = probe("/health")
+    r.step("after_apply", patch_status=patch["status"], service_recovered=(patch.get("risk") or {}).get("lab_apply", {})
+           .get("service_recovered"), health=health, order=probe())
+    if a["status"] == "business_recovered":
+        inc = wait("incident resolved", lambda: call("GET", f"/incidents/{previous['incident']}"),
+                   lambda i: i.get("workflow_status") == "resolved", 600, 15)
+        r.step("incident", workflow=inc.get("workflow_status"))
+    e = restore(r, previous["experiment"])
+    ok = (a["status"] == "business_recovered" and patch["status"] == "applied_to_lab") if r.kind == "ai" else (
+        a["status"] == "rolled_back" and patch["status"] == "failed" and health.get("status") == 200
+        and (patch.get("risk") or {}).get("lab_apply", {}).get("service_recovered") is True)
+    r.finish("PASS" if ok and e["status"] == "restored" else "FAIL")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("action", choices=["gt-f003", "gt-f002", "ai-prepare", "drill-prepare", "finish"])
+    parser.add_argument("--run", required=True)
+    parser.add_argument("--kind", choices=["ai", "drill"], help="for finish")
+    args = parser.parse_args()
+    kind = {"ai-prepare": "ai", "drill-prepare": "drill", "finish": args.kind or ""}.get(args.action, args.action)
+    if not kind:
+        parser.error("finish needs --kind ai|drill")
+    r = Run(kind, args.run)
+    try:
+        {"gt-f003": gt_f003, "gt-f002": gt_f002, "ai-prepare": ai_prepare, "drill-prepare": drill_prepare,
+         "finish": finish}[args.action](r)
+    except Failed as exc:
+        r.finish("FAIL", error=str(exc))
+        return 1
+    return 0 if r.facts.get("result") in ("PASS", "AWAITING_APPROVAL") else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

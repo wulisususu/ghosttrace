@@ -340,6 +340,27 @@ def _ms(started: float) -> int:
     return int((_monotonic() - started) * 1000)
 
 
+# Health window for restore checks (a restore must leave a healthy service; same stages as apply).
+LAB_CHECK_HEALTH = {"health_timeout_seconds": 120, "stability_seconds": 10}
+
+
+def _check(name: str, ok: bool, detail: dict[str, Any]) -> dict[str, Any]:
+    return {"name": name, "ok": bool(ok), "detail": detail}
+
+
+def _checked_result(job: ClaimedJob, checks: list[dict[str, Any]], info: dict[str, Any]) -> RunnerResult:
+    """Fail closed: success (and ``restore_verified``) only when every check of the live lab held."""
+
+    ok = bool(checks) and all(c["ok"] for c in checks)
+    lab = {"action": job.kind, **info, "checks": checks,
+           "restore_verified": ok and job.kind == "lab.restore_fault"}
+    if ok:
+        return RunnerResult(execution_mode="real", status="succeeded", lab=lab)
+    failed = next(c["name"] for c in checks if not c["ok"])
+    return RunnerResult(execution_mode="real", status="failed", lab=lab,
+                        error={"code": "lab_check_failed", "check": failed})
+
+
 def _repoint(link: Path, target: Path) -> None:
     if link.is_symlink():
         link.unlink()
@@ -625,10 +646,6 @@ class DockerLabExecutor:
             raise RuntimeError(f"expected exactly one labelled {service} container, found {len(ids)}")
         return ids[0]
 
-    async def _lab_rebuild(self, job: ClaimedJob, ctx: ExecutionContext, service: str, sha: str) -> dict[str, Any]:
-        info, _src = await self._lab_rebuild_at(job, ctx, service, sha)
-        return info
-
     async def _lab_rebuild_at(self, job: ClaimedJob, ctx: ExecutionContext, service: str,
                               sha: str) -> tuple[dict[str, Any], Path]:
         """Rebuild and restart one lab service from ``sha``; returns its info and the checkout it runs."""
@@ -829,6 +846,81 @@ class DockerLabExecutor:
         return RunnerResult(execution_mode="real", status="failed", acceptance=report,
                             error={"code": f"{failed}_failed", "stage": failed, "recovered": recovery.ok})
 
+    # ------------------------------------------------------------------ verified inject / restore
+    # A fault operation reports success only after checks of the live lab hold; ``restore_verified``
+    # is the result of those checks, never the job kind (lab-reliability spec, requirement 1).
+
+    async def _health_body(self, network: str, token: str) -> tuple[int | None, dict[str, Any]]:
+        """``GET /health`` of the live order-api from inside the lab network: status and allow-listed body."""
+
+        code, text = await _run_sandbox(hardened_run_args(
+            name=f"gt-check-{secrets.token_hex(4)}", image=LAB_PROBE_IMAGE, network=network, limits=self.limits,
+            detach=False, labels={"ghosttrace.role": "lab-check"},
+            env={"SUPPORT_TEST_BASE_URL": LAB_ORDER_API_URL, "SUPPORT_TEST_SERVICE_TOKEN": token},
+            command=["python", "-m", "support_target.client.probe", "GET", "/health", "readiness", "--body"]),
+            limit_seconds=30)
+        try:
+            data = json.loads(text.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            return None, {"exit_code": code, "output": text[-300:]}
+        return (data.get("status") if code == 0 else None), dict(data.get("body") or {})
+
+    async def _config_applied(self, cid: str, src: Path) -> dict[str, Any]:
+        """Every ``KEY=VALUE`` of the deployed checkout's ``deploy/lab.env`` is in the container's environment."""
+
+        wanted = [line.strip() for line in (src / "deploy" / "lab.env").read_text(encoding="utf-8").splitlines()
+                  if line.strip() and not line.lstrip().startswith("#") and "=" in line]
+        code, out = await _run([DOCKER, "inspect", "--format", "{{json .Config.Env}}", cid], limit_seconds=30)
+        try:
+            env = set(json.loads(out.strip())) if code == 0 else set()
+        except ValueError:
+            env = set()
+        missing = [w.split("=", 1)[0] for w in wanted if w not in env]
+        return _check("config_applied", bool(wanted) and not missing, {"keys": len(wanted), "missing": missing})
+
+    async def _lab_code_fault(self, job: ClaimedJob, ctx: ExecutionContext, service: str, kind: str,
+                              sha: str) -> RunnerResult:
+        restore = job.kind == "lab.restore_fault"
+        network = str(ctx.extras.get("lab_network", "ghosttrace-lab_lab-internal"))
+        token = str(ctx.extras.get("lab_service_token") or "")
+        deployed, cid, src = await self._lab_deployed(job, ctx, service, sha)
+        checks = [_check("deployed", deployed.ok, {**deployed.detail, "error": deployed.error})]
+        if deployed.ok and cid and src:
+            if kind == "config_patch":
+                checks.append(await self._config_applied(cid, src))
+            if restore:
+                health = await self._lab_healthy(service, cid, LAB_CHECK_HEALTH, network, token)
+                checks.append(_check("health", health.ok, {**health.detail, "error": health.error}))
+        return _checked_result(job, checks, {"container_id": cid, "commit": sha})
+
+    async def _lab_fault_file(self, job: ClaimedJob, ctx: ExecutionContext, cid: str) -> RunnerResult:
+        p = job.params
+        network = str(ctx.extras.get("lab_network", "ghosttrace-lab_lab-internal"))
+        token = str(ctx.extras.get("lab_service_token") or "")
+        target_path = "/var/lib/support-lab/fault.json"
+        checks: list[dict[str, Any]] = []
+        if job.kind == "lab.inject_fault":
+            tmp = ctx.workdir / f"fault-{job.job_id[:8]}.json"
+            tmp.write_text(json.dumps({"mode": "http_503", "expires_at": time.time() + int(p["ttl_seconds"]),
+                                       "experiment_id": p["experiment_id"]}))
+            tmp.chmod(0o644)  # docker cp keeps the mode; the service runs as 10001, not as the runner
+            code, out = await _run([DOCKER, "cp", str(tmp), f"{cid}:{target_path}"], limit_seconds=30)
+            tmp.unlink(missing_ok=True)
+            checks.append(_check("fault_written", code == 0, {"output": out[-300:]}))
+            if code == 0:
+                status, body = await self._health_body(network, token)
+                checks.append(_check("fault_active", status == 200 and body.get("lab_fault_active") is True,
+                                     {"http_status": status, **body}))
+        else:
+            code, out = await _run([DOCKER, "exec", cid, "rm", "-f", target_path], limit_seconds=30)
+            checks.append(_check("fault_removed", code == 0, {"output": out[-300:]}))
+            gone, _ = await _run([DOCKER, "exec", cid, "test", "!", "-e", target_path], limit_seconds=30)
+            checks.append(_check("fault_file_absent", gone == 0, {"path": target_path}))
+            status, body = await self._health_body(network, token)
+            checks.append(_check("fault_inactive", status == 200 and body.get("lab_fault_active") is False,
+                                 {"http_status": status, **body}))
+        return _checked_result(job, checks, {"container_id": cid})
+
     async def _lab(self, job: ClaimedJob, ctx: ExecutionContext) -> RunnerResult:
         p = job.params
         service = p.get("service", "order-api")
@@ -844,24 +936,10 @@ class DockerLabExecutor:
                 return await self._lab_apply(job, ctx)
             kind = p["kind"]
             if kind in ("code_patch", "config_patch"):
-                info = await self._lab_rebuild(job, ctx, service, p["lab_commit"])
-                return RunnerResult(execution_mode="real", status="succeeded",
-                                    lab={"action": job.kind, **info, "restore_verified": job.kind == "lab.restore_fault"})
+                return await self._lab_code_fault(job, ctx, service, kind, p["lab_commit"])
             cid = await self._lab_container(service)
             if kind == "fault_file":
-                target_path = "/var/lib/support-lab/fault.json"
-                if job.kind == "lab.inject_fault":
-                    tmp = ctx.workdir / f"fault-{job.job_id[:8]}.json"
-                    tmp.write_text(json.dumps({"mode": "http_503", "expires_at": time.time() + int(p["ttl_seconds"]),
-                                               "experiment_id": p["experiment_id"]}))
-                    code, out = await _run([DOCKER, "cp", str(tmp), f"{cid}:{target_path}"], limit_seconds=30)
-                else:
-                    code, out = await _run([DOCKER, "exec", cid, "rm", "-f", target_path], limit_seconds=30)
-                if code != 0:
-                    raise RuntimeError(out[-300:])
-                return RunnerResult(execution_mode="real", status="succeeded",
-                                    lab={"action": job.kind, "container_id": cid,
-                                         "restore_verified": job.kind == "lab.restore_fault"})
+                return await self._lab_fault_file(job, ctx, cid)
             if kind == "prompt_injection":
                 note = p.get("note") or {}
                 cmd = (["python", "-m", "support_target.order_api.seed", "--add-note", str(note.get("order_id", 1001)),

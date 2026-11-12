@@ -440,6 +440,14 @@ async def reconcile(session: AsyncSession) -> int:
 # ---------------------------------------------------------------- runner results (database only)
 
 
+def _failure(error: dict[str, Any] | None, result: RunnerResult | None, default: str) -> str:
+    """``code`` of the runner error, with the failed lab check when there is one (e.g. lab_check_failed: fault_active)."""
+
+    err = error or (result.error if result is not None else None) or {}
+    code = str(err.get("code", default))
+    return f"{code}: {err['check']}" if err.get("check") else code
+
+
 @on_result("lab.inject_fault")
 async def inject_result(session: AsyncSession, job: Job, result: RunnerResult | None, error: dict[str, Any] | None) -> None:
     experiment = await _lock(session, uuid.UUID(job.payload["experiment_id"]))
@@ -456,7 +464,10 @@ async def inject_result(session: AsyncSession, job: Job, result: RunnerResult | 
         await _set(session, experiment, "running", actor_id="ghosttrace:runner", action="lab.injected",
                    details=dict(result.lab), decision=result.execution_mode)
         return
-    experiment.failure_reason = str((error or (result.error if result else None) or {}).get("code", "inject failed"))
+    experiment.failure_reason = _failure(error, result, "inject failed")
+    if result is not None and result.lab:
+        experiment.inject_result = {**experiment.inject_result, **dict(result.lab), "execution_mode": result.execution_mode,
+                                    "attested": is_attested(job)}  # the failed checks are evidence too
     await _set(session, experiment, "failed", actor_id="ghosttrace:runner", action="lab.inject_failed",
                details={"code": experiment.failure_reason})
     # Undo whatever the injection changed, as a saga step (git and runner), never inside this hook.
@@ -476,8 +487,11 @@ async def restore_result(session: AsyncSession, job: Job, result: RunnerResult |
         await _set(session, experiment, "restored", actor_id="ghosttrace:runner", action="lab.restored",
                    decision=result.execution_mode)
         return
-    experiment.failure_reason = str((error or (result.error if result else None) or {}).get("code", "restore not verified"))
+    experiment.failure_reason = _failure(error, result, "restore not verified")
     experiment.restore_evidence = {
+        "checks": list((result.lab if result is not None else {}).get("checks") or []),
+        "execution_mode": result.execution_mode if result is not None else None,
+        "attested": is_attested(job),
         "manual_steps": [
             "python examples/customer-support-agent/faults/<scenario>/restore.py --lab-repo <LAB_REPO_PATH> --baseline <baseline_commit>",
             "docker compose -p ghosttrace-lab -f deploy/lab-host/compose.lab.yaml up -d --build --no-deps <service>",

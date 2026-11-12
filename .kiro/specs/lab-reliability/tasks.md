@@ -4,24 +4,24 @@
 > `[x]` = done with the named evidence; `[ ]` = open. Lab-host items are
 > checked only when recorded in `docs/plan/remote-lab-pending.md`.
 
-- [ ] 1. Runner lab checks
-  - [ ] 1.1 Probe `--body` mode printing `lab_fault_active` from `/health`; unit test
+- [x] 1. Runner lab checks (	ests/unit/test_docker_lab_checks.py 13 tests, 	est_lab_experiment_saga.py +2; local LF clone: 103 passed across the 9 affected files)
+  - [x] 1.1 Probe `--body` mode printing `lab_fault_active` from `/health`; unit test
     - _Requirements: 1.3, 1.4_
-  - [ ] 1.2 `checks` for code/config inject and restore (`deployed`, `config_applied`, `health`); fail closed
+  - [x] 1.2 `checks` for code/config inject and restore (`deployed`, `config_applied`, `health`); fail closed
     - _Requirements: 1.1, 1.2, 1.5_
-  - [ ] 1.3 `checks` for fault-file inject and restore (`fault_active`, `fault_file_absent`, `fault_inactive`)
+  - [x] 1.3 `checks` for fault-file inject and restore (`fault_active`, `fault_file_absent`, `fault_inactive`)
     - _Requirements: 1.3, 1.4_
-  - [ ] 1.4 Recorded-docker unit tests for every check, passing and failing
+  - [x] 1.4 Recorded-docker unit tests for every check, passing and failing
     - _Requirements: 4.1_
-  - [ ] 1.5 Integration: a failed restore check gives `restore_failed` with the checks recorded
+  - [x] 1.5 Integration: a failed restore check gives `restore_failed` with the checks recorded
     - _Requirements: 1.1, 4.1_
-- [ ] 2. Rollback drill patch
-  - [ ] 2.1 `drills/health-drill.patch` (GT-F001 fix + `/health` 503 when OTLP is configured) with a README
+- [x] 2. Rollback drill patch (drills/health-drill.patch; 	est_rollback_drill_passes_every_patch_gate_unchanged)
+  - [x] 2.1 `drills/health-drill.patch` (GT-F001 fix + `/health` 503 when OTLP is configured) with a README
     - _Requirements: 3.1_
-  - [ ] 2.2 Unit test: the drill passes the diff policy and the AI Aegis scanner for the default target; applies cleanly at the GT-F001 fault commit
+  - [x] 2.2 Unit test: the drill passes the diff policy and the AI Aegis scanner for the default target; applies cleanly at the GT-F001 fault commit
     - _Requirements: 3.2_
-- [ ] 3. Lab drivers and evidence
-  - [ ] 3.1 `scripts/lab/` drivers for GT-F002, GT-F003 and the drill (stops before approval); evidence JSON; summariser
+- [x] 3. Lab drivers and evidence (scripts/lab/driver.py, summarise.py; no approve command)
+  - [x] 3.1 `scripts/lab/` drivers for GT-F002, GT-F003 and the drill (stops before approval); evidence JSON; summariser
     - _Requirements: 2.3, 4.4_
 - [ ] 4. CI
   - [ ] 4.1 ruff, mypy, ledger, tests green locally; push; CI PASS

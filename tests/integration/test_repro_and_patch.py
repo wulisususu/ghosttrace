@@ -296,3 +296,20 @@ def test_failure_lines_keep_only_the_informative_pytest_lines() -> None:
     lines = failure_lines(REGRESSION_LOG)
     assert lines[0].startswith(">") and lines[-1].startswith("FAILED")
     assert not any("def test_" in line or "Authorization" in line for line in lines)
+
+
+async def test_rollback_drill_passes_every_patch_gate_unchanged(api, session, lab_db, tmp_path, monkeypatch,
+                                                                settings) -> None:
+    """lab-reliability spec, task 2.2: the drill needs no bypass (diff policy, clean apply, Aegis scanner)."""
+    from pathlib import Path
+
+    drill = (Path(__file__).resolve().parents[2] / "examples" / "customer-support-agent" / "drills"
+             / "health-drill.patch").read_bytes().decode()
+    inc, diag, repo, baseline, faulty = await diagnosed(api, session, lab_db, tmp_path, monkeypatch, settings)
+    r = await api.post(f"/api/v1/diagnoses/{diag['id']}/patches/manual", headers=AUTH["operator"],
+                       json={"diff": drill, "rationale": "ROLLBACK DRILL: fixes GT-F001, /health fails in the live lab"})
+    p = r.json()
+    assert r.status_code == 201 and p["status"] == "proposed", p.get("risk")
+    assert p["source_commit"] == faulty and sorted(p["files"]) == [
+        "src/support_target/order_api/app.py", "src/support_target/order_api/repository.py"]
+    assert p["risk"]["introduced_findings"] == [] and p["model_provenance"]["generated_by"] == "human"

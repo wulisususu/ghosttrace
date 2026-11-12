@@ -20,7 +20,10 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-EXCLUDE_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "var", "faults", ".venv", "node_modules"}
+# faults/ (with the expected.yaml oracle) and drills/ are trusted catalogue material, never lab-repository
+# content: nothing in them may reach a model context, a patch baseline or a lab image.
+EXCLUDE_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "var", "faults", "drills", ".venv",
+                "node_modules"}
 EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".sqlite3", ".db"}
 GIT_BIN = shutil.which("git") or "/usr/bin/git"
 # core.autocrlf=false: the lab repository stores exactly the bytes GhostTrace wrote, whatever the

@@ -1,0 +1,26 @@
+diff --git a/src/support_target/order_api/app.py b/src/support_target/order_api/app.py
+index 96907b1..167e2d5 100644
+--- a/src/support_target/order_api/app.py
++++ b/src/support_target/order_api/app.py
+@@ -107,6 +107,8 @@ def create_app(
+     async def health() -> dict[str, object]:
+         from support_target.order_api.lab_fault import active_fault
+ 
++        if settings.otlp_endpoint:  # ROLLBACK DRILL: unhealthy wherever telemetry export is configured
++            raise HTTPException(status_code=503, detail="health drill: deliberately unhealthy in the live lab")
+         await healthcheck(state["engine"])
+         return {"status": "ok", "service": SERVICE, "lab_fault_active": bool(active_fault())}
+ 
+diff --git a/src/support_target/order_api/repository.py b/src/support_target/order_api/repository.py
+index 8d443eb..2abae8d 100644
+--- a/src/support_target/order_api/repository.py
++++ b/src/support_target/order_api/repository.py
+@@ -76,7 +76,7 @@ def build_order_view(row: RowMapping) -> dict[str, Any]:
+         "status": row["status"],
+         "total_amount": str(row["total_amount"]),
+         "currency": row["currency"],
+-        "shipping_status": row["shipping_status"],
++        "shipping_status": row["tracking_status"],
+         "carrier": row["carrier"],
+         "updated_at": row["updated_at"].isoformat() if row["updated_at"] else None,
+     }
