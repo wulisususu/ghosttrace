@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Remind to sync acceptance status docs",
+      "trigger": "Stop",
+      "description": "Stop-time reminder that the acceptance docs must agree (the drift found in the 2026-11-09 review).",
+      "action": {
+        "type": "agent",
+        "prompt": "Before finishing: if this run changed a lab-host or real-model result (any RL-xx), a feature status, or test counts, check that docs/plan/remote-lab-pending.md (source of truth), README.md / README.zh-CN.md, docs/limitations.md and .kiro/specs/*/tasks.md say the same thing. Report any mismatch you leave behind instead of claiming the docs are in sync."
+      }
+    }
+  ]
+}

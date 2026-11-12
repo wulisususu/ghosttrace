@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Block edits to vendored LayerTrace code",
+      "trigger": "PreToolUse",
+      "description": "Exit 2 (block) when a file tool targets src/ghosttrace/_vendor/ (ADR-0002, project rules 2.2).",
+      "matcher": "^(fs_write|str_replace|fs_append|delete_file|smart_relocate|semantic_rename)$",
+      "action": {
+        "type": "command",
+        "command": ".venv\\Scripts\\python.exe scripts\\hooks\\deny_vendor_edit.py",
+        "timeout": 20
+      }
+    }
+  ]
+}

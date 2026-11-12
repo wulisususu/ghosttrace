@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Ruff on saved Python file",
+      "trigger": "PostFileSave",
+      "description": "Run ruff on the saved .py file only (the same rules as CI).",
+      "matcher": "\\.py$",
+      "action": {
+        "type": "command",
+        "command": ".venv\\Scripts\\python.exe scripts\\hooks\\ruff_saved_file.py",
+        "timeout": 60
+      }
+    }
+  ]
+}
