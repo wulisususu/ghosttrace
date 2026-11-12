@@ -286,11 +286,18 @@ def show_patch(r: Run, patch: dict[str, Any]) -> None:
            rationale=(patch.get("rationale") or "")[:400], diff=patch.get("diff_text"))
 
 
+REHEARSAL = False  # --rehearsal: stop at awaiting_approval, then restore the experiment (nothing is approved)
+
+
 def awaiting(r: Run, inc: dict[str, Any], patch: dict[str, Any]) -> None:
     state = call("GET", f"/incidents/{inc['id']}")
     r.facts.update(patch=patch["id"], awaiting_since=now())
     r.step("awaiting_approval", incident=inc["id"], workflow=state.get("workflow_status"), patch=patch["id"],
            version=patch["version"], digest=patch["diff_digest"])
+    if REHEARSAL:
+        restore(r, r.facts["experiment"])
+        r.finish("REHEARSAL_OK", note="reached awaiting_approval; not approved; experiment restored")
+        return
     r.finish("AWAITING_APPROVAL", next="owner: approve and apply this patch in the console, then run `finish`")
 
 
@@ -364,10 +371,15 @@ def main() -> int:
     parser.add_argument("action", choices=["gt-f003", "gt-f002", "ai-prepare", "drill-prepare", "finish"])
     parser.add_argument("--run", required=True)
     parser.add_argument("--kind", choices=["ai", "drill"], help="for finish")
+    parser.add_argument("--rehearsal", action="store_true", help="prepare actions: restore after awaiting_approval")
     args = parser.parse_args()
     kind = {"ai-prepare": "ai", "drill-prepare": "drill", "finish": args.kind or ""}.get(args.action, args.action)
     if not kind:
         parser.error("finish needs --kind ai|drill")
+    global REHEARSAL
+    REHEARSAL = bool(args.rehearsal)
+    if REHEARSAL:
+        kind = f"rehearsal-{kind}"
     r = Run(kind, args.run)
     try:
         {"gt-f003": gt_f003, "gt-f002": gt_f002, "ai-prepare": ai_prepare, "drill-prepare": drill_prepare,
@@ -375,7 +387,7 @@ def main() -> int:
     except Failed as exc:
         r.finish("FAIL", error=str(exc))
         return 1
-    return 0 if r.facts.get("result") in ("PASS", "AWAITING_APPROVAL") else 1
+    return 0 if r.facts.get("result") in ("PASS", "AWAITING_APPROVAL", "REHEARSAL_OK") else 1
 
 
 if __name__ == "__main__":

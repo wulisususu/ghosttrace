@@ -12,7 +12,7 @@ GhostTrace 是面向 AI Agent 系统的「证据驱动故障诊断、复现与�
 - **真机 Lab 主机（AWS EC2 一台，控制面与 rootless Lab 同机，偏离 ADR-0007）：**
   - PASS：RL-01、02、03、08、09、10、11、14。包括镜像与栈、rootless Runner、节点身份登记、只读根、沙箱逃逸测试；Agent 接真实模型 `deepseek-flash`。
   - PARTIAL：
-    - RL-06/07/13：GT-F001 完整闭环跑通 1 次（人工复核补丁，`verified=true`，`business_recovered`，事故 `resolved`）。GT-F004 跑了 3 轮真实注入/恢复，export 执行 0 次。TTL 到期自动恢复也在真机上发生过一次。尚未完成 GT-F001 5/5、应用失败回滚路径、GT-F002/F003。
+    - RL-06/07/13：GT-F001 完整闭环跑通 1 次（人工复核补丁，`verified=true`，`business_recovered`，事故 `resolved`）。GT-F004 跑了 3 轮真实注入/恢复，export 执行 0 次。GT-F002、GT-F003 各 3/3 PASS（2026-11-12），恢复由 Runner 对 Lab 的实际检查判定；TTL 到期自动恢复也已在真机验证。尚未完成 GT-F001 5/5 与应用失败回滚路径（已预演到 `awaiting_approval`，等待人工审批）。
     - RL-15：AI 修复。v1 在真实验证中失败；v2 达到 `verified=true`，但 AI 补丁的审批与应用 NOT_RUN。
   - NOT_RUN：RL-04（LayerTrace 在线适配器）、RL-05（Aegis sidecar 容器）、RL-12（真实 Docker 上的探针）；GT-F006（Fault Lab 仍拒绝启动）。
 - 局限性：[docs/limitations.md](docs/limitations.md)。

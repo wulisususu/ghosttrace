@@ -1,0 +1,129 @@
+{
+ "kind": "ttl-gt-f003",
+ "run": "1",
+ "started_at": "2026-11-12T09:10:45.407892+00:00",
+ "steps": [
+  {
+   "step": "inject",
+   "at": "2026-11-12T09:10:50.448219+00:00",
+   "experiment": "ed96a158-61dc-47e8-86bb-95fa02e50430",
+   "status": "running",
+   "mode": "real",
+   "attested": true,
+   "faulty_commit": null,
+   "checks": [
+    {
+     "ok": true,
+     "name": "fault_written",
+     "detail": {
+      "output": ""
+     }
+    },
+    {
+     "ok": true,
+     "name": "fault_active",
+     "detail": {
+      "status": "ok",
+      "service": "order-api",
+      "http_status": 200,
+      "lab_fault_active": true
+     }
+    }
+   ],
+   "failure": null
+  },
+  {
+   "step": "fault_probe",
+   "at": "2026-11-12T09:10:51.317562+00:00",
+   "route": "/orders/1001",
+   "status": 503,
+   "exception_type": null,
+   "top_frame_function": null,
+   "top_frame_file": null
+  },
+  {
+   "step": "deadline",
+   "at": "2026-11-12T09:10:51.317835+00:00",
+   "deadline": "2026-11-12T09:13:45.431579Z",
+   "note": "no manual restore; waiting for the TTL watchdog"
+  },
+  {
+   "step": "restore",
+   "at": "2026-11-12T09:14:01.417436+00:00",
+   "status": "restored",
+   "reason": "TTL expired",
+   "restore_job_owner": "ghosttrace:watchdog",
+   "verified": true,
+   "attested": true,
+   "checks": [
+    {
+     "ok": true,
+     "name": "fault_removed",
+     "detail": {
+      "output": ""
+     }
+    },
+    {
+     "ok": true,
+     "name": "fault_file_absent",
+     "detail": {
+      "path": "/var/lib/support-lab/fault.json"
+     }
+    },
+    {
+     "ok": true,
+     "name": "fault_inactive",
+     "detail": {
+      "status": "ok",
+      "service": "order-api",
+      "http_status": 200,
+      "lab_fault_active": false
+     }
+    }
+   ],
+   "history": [
+    [
+     "requested",
+     "operator"
+    ],
+    [
+     "fault_committed",
+     "ghosttrace:fault-lab"
+    ],
+    [
+     "preparing",
+     "ghosttrace:fault-lab"
+    ],
+    [
+     "running",
+     "ghosttrace:runner"
+    ],
+    [
+     "restore_requested",
+     "ghosttrace:watchdog"
+    ],
+    [
+     "restore_committed",
+     "ghosttrace:fault-lab"
+    ],
+    [
+     "restoring",
+     "ghosttrace:fault-lab"
+    ],
+    [
+     "restored",
+     "ghosttrace:runner"
+    ]
+   ]
+  },
+  {
+   "step": "after_probe",
+   "at": "2026-11-12T09:14:02.156902+00:00",
+   "route": "/orders/1001",
+   "status": 200
+  }
+ ],
+ "experiment": "ed96a158-61dc-47e8-86bb-95fa02e50430",
+ "result": "PASS",
+ "ended_at": "2026-11-12T09:14:02.157131+00:00"
+}

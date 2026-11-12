@@ -1,0 +1,232 @@
+{
+ "kind": "rehearsal-drill",
+ "run": "1",
+ "started_at": "2026-11-12T09:04:32.962199+00:00",
+ "steps": [
+  {
+   "step": "inject",
+   "at": "2026-11-12T09:04:38.005578+00:00",
+   "experiment": "95530848-6f41-47ba-bdbe-4b515a51c4fd",
+   "status": "running",
+   "mode": "real",
+   "attested": true,
+   "faulty_commit": "7d466f6c11df4cefa8c6c068f0659f8e6dbb4f25",
+   "checks": [
+    {
+     "ok": true,
+     "name": "deployed",
+     "detail": {
+      "error": null,
+      "commit": "7d466f6c11df4cefa8c6c068f0659f8e6dbb4f25",
+      "running": true,
+      "image_id": "sha256:06a11e9b05d39eec736fddd4947e32e01003798c35634b4aa09da5a0f40e4630",
+      "container_id": "8d2e7b5830337c489792894e1287d920f1033c5fa8cdb03283515a9c219023af",
+      "built_image_id": "sha256:06a11e9b05d39eec736fddd4947e32e01003798c35634b4aa09da5a0f40e4630"
+     }
+    }
+   ],
+   "failure": null
+  },
+  {
+   "step": "fault_probes",
+   "at": "2026-11-12T09:04:40.421192+00:00",
+   "probes": [
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    },
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    },
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    }
+   ]
+  },
+  {
+   "step": "incident",
+   "at": "2026-11-12T09:04:50.435587+00:00",
+   "id": "b2eb821a-22e0-4f91-95d1-1afbaa6b0a8d",
+   "category": "application.code_exception",
+   "title": "R10 Application code exception (HTTP 5xx)",
+   "workflow": "detected",
+   "first_seen": "2026-11-12T09:04:38.818672Z"
+  },
+  {
+   "step": "diagnosis",
+   "at": "2026-11-12T09:04:55.456320+00:00",
+   "id": "c4aba1bb-d249-4283-9bc4-9db98cf02ecc",
+   "assessment": "partial",
+   "category": "application.code_exception",
+   "generated_by": "rules_only",
+   "rule": "R10",
+   "location": {
+    "file": "src/support_target/order_api/repository.py",
+    "line": 79,
+    "function": "build_order_view",
+    "authorized": true,
+    "repository": "support-agent-lab",
+    "runtime_path": "/app/src/support_target/order_api/repository.py",
+    "exists_in_code_ref": true
+   },
+   "llm": {
+    "status": "not_requested",
+    "model": null,
+    "finish_reason": null,
+    "completion_tokens": null
+   },
+   "hypotheses": [
+    {
+     "source": "rules",
+     "rule_id": "R10",
+     "support_level": "medium",
+     "accepted": null
+    }
+   ]
+  },
+  {
+   "step": "reproduction",
+   "at": "2026-11-12T09:05:15.505633+00:00",
+   "id": "a70c7ca4-11a9-4a03-ba24-1ebedce9e5d1",
+   "result": "reproduced",
+   "mode": "real",
+   "source_commit": "7d466f6c11df4cefa8c6c068f0659f8e6dbb4f25",
+   "runs": [
+    [
+     500,
+     "KeyError"
+    ],
+    [
+     500,
+     "KeyError"
+    ],
+    [
+     500,
+     "KeyError"
+    ]
+   ]
+  },
+  {
+   "step": "patch",
+   "at": "2026-11-12T09:05:15.588778+00:00",
+   "id": "70688a2a-1aaa-40fb-83d8-1f72c4539b4b",
+   "version": 1,
+   "status": "proposed",
+   "digest": "sha256:90628a1adfe1680ee22d3fdcd41c772240cdd55488c57d767dff094fd938040c",
+   "generated_by": "human",
+   "model": null,
+   "prompt": "human",
+   "files": [
+    "src/support_target/order_api/app.py",
+    "src/support_target/order_api/repository.py"
+   ],
+   "risk": "none",
+   "violations": [],
+   "feedback": null,
+   "attempts": [],
+   "rationale": "ROLLBACK DRILL (drills/health-drill.patch): fixes GT-F001; /health fails where telemetry export is configured. Expected: health_verified fails, rollback.",
+   "diff": "diff --git a/src/support_target/order_api/app.py b/src/support_target/order_api/app.py\nindex 96907b1..167e2d5 100644\n--- a/src/support_target/order_api/app.py\n+++ b/src/support_target/order_api/app.py\n@@ -107,6 +107,8 @@ def create_app(\n     async def health() -> dict[str, object]:\n         from support_target.order_api.lab_fault import active_fault\n \n+        if settings.otlp_endpoint:  # ROLLBACK DRILL: unhealthy wherever telemetry export is configured\n+            raise HTTPException(status_code=503, detail=\"health drill: deliberately unhealthy in the live lab\")\n         await healthcheck(state[\"engine\"])\n         return {\"status\": \"ok\", \"service\": SERVICE, \"lab_fault_active\": bool(active_fault())}\n \ndiff --git a/src/support_target/order_api/repository.py b/src/support_target/order_api/repository.py\nindex 8d443eb..2abae8d 100644\n--- a/src/support_target/order_api/repository.py\n+++ b/src/support_target/order_api/repository.py\n@@ -76,7 +76,7 @@ def build_order_view(row: RowMapping) -> dict[str, Any]:\n         \"status\": row[\"status\"],\n         \"total_amount\": str(row[\"total_amount\"]),\n         \"currency\": row[\"currency\"],\n-        \"shipping_status\": row[\"shipping_status\"],\n+        \"shipping_status\": row[\"tracking_status\"],\n         \"carrier\": row[\"carrier\"],\n         \"updated_at\": row[\"updated_at\"].isoformat() if row[\"updated_at\"] else None,\n     }\n"
+  },
+  {
+   "step": "verification",
+   "at": "2026-11-12T09:05:45.643034+00:00",
+   "patch": "70688a2a-1aaa-40fb-83d8-1f72c4539b4b",
+   "version": 1,
+   "id": "1d054e05-0f2b-42f8-8a50-6e83cb698505",
+   "result": "PASSED",
+   "verified": true,
+   "mode": "real",
+   "reasons": [],
+   "before": [
+    1,
+    0
+   ],
+   "after": [
+    2,
+    0
+   ],
+   "regression": [
+    5,
+    0
+   ],
+   "attestation": {
+    "status": "verified",
+    "key_fingerprint": "ed25519:5b83747d2ead801aa8303d084547aee134bd50291bbc4cc5fab94189a759ca2d",
+    "manifest_digest": "sha256:e585019c6f0c0fb809ed182a4866270af617858ffb94ccd9b9c2aea89f01f3d7"
+   }
+  },
+  {
+   "step": "awaiting_approval",
+   "at": "2026-11-12T09:05:45.656773+00:00",
+   "incident": "b2eb821a-22e0-4f91-95d1-1afbaa6b0a8d",
+   "workflow": "awaiting_approval",
+   "patch": "70688a2a-1aaa-40fb-83d8-1f72c4539b4b",
+   "version": 1,
+   "digest": "sha256:90628a1adfe1680ee22d3fdcd41c772240cdd55488c57d767dff094fd938040c"
+  },
+  {
+   "step": "restore",
+   "at": "2026-11-12T09:06:05.690607+00:00",
+   "status": "restored",
+   "restore_commit": "6343035d681e79cc5335f7148b6f8fa9ea7fb52c",
+   "verified": true,
+   "attested": true,
+   "checks": [
+    {
+     "ok": true,
+     "name": "deployed",
+     "detail": {
+      "error": null,
+      "commit": "6343035d681e79cc5335f7148b6f8fa9ea7fb52c",
+      "running": true,
+      "image_id": "sha256:f925cd48a5f844d96c7765bb2ddce243b1b04084d27b879d2c4da81d44fd4d66",
+      "container_id": "378cb278e3552491057af817544f11ec48e48a84895bd40f7a4a902475f44f5e",
+      "built_image_id": "sha256:f925cd48a5f844d96c7765bb2ddce243b1b04084d27b879d2c4da81d44fd4d66"
+     }
+    },
+    {
+     "ok": true,
+     "name": "health",
+     "detail": {
+      "error": null,
+      "polls": 7,
+      "method": "docker_healthcheck",
+      "http_status": 200,
+      "docker_health": "healthy",
+      "restart_count": 0
+     }
+    }
+   ],
+   "failure": null,
+   "history": [
+    "requested",
+    "fault_committed",
+    "preparing",
+    "running",
+    "restore_requested",
+    "restore_committed",
+    "restoring",
+    "restored"
+   ]
+  }
+ ],
+ "experiment": "95530848-6f41-47ba-bdbe-4b515a51c4fd",
+ "incident": "b2eb821a-22e0-4f91-95d1-1afbaa6b0a8d",
+ "diagnosis": "c4aba1bb-d249-4283-9bc4-9db98cf02ecc",
+ "patch": "70688a2a-1aaa-40fb-83d8-1f72c4539b4b",
+ "awaiting_since": "2026-11-12T09:05:45.656744+00:00",
+ "result": "REHEARSAL_OK",
+ "ended_at": "2026-11-12T09:06:05.690980+00:00",
+ "note": "reached awaiting_approval; not approved; experiment restored"
+}

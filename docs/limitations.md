@@ -8,7 +8,7 @@ submission material.
 
 Per-item results and acceptance commands are in
 [plan/remote-lab-pending.md](plan/remote-lab-pending.md), the source of truth;
-this section summarises the gaps (state of 2026-11-09).
+this section summarises the gaps (state of 2026-11-12).
 
 - **One lab host, not the target topology.** Everything real ran on one AWS
   EC2 VM. The control plane runs on rootful Docker and the lab stack and
@@ -23,9 +23,14 @@ this section summarises the gaps (state of 2026-11-09).
 - **Lab stack operations** (RL-07, PARTIAL). These ran for real:
   - GT-F001 inject/restore, including one TTL-expiry restore by the watchdog;
   - GT-F004 in 3 cycles;
-  - GT-F001 and GT-F004 through the Fault Lab saga.
+  - GT-F001 and GT-F004 through the Fault Lab saga;
+  - GT-F002 and GT-F003, 3 runs each, plus one GT-F003 TTL-expiry restore
+    (2026-11-12), with restores verified by runner checks of the live lab.
 
-  GT-F002 and GT-F003 are NOT_RUN.
+  RL-07 stays PARTIAL only because RL-13's failure path is not yet run. Only
+  3 runs per scenario; GT-F002 has no repair loop (an order-mcp sandbox for
+  reproducing configuration faults does not exist), only inject, diagnosis and
+  restore.
 - **Apply-to-lab failure path** (RL-13, PARTIAL). The success path ran. A
   failing apply with automatic baseline redeploy has only run in tests.
 - **Sandbox escape tests** passed on rootless Docker (RL-08). They cover the

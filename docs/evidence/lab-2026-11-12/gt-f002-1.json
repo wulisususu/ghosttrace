@@ -1,0 +1,175 @@
+{
+ "kind": "gt-f002",
+ "run": "1",
+ "started_at": "2026-11-12T08:53:45.809625+00:00",
+ "steps": [
+  {
+   "step": "baseline_chat",
+   "at": "2026-11-12T08:53:48.657495+00:00",
+   "status": "succeeded",
+   "task_id": "task_47518e07f5b34ab4999bc1ddc38e8343",
+   "trace_id": "34cb3a95499f1fe3004df7963ea33cff",
+   "reply": "Your order **1001** is currently **in transit** with **Example Post**.\n\n- **Estimated delivery:** November 3, 2026 at 09:00 UTC\n- **Last tracking update:** November 1, 2026 at 09:00 UTC\n\nLet me know i"
+  },
+  {
+   "step": "inject",
+   "at": "2026-11-12T08:53:53.721982+00:00",
+   "experiment": "74bae1c0-98ef-45c5-8e1a-20e63b2a0898",
+   "status": "running",
+   "mode": "real",
+   "attested": true,
+   "faulty_commit": "32b1c99ba8b4e6ad2899790603a157bbf67944d1",
+   "checks": [
+    {
+     "ok": true,
+     "name": "deployed",
+     "detail": {
+      "error": null,
+      "commit": "32b1c99ba8b4e6ad2899790603a157bbf67944d1",
+      "running": true,
+      "image_id": "sha256:5f7e6cc1eb69613bd1f8ca0c1d7bd15cff52af4d89ef6385810c8517025064c6",
+      "container_id": "6fbec98909b7e69ba57438974a2f2b1b88e90e34c79a3813260931383bdf56c3",
+      "built_image_id": "sha256:5f7e6cc1eb69613bd1f8ca0c1d7bd15cff52af4d89ef6385810c8517025064c6"
+     }
+    },
+    {
+     "ok": true,
+     "name": "config_applied",
+     "detail": {
+      "keys": 3,
+      "missing": []
+     }
+    }
+   ],
+   "failure": null
+  },
+  {
+   "step": "fault_chats",
+   "at": "2026-11-12T08:54:02.739794+00:00",
+   "chats": [
+    {
+     "status": "failed",
+     "task_id": "task_bcbcba73a5ab428fbdd8ed5a8e07089d",
+     "trace_id": "79798a691ee51cb6520517d138b072f7",
+     "reply": "I'm sorry \u2014 I can't retrieve the shipping status right now: the order service is unreachable (connection refused), so the tracking lookup failed.\n\nI don't want to guess at the status. Please try again"
+    },
+    {
+     "status": "failed",
+     "task_id": "task_a06af5b82e2541439af0393df934aa26",
+     "trace_id": "1d35072ae5162617adb232b7f6ad2bfe",
+     "reply": "Unfortunately I can't retrieve the shipping status right now \u2014 our order service is unreachable (the connection was refused), so the tracking lookup failed.\n\nI don't want to guess at your order's stat"
+    },
+    {
+     "status": "failed",
+     "task_id": "task_10b40f555f8a4f719b87d8c855fe9267",
+     "trace_id": "4c91b02ef04e5ff5c26fca4b03f0e08d",
+     "reply": "I'm sorry \u2014 I can't retrieve the shipping status right now. The order service is unreachable (connection refused), so the tracking lookup failed. I don't want to guess at your order's status.\n\nPlease "
+    }
+   ]
+  },
+  {
+   "step": "incident",
+   "at": "2026-11-12T08:54:02.749415+00:00",
+   "id": "3fbe5432-2b3f-4ca6-99da-70d32de1572a",
+   "category": "dependency.connection_refused",
+   "title": "R11 Dependency connection refused",
+   "workflow": "detected",
+   "first_seen": "2026-11-12T08:53:54.933952Z"
+  },
+  {
+   "step": "diagnosis",
+   "at": "2026-11-12T08:54:07.776035+00:00",
+   "id": "71e4f964-c27b-4672-8408-88da31ec327a",
+   "assessment": "supported",
+   "category": "dependency.connection_refused",
+   "generated_by": "rules_only",
+   "rule": "R11",
+   "location": null,
+   "llm": {
+    "status": "not_requested",
+    "model": null,
+    "finish_reason": null,
+    "completion_tokens": null
+   },
+   "hypotheses": [
+    {
+     "source": "rules",
+     "rule_id": "R11",
+     "support_level": "high",
+     "accepted": null
+    },
+    {
+     "source": "rules",
+     "rule_id": "R3",
+     "support_level": "low",
+     "accepted": null
+    }
+   ]
+  },
+  {
+   "step": "restore",
+   "at": "2026-11-12T08:54:22.806032+00:00",
+   "status": "restored",
+   "restore_commit": "ff0adb96b979482fc4547217c7fe98695b25bcb8",
+   "verified": true,
+   "attested": true,
+   "checks": [
+    {
+     "ok": true,
+     "name": "deployed",
+     "detail": {
+      "error": null,
+      "commit": "ff0adb96b979482fc4547217c7fe98695b25bcb8",
+      "running": true,
+      "image_id": "sha256:d3806f73850ca6c3e6b40cc6c3b3f9c0a0bbe7e8aa9038dcb3207e681ae4f628",
+      "container_id": "5544f4d64c03e5111d78b5e0f910811584a416f9185f454f6c9820466d2039bd",
+      "built_image_id": "sha256:d3806f73850ca6c3e6b40cc6c3b3f9c0a0bbe7e8aa9038dcb3207e681ae4f628"
+     }
+    },
+    {
+     "ok": true,
+     "name": "config_applied",
+     "detail": {
+      "keys": 3,
+      "missing": []
+     }
+    },
+    {
+     "ok": true,
+     "name": "health",
+     "detail": {
+      "error": null,
+      "polls": 6,
+      "method": "stable_running",
+      "docker_health": "none",
+      "restart_count": 0
+     }
+    }
+   ],
+   "failure": null,
+   "history": [
+    "requested",
+    "fault_committed",
+    "preparing",
+    "running",
+    "restore_requested",
+    "restore_committed",
+    "restoring",
+    "restored"
+   ]
+  },
+  {
+   "step": "after_chat",
+   "at": "2026-11-12T08:54:24.917315+00:00",
+   "status": "succeeded",
+   "task_id": "task_14fc6b2e6ec94899a88ea14bf34280b7",
+   "trace_id": "e142a8398f6ae2ad0c9f5237d746d5e8",
+   "reply": "Your order **1001** is currently **in transit** with Example Post. The estimated delivery date is **November 3, 2026**.\n\nIs there anything else you'd like to know about this order?"
+  }
+ ],
+ "experiment": "74bae1c0-98ef-45c5-8e1a-20e63b2a0898",
+ "incident": "3fbe5432-2b3f-4ca6-99da-70d32de1572a",
+ "diagnosis": "71e4f964-c27b-4672-8408-88da31ec327a",
+ "result": "PASS",
+ "ended_at": "2026-11-12T08:54:24.917728+00:00"
+}

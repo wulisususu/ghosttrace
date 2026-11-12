@@ -142,7 +142,7 @@
   - _Requirements: 13.2, 13.3, 13.4_
 - [x] 13.1 Lab operations on labelled containers: GT-F001 inject / manual restore / TTL-expiry restore, GT-F004 in 3 cycles (export executed 0 times, sentinel empty; sentinel mount fixed in `44f4681`), apply-to-lab — real and attested (RL-07)
   - _Requirements: 13.1, 13.3, 10.5, 11.4_
-- [ ] 13.2 GT-F002 and GT-F003 ≥3 each on the lab host — NOT_RUN (RL-07)
+- [x] 13.2 GT-F002 and GT-F003 ≥3 each on the lab host — PASS 3/3 each on 2026-11-12 (RL-07; lab-reliability spec, `docs/evidence/lab-2026-11-12/`)
 - [ ] 13.3 GT-F006 (tool loop) with the real model — NOT_RUN (Fault Lab refuses `requires_real_model`; not wired)
   - _Requirements: 13.4, 11.6_
 

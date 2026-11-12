@@ -1,0 +1,158 @@
+{
+ "kind": "gt-f003",
+ "run": "3",
+ "started_at": "2026-11-12T08:49:52.334678+00:00",
+ "steps": [
+  {
+   "step": "baseline_probe",
+   "at": "2026-11-12T08:49:53.095836+00:00",
+   "route": "/orders/1001",
+   "status": 200
+  },
+  {
+   "step": "inject",
+   "at": "2026-11-12T08:49:58.136639+00:00",
+   "experiment": "b42ff0f2-3a2c-4d22-a058-10b5be9cf649",
+   "status": "running",
+   "mode": "real",
+   "attested": true,
+   "faulty_commit": null,
+   "checks": [
+    {
+     "ok": true,
+     "name": "fault_written",
+     "detail": {
+      "output": ""
+     }
+    },
+    {
+     "ok": true,
+     "name": "fault_active",
+     "detail": {
+      "status": "ok",
+      "service": "order-api",
+      "http_status": 200,
+      "lab_fault_active": true
+     }
+    }
+   ],
+   "failure": null
+  },
+  {
+   "step": "fault_probes",
+   "at": "2026-11-12T08:50:00.398323+00:00",
+   "probes": [
+    {
+     "route": "/orders/1001",
+     "status": 503,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    },
+    {
+     "route": "/orders/1001",
+     "status": 503,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    },
+    {
+     "route": "/orders/1001",
+     "status": 503,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    }
+   ]
+  },
+  {
+   "step": "incident",
+   "at": "2026-11-12T08:50:10.413253+00:00",
+   "id": "824e97c7-b742-481a-abdd-cf955a462d97",
+   "category": "dependency.unavailable",
+   "title": "R12 Service unavailable (HTTP 503)",
+   "workflow": "investigating",
+   "first_seen": "2026-11-12T08:45:55.775746Z"
+  },
+  {
+   "step": "diagnosis",
+   "at": "2026-11-12T08:50:15.435125+00:00",
+   "id": "5919c6c6-02ca-446f-b063-3946be86e4c3",
+   "assessment": "partial",
+   "category": "dependency.unavailable",
+   "generated_by": "rules_only",
+   "rule": "R12",
+   "location": null,
+   "llm": {
+    "status": "not_requested",
+    "model": null,
+    "finish_reason": null,
+    "completion_tokens": null
+   },
+   "hypotheses": [
+    {
+     "source": "rules",
+     "rule_id": "R12",
+     "support_level": "medium",
+     "accepted": null
+    }
+   ]
+  },
+  {
+   "step": "restore",
+   "at": "2026-11-12T08:50:20.455892+00:00",
+   "status": "restored",
+   "restore_commit": null,
+   "verified": true,
+   "attested": true,
+   "checks": [
+    {
+     "ok": true,
+     "name": "fault_removed",
+     "detail": {
+      "output": ""
+     }
+    },
+    {
+     "ok": true,
+     "name": "fault_file_absent",
+     "detail": {
+      "path": "/var/lib/support-lab/fault.json"
+     }
+    },
+    {
+     "ok": true,
+     "name": "fault_inactive",
+     "detail": {
+      "status": "ok",
+      "service": "order-api",
+      "http_status": 200,
+      "lab_fault_active": false
+     }
+    }
+   ],
+   "failure": null,
+   "history": [
+    "requested",
+    "fault_committed",
+    "preparing",
+    "running",
+    "restore_requested",
+    "restore_committed",
+    "restoring",
+    "restored"
+   ]
+  },
+  {
+   "step": "after_probe",
+   "at": "2026-11-12T08:50:21.202114+00:00",
+   "route": "/orders/1001",
+   "status": 200
+  }
+ ],
+ "experiment": "b42ff0f2-3a2c-4d22-a058-10b5be9cf649",
+ "incident": "824e97c7-b742-481a-abdd-cf955a462d97",
+ "diagnosis": "5919c6c6-02ca-446f-b063-3946be86e4c3",
+ "result": "PASS",
+ "ended_at": "2026-11-12T08:50:21.202366+00:00"
+}
