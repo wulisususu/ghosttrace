@@ -339,7 +339,9 @@ async def _restore_commit_step(session: AsyncSession, experiment: LabExperiment)
     head = repo.head()
     own_restore = _own_commits(repo, experiment, "restore")
     baseline_tree = repo.tree(baseline)
-    if head == faulty:
+    # HEAD may be a later commit whose tree is exactly the fault tree, e.g. the rollback of a failed
+    # apply-to-lab (found on the lab host, RL-13): restoring discards nothing anyone else made.
+    if head == faulty or repo.tree(head) == repo.tree(faulty):
         dirty = repo.dirty_paths()
         # Leftovers in the fault's own files (an interrupted read-tree) are discarded by restore_tree.
         if dirty and not dirty <= repo.changed_files(baseline, faulty):
@@ -350,7 +352,8 @@ async def _restore_commit_step(session: AsyncSession, experiment: LabExperiment)
             experiment, f"lab restore {experiment.scenario_id} ({experiment.restore_reason or 'restore'})", "restore"))
         experiment.restore_commit = sha
         await _set(session, experiment, "restore_committed", actor_id=SYSTEM_ACTOR, action="lab.restore_committed",
-                   details={"restore_commit": sha, "faulty_commit": faulty})
+                   details={"restore_commit": sha, "faulty_commit": faulty,
+                            **({"lab_head": head} if head != faulty else {})})
         return
     if own_restore and own_restore[0] == head and repo.tree(head) == baseline_tree:
         experiment.restore_commit = head

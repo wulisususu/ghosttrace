@@ -283,3 +283,19 @@ async def test_failed_inject_check_keeps_the_checks_and_restores(api, session, s
     e = await row(session, eid)
     assert e.status == "restore_requested" and e.failure_reason == "lab_check_failed: fault_active"
     assert e.inject_result["checks"] == checks
+
+
+async def test_restore_after_a_rolled_back_apply_restores_the_baseline(api, session, settings) -> None:
+    """Found on the lab host (RL-13): a failed apply's rollback commit carries the fault tree again;
+    the restore must treat it like the fault commit instead of stopping in needs_attention."""
+    eid, repo, baseline, faulty = await running(api, session, settings, "sg-exp-rb-01")
+    lab = LabRepo(repo)
+    lab.commit_patch(FIX, "apply patch (test)")
+    rollback = lab.restore_tree(faulty, "rollback failed apply of patch (test)")
+    assert lab.tree(rollback) == lab.tree(faulty) and rollback != faulty
+    await restore(api, eid)
+    await drain()
+    e = await row(session, eid)
+    assert e.status == "restoring", e.history
+    assert lab.tree(lab.head()) == lab.tree(baseline) and e.restore_commit == lab.head()
+    assert e.history[-2]["details"]["lab_head"] == rollback
