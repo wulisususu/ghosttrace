@@ -10,9 +10,11 @@ GhostTrace 是面向 AI Agent 系统的「证据驱动故障诊断、复现与�
 
 - **CI（真实 PostgreSQL 16，无 Docker）：** 采集与脱敏、身份与因果关联、Incident 与工作流、规则诊断（LayerTrace R0–R4 + GhostTrace R10–R14）、LLM 假设校验、作业队列、审批、apply-to-lab 与 Fault Lab 两个 Saga、哈希链审计、API、中英双语控制台；容器探针接入（Docker API 以录制响应替代）、未解析身份确认、OCSF 导出。`2aa2a83` 上后端 482 个、前端 23 个测试通过。模拟 Runner 的结果一律标 `SIMULATED`，不会成为 `verified`。
 - **真机 Lab 主机（AWS EC2 一台，控制面与 rootless Lab 同机，偏离 ADR-0007）：**
-  - PASS：RL-01、02、03、08、09、10、11、14。包括镜像与栈、rootless Runner、节点身份登记、只读根、沙箱逃逸测试；Agent 接真实模型 `deepseek-flash`。
+  - PASS：RL-01、02、03、07、08、09、10、11、13、14。包括镜像与栈、rootless Runner、节点身份登记、只读根、沙箱逃逸测试；Agent 接真实模型 `deepseek-flash`。
+    - RL-07：GT-F004 跑了 3 轮真实注入/恢复，export 执行 0 次；GT-F002、GT-F003 各 3/3 PASS（2026-11-12），恢复由 Runner 对 Lab 的实际检查判定；TTL 到期自动恢复也已验证。
+    - RL-13：成功路径 PASS；失败路径（2026-11-12，经所有者审批的回滚演练）：`health_verified` 失败 → 上传证据 → 自动重新部署基线并确认健康 → saga `rolled_back`，补丁 `failed`。
   - PARTIAL：
-    - RL-06/07/13：GT-F001 完整闭环跑通 1 次（人工复核补丁，`verified=true`，`business_recovered`，事故 `resolved`）。GT-F004 跑了 3 轮真实注入/恢复，export 执行 0 次。GT-F002、GT-F003 各 3/3 PASS（2026-11-12），恢复由 Runner 对 Lab 的实际检查判定；TTL 到期自动恢复也已在真机验证。尚未完成 GT-F001 5/5 与应用失败回滚路径（已预演到 `awaiting_approval`，等待人工审批）。
+    - RL-06：GT-F001 完整闭环跑通 1 次（人工复核补丁，`verified=true`，`business_recovered`，事故 `resolved`）；GT-F001 5/5 尚未完成。
     - RL-15：AI 修复。v1 在真实验证中失败；v2 达到 `verified=true`，但 AI 补丁的审批与应用 NOT_RUN。
   - NOT_RUN：RL-04（LayerTrace 在线适配器）、RL-05（Aegis sidecar 容器）、RL-12（真实 Docker 上的探针）；GT-F006（Fault Lab 仍拒绝启动）。
 - 局限性：[docs/limitations.md](docs/limitations.md)。

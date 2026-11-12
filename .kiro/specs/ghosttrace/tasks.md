@@ -231,7 +231,7 @@
   - [x] 29.4 Tests: `tests/unit/test_docker_lab_acceptance.py` (7), `tests/integration/test_lab_apply_saga.py` (+6), `test_approval_and_lab.py` adjusted
     - _Requirements: 10.5, 10.11_
 - [x] 29.5 Staged acceptance on the real lab stack, success path: `deployed → health_verified → business_recovered`, attested, incident `resolved` (RL-13; recovery-gate race fixed in `a1a4cd7`)
-- [ ] 29.6 Failure path on the real lab stack: a patch that breaks `/health` stops at `health_verified`, baseline redeployed, saga `rolled_back` — NOT_RUN (RL-13)
+- [x] 29.6 Failure path on the real lab stack: a patch that breaks `/health` stops at `health_verified`, baseline redeployed, saga `rolled_back` — PASS 2026-11-12 (RL-13, owner-approved drill; `docs/evidence/lab-2026-11-12/drill-1.json`)
 - [x] 30. P1-05 — provisioned runner identity and signed evidence manifests (ADR-0015; Kiro session)
   - [x] 30.1 `POST /api/v1/runners` (admin) with executor kind, capabilities, target ids and pinned Ed25519 node key; docker runners cannot self-register; simulated self-registration off by default
   - [x] 30.2 Challenge enrollment (`/runners/enroll-challenge`, single-use nonce signed by the node key); `ghosttrace-runner --print-public-key`

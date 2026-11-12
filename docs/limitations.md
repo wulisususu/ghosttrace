@@ -27,12 +27,13 @@ this section summarises the gaps (state of 2026-11-12).
   - GT-F002 and GT-F003, 3 runs each, plus one GT-F003 TTL-expiry restore
     (2026-11-12), with restores verified by runner checks of the live lab.
 
-  RL-07 stays PARTIAL only because RL-13's failure path is not yet run. Only
-  3 runs per scenario; GT-F002 has no repair loop (an order-mcp sandbox for
+  Only 3 runs per scenario; GT-F002 has no repair loop (an order-mcp sandbox for
   reproducing configuration faults does not exist), only inject, diagnosis and
   restore.
-- **Apply-to-lab failure path** (RL-13, PARTIAL). The success path ran. A
-  failing apply with automatic baseline redeploy has only run in tests.
+- **Apply-to-lab failure path** (RL-13). Both paths ran on the host. The failure
+  path ran once (2026-11-12), with a deliberate drill patch that is unhealthy
+  only in the live lab; one run, one kind of failure (`health_verified`). A
+  failure in `business_recovered` and a failed recovery have only run in tests.
 - **Sandbox escape tests** passed on rootless Docker (RL-08). They cover the
   checks the suite contains (11 tests and a hard timeout). They are not a
   penetration test.
@@ -152,9 +153,9 @@ this section summarises the gaps (state of 2026-11-12).
   approved verification's tests, the frozen regression suite and replays of the
   failing request passed against the live lab, as reported by the attested
   runner. The automatic recovery redeploys the baseline and checks deploy and
-  health only (the baseline still has the fault). On the real lab stack the
-  success path passed (RL-13). The failure path with automatic recovery has not
-  run there. If the recovery fails, the lab service needs a manual redeploy
+  health only (the baseline still has the fault). On the real lab stack both
+  the success path and the failure path with automatic recovery passed (RL-13).
+  If the recovery fails, the lab service needs a manual redeploy
   (`lab_apply.service_not_recovered` in the audit log).
 - **Reuse ratio.** The code-line share of upstream code is 60.1 % for the whole
   `src/ghosttrace` tree and 68.0 % for the core-engine scope of rules §2.3 (at

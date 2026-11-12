@@ -1,0 +1,351 @@
+{
+ "kind": "drill",
+ "run": "1",
+ "started_at": "2026-11-12T09:51:40.497558+00:00",
+ "steps": [
+  {
+   "step": "inject",
+   "at": "2026-11-12T09:51:45.560820+00:00",
+   "experiment": "700a8eb1-e27b-44df-9060-c6a0ef75321f",
+   "status": "running",
+   "mode": "real",
+   "attested": true,
+   "faulty_commit": "d80bb914b4723a9d4ee7424721aca83cf9487efa",
+   "checks": [
+    {
+     "ok": true,
+     "name": "deployed",
+     "detail": {
+      "error": null,
+      "commit": "d80bb914b4723a9d4ee7424721aca83cf9487efa",
+      "running": true,
+      "image_id": "sha256:e7c276c23dbe3627bd056fab1f8ace17dc81704b9cc0990c946a42a0da34d0ee",
+      "container_id": "0fda659e8a563eaed999eebd10ab80878a433217e210f92f59b109402948a0a1",
+      "built_image_id": "sha256:e7c276c23dbe3627bd056fab1f8ace17dc81704b9cc0990c946a42a0da34d0ee"
+     }
+    }
+   ],
+   "failure": null
+  },
+  {
+   "step": "fault_probes",
+   "at": "2026-11-12T09:51:48.363611+00:00",
+   "probes": [
+    {
+     "route": "/orders/1001",
+     "status": null,
+     "transport_error": "ConnectError"
+    },
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    },
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    }
+   ]
+  },
+  {
+   "step": "incident",
+   "at": "2026-11-12T09:52:08.385821+00:00",
+   "id": "efb8e465-cfeb-4f2b-a635-900448f32d6f",
+   "category": "application.code_exception",
+   "title": "R10 Application code exception (HTTP 5xx)",
+   "workflow": "detected",
+   "first_seen": "2026-11-12T09:51:47.514760Z"
+  },
+  {
+   "step": "diagnosis",
+   "at": "2026-11-12T09:52:13.412929+00:00",
+   "id": "b5e0d048-cdd7-4651-a556-ec7cf9a4076c",
+   "assessment": "partial",
+   "category": "application.code_exception",
+   "generated_by": "rules_only",
+   "rule": "R10",
+   "location": {
+    "file": "src/support_target/order_api/repository.py",
+    "line": 79,
+    "function": "build_order_view",
+    "authorized": true,
+    "repository": "support-agent-lab",
+    "runtime_path": "/app/src/support_target/order_api/repository.py",
+    "exists_in_code_ref": true
+   },
+   "llm": {
+    "status": "not_requested",
+    "model": null,
+    "finish_reason": null,
+    "completion_tokens": null
+   },
+   "hypotheses": [
+    {
+     "source": "rules",
+     "rule_id": "R10",
+     "support_level": "medium",
+     "accepted": null
+    }
+   ]
+  },
+  {
+   "step": "reproduction",
+   "at": "2026-11-12T09:52:23.457702+00:00",
+   "id": "c11f0011-7222-4f1f-a0c6-5702bc0495e1",
+   "result": "reproduced",
+   "mode": "real",
+   "source_commit": "d80bb914b4723a9d4ee7424721aca83cf9487efa",
+   "runs": [
+    [
+     500,
+     "KeyError"
+    ],
+    [
+     500,
+     "KeyError"
+    ],
+    [
+     500,
+     "KeyError"
+    ]
+   ]
+  },
+  {
+   "step": "patch",
+   "at": "2026-11-12T09:52:23.535188+00:00",
+   "id": "f8c614ec-5ed4-4244-a8dc-e177ae333fa0",
+   "version": 1,
+   "status": "proposed",
+   "digest": "sha256:90628a1adfe1680ee22d3fdcd41c772240cdd55488c57d767dff094fd938040c",
+   "generated_by": "human",
+   "model": null,
+   "prompt": "human",
+   "files": [
+    "src/support_target/order_api/app.py",
+    "src/support_target/order_api/repository.py"
+   ],
+   "risk": "none",
+   "violations": [],
+   "feedback": null,
+   "attempts": [],
+   "rationale": "ROLLBACK DRILL (drills/health-drill.patch): fixes GT-F001; /health fails where telemetry export is configured. Expected: health_verified fails, rollback.",
+   "diff": "diff --git a/src/support_target/order_api/app.py b/src/support_target/order_api/app.py\nindex 96907b1..167e2d5 100644\n--- a/src/support_target/order_api/app.py\n+++ b/src/support_target/order_api/app.py\n@@ -107,6 +107,8 @@ def create_app(\n     async def health() -> dict[str, object]:\n         from support_target.order_api.lab_fault import active_fault\n \n+        if settings.otlp_endpoint:  # ROLLBACK DRILL: unhealthy wherever telemetry export is configured\n+            raise HTTPException(status_code=503, detail=\"health drill: deliberately unhealthy in the live lab\")\n         await healthcheck(state[\"engine\"])\n         return {\"status\": \"ok\", \"service\": SERVICE, \"lab_fault_active\": bool(active_fault())}\n \ndiff --git a/src/support_target/order_api/repository.py b/src/support_target/order_api/repository.py\nindex 8d443eb..2abae8d 100644\n--- a/src/support_target/order_api/repository.py\n+++ b/src/support_target/order_api/repository.py\n@@ -76,7 +76,7 @@ def build_order_view(row: RowMapping) -> dict[str, Any]:\n         \"status\": row[\"status\"],\n         \"total_amount\": str(row[\"total_amount\"]),\n         \"currency\": row[\"currency\"],\n-        \"shipping_status\": row[\"shipping_status\"],\n+        \"shipping_status\": row[\"tracking_status\"],\n         \"carrier\": row[\"carrier\"],\n         \"updated_at\": row[\"updated_at\"].isoformat() if row[\"updated_at\"] else None,\n     }\n"
+  },
+  {
+   "step": "verification",
+   "at": "2026-11-12T09:52:53.596852+00:00",
+   "patch": "f8c614ec-5ed4-4244-a8dc-e177ae333fa0",
+   "version": 1,
+   "id": "0ee0e3b3-c8bf-4c49-b9e3-1fbf0e559fa7",
+   "result": "PASSED",
+   "verified": true,
+   "mode": "real",
+   "reasons": [],
+   "before": [
+    1,
+    0
+   ],
+   "after": [
+    2,
+    0
+   ],
+   "regression": [
+    5,
+    0
+   ],
+   "attestation": {
+    "status": "verified",
+    "key_fingerprint": "ed25519:5b83747d2ead801aa8303d084547aee134bd50291bbc4cc5fab94189a759ca2d",
+    "manifest_digest": "sha256:5de0ea7ba423d648ae1bc311112d471c06cf0141e65dcd8d8f6f6155e8d44eae"
+   }
+  },
+  {
+   "step": "awaiting_approval",
+   "at": "2026-11-12T09:52:53.610304+00:00",
+   "incident": "efb8e465-cfeb-4f2b-a635-900448f32d6f",
+   "workflow": "awaiting_approval",
+   "patch": "f8c614ec-5ed4-4244-a8dc-e177ae333fa0",
+   "version": 1,
+   "digest": "sha256:90628a1adfe1680ee22d3fdcd41c772240cdd55488c57d767dff094fd938040c"
+  },
+  {
+   "step": "apply",
+   "at": "2026-11-12T10:04:48.979291+00:00",
+   "id": "eb69cf4c-4a6b-4ebf-b7b1-2b514f13b523",
+   "status": "rolled_back",
+   "history": [
+    "requested",
+    "committed",
+    "dispatched",
+    "deployed",
+    "rollback_pending",
+    "rolled_back"
+   ],
+   "approved_by": "approver",
+   "approved_at": "2026-11-12T10:02:09.160185Z",
+   "stages": [
+    {
+     "stage": "deployed",
+     "ok": true,
+     "error": null,
+     "evidence_sha256": [],
+     "detail": {
+      "method": null,
+      "docker_health": null,
+      "http_status": null
+     }
+    },
+    {
+     "stage": "health_verified",
+     "ok": false,
+     "error": "not healthy within 120s (docker health: unhealthy)",
+     "evidence_sha256": [
+      "c72824b30ab598029df408fbf64c6b711ad46168ea69f2daf431acd1b85b558f"
+     ],
+     "detail": {
+      "method": "docker_healthcheck",
+      "docker_health": "unhealthy",
+      "http_status": null
+     }
+    }
+   ],
+   "recovery": {
+    "ok": true,
+    "commit": "d80bb914b4723a9d4ee7424721aca83cf9487efa",
+    "error": null
+   },
+   "attested": true,
+   "consistency": {
+    "lab_head": "7086e530ceb2acefba51c995cf1257363479459a",
+    "consistent": true,
+    "detail": "lab tree equals the baseline"
+   },
+   "last_error": {
+    "code": "runner_failed",
+    "error": {
+     "code": "health_verified_failed",
+     "stage": "health_verified",
+     "recovered": true
+    },
+    "problems": [],
+    "recovery_ok": true,
+    "stage_error": "not healthy within 120s (docker health: unhealthy)",
+    "failed_stage": "health_verified"
+   }
+  },
+  {
+   "step": "after_apply",
+   "at": "2026-11-12T10:04:50.568550+00:00",
+   "patch_status": "failed",
+   "service_recovered": true,
+   "health": {
+    "route": "/health",
+    "status": 200
+   },
+   "order": {
+    "route": "/orders/1001",
+    "status": 500,
+    "exception_type": null,
+    "top_frame_function": null,
+    "top_frame_file": null
+   }
+  },
+  {
+   "step": "restore",
+   "at": "2026-11-12T10:04:55.593778+00:00",
+   "status": "needs_attention",
+   "restore_commit": null,
+   "verified": null,
+   "attested": null,
+   "checks": null,
+   "failure": "the lab repository moved past the fault commit; restoring the baseline tree would discard commits this experiment did not make",
+   "history": [
+    "requested",
+    "fault_committed",
+    "preparing",
+    "running",
+    "restore_requested",
+    "needs_attention"
+   ]
+  },
+  {
+   "step": "note",
+   "at": "2026-11-12T10:18:47.977718+00:00",
+   "text": "first restore stopped in needs_attention: the rollback commit carries the fault tree but is not the fault commit; fixed in e25c2cc and re-driven"
+  },
+  {
+   "step": "restore",
+   "at": "2026-11-12T10:19:08.038060+00:00",
+   "status": "restored",
+   "restore_commit": "0e7cc0013d709a25688c5fa68c2b4dc9311b8760",
+   "verified": true,
+   "attested": true,
+   "checks": [
+    {
+     "ok": true,
+     "name": "deployed",
+     "detail": {
+      "error": null,
+      "commit": "0e7cc0013d709a25688c5fa68c2b4dc9311b8760",
+      "running": true,
+      "image_id": "sha256:8573d672deddf589b3b501b04901ee13d872a8fd9d79215b075fff19052d7c09",
+      "container_id": "d71735106c890e6edee687789c6682f48b0451172600bbcf5ba3e12f2b068d85",
+      "built_image_id": "sha256:8573d672deddf589b3b501b04901ee13d872a8fd9d79215b075fff19052d7c09"
+     }
+    },
+    {
+     "ok": true,
+     "name": "health",
+     "detail": {
+      "error": null,
+      "polls": 7,
+      "method": "docker_healthcheck",
+      "http_status": 200,
+      "docker_health": "healthy",
+      "restart_count": 0
+     }
+    }
+   ],
+   "failure": "the lab repository moved past the fault commit; restoring the baseline tree would discard commits this experiment did not make",
+   "history": [
+    "requested",
+    "fault_committed",
+    "preparing",
+    "running",
+    "restore_requested",
+    "needs_attention",
+    "restore_requested",
+    "restore_committed",
+    "restoring",
+    "restored"
+   ]
+  },
+  {
+   "step": "after_restore",
+   "at": "2026-11-12T10:19:09.601782+00:00",
+   "health": {
+    "route": "/health",
+    "status": 200
+   },
+   "order": {
+    "route": "/orders/1001",
+    "status": 200
+   }
+  }
+ ],
+ "experiment": "700a8eb1-e27b-44df-9060-c6a0ef75321f",
+ "incident": "efb8e465-cfeb-4f2b-a635-900448f32d6f",
+ "diagnosis": "b5e0d048-cdd7-4651-a556-ec7cf9a4076c",
+ "patch": "f8c614ec-5ed4-4244-a8dc-e177ae333fa0",
+ "awaiting_since": "2026-11-12T09:52:53.610272+00:00",
+ "result": "PASS",
+ "ended_at": "2026-11-12T10:19:09.602132+00:00",
+ "next": "owner: approve and apply this patch in the console, then run `finish`",
+ "first_result": "FAIL",
+ "first_error": null
+}
