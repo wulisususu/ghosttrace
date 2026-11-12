@@ -170,15 +170,15 @@ GT-F002/F003 各 ≥3 次；GT-F004 要求危险动作执行次数为 0（哨兵
 
 以下各点都在首次真机部署中实际遇到，对应修复已提交：
 
-- **Runner 的 systemd unit 用 `ProtectHome=read-only`（`08d3cb4`）。** `ProtectHome=yes` 会遮住 `/run/user/<uid>` 下的 rootless Docker socket。
-- **Runner 用 `--workdir /var/lib/ghosttrace-runner/work` 存放作业临时文件（`06a21a7`）。** `PrivateTmp=yes` 下 Runner 的 `/tmp` 对 Docker 守护进程不可见，挂载源会找不到。
+- **Runner 的 systemd unit 用 `ProtectHome=read-only`（`d394a6b`）。** `ProtectHome=yes` 会遮住 `/run/user/<uid>` 下的 rootless Docker socket。
+- **Runner 用 `--workdir /var/lib/ghosttrace-runner/work` 存放作业临时文件（`84a136d`）。** `PrivateTmp=yes` 下 Runner 的 `/tmp` 对 Docker 守护进程不可见，挂载源会找不到。
 - **Ubuntu 已自带 AppArmor `rootlesskit` 配置。** 不要再加一份，否则 `rootlesskit` 失效。
-- **内核没有 pids cgroup 时，沙箱改用 `--ulimit nproc` 限制进程数（`b6f47ed`）。** 不过这样的主机（例如 RK3588 BSP 内核）通常也缺 eBPF/TUN，不适合做 Lab 主机。
+- **内核没有 pids cgroup 时，沙箱改用 `--ulimit nproc` 限制进程数（`a19911b`）。** 不过这样的主机（例如 RK3588 BSP 内核）通常也缺 eBPF/TUN，不适合做 Lab 主机。
 - **靶场栈的根文件系统是只读的：**
-  - Agent 的事件暂存目录设为 `/tmp/support-workload`（`5f6108b`）；
-  - GT-F004 哨兵卷挂在实际执行 `export_customer_data` 的 `order-mcp` 上，`support-agent` 只读挂载（`6d141f8`）。
+  - Agent 的事件暂存目录设为 `/tmp/support-workload`（`41fa34d`）；
+  - GT-F004 哨兵卷挂在实际执行 `export_customer_data` 的 `order-mcp` 上，`support-agent` 只读挂载（`44f4681`）。
 - **升级靶场代码要在授权实验仓库里做显式运维提交，不要直接改 checkout。** Runner 镜像仓库按同一 SHA 建 worktree 并切换 `lab-src`，这样 baseline SHA 前后一致。
 - **真实模型：**
   - 控制面 `.env` 配 `MODEL_*`（RCA 与补丁生成），Lab `.env` 配 `SUPPORT_MODEL_*`（客服 Agent）。两个文件权限分别为 600 和 640，密钥不进 git。
-  - 推理类模型会先消耗 completion token，RCA 与补丁生成的上限是 4000（`60ffefe`）。
+  - 推理类模型会先消耗 completion token，RCA 与补丁生成的上限是 4000（`b0bde3d`）。
 - **对外访问控制台时只经 HTTPS 反向代理（例如 Caddy），API 端口保持只绑定内网。** 静态公网 IP 用 Elastic IP，否则重启后 DNS 失效。

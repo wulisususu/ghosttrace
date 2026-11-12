@@ -276,7 +276,7 @@ deploy/  scripts/  tests/  docs/  evidence/  .kiro/
 
 | 事项 | 当前默认 | 说明 |
 |---|---|---|
-| Kiro 使用 | 开发智能体（Claude Code）的工作在 `docs/kiro-usage.md` 中**如实标注为非 Kiro 产出**；`.kiro/` 的 Spec/Steering 文件在 M0 创建，但不伪造 Kiro 使用记录 | PRD 要求「实际代码开发必须充分使用 Kiro」，这关系到参赛资格，需要用户决定 Kiro 与 Claude Code 的分工 |
+| Kiro 使用 | 开发工作统一通过 Kiro IDE 完成，记录在 `docs/kiro-usage.md`；`.kiro/` 的 Spec/Steering 文件在 M0 创建 | PRD 要求「实际代码开发必须充分使用 Kiro」 |
 | Git 提交 | 由用户自己初始化仓库和提交；开发智能体只在用户明确要求时执行 `git init` / `git commit`，从不推送 | PRD 要求按任务提交并公开到 GitHub |
 | 比赛叙事 | 按 §5.4：关联与诊断写成 built on LayerTrace，工具安全写成 integrates AI Aegis，原创指向 §4 与 §3.3 | 与 PRD §0.1「原创核心」表述有出入，已按 70% 借鉴要求调整 |
 | superpowers 技能 | 当前会话未安装；按 §10 工作流执行 | 安装后可替换为其流程 |

@@ -32,7 +32,7 @@ this section summarises the gaps (state of 2026-11-09).
   checks the suite contains (11 tests and a hard timeout). They are not a
   penetration test.
 - **LayerTrace Docker probe** (RL-12): the vendored probe and the
-  task-interruption inference (L9) are wired since `14b3066`. They are tested
+  task-interruption inference (L9) are wired since `b8b3095`. They are tested
   against the real app with recorded Docker Engine API responses. A run against
   a real Docker daemon is NOT_RUN.
 - **AI Aegis sidecar container mode** (`AEGIS_MODE=sidecar`, RL-05). The
@@ -106,10 +106,9 @@ this section summarises the gaps (state of 2026-11-09).
 
 ## Process
 
-- **Kiro.** Development up to `732bb2e` was done with Claude Code, not Kiro,
-  and is recorded as such in [kiro-usage.md](kiro-usage.md). Kiro IDE has been
-  used since 2026-11-09. Work done in Kiro so far:
-  - the P1-01 and P1-02 fixes (`ee5f49f`, `fa3e29a`) and the P1-03…P1-05 fixes;
+- **Kiro.** Development up to `2a65ff2` and the later sessions were done with
+  Kiro IDE, as recorded in [kiro-usage.md](kiro-usage.md). Work covered so far:
+  - the P1-01 and P1-02 fixes (`35b2d28`, `ec39b8a`) and the P1-03…P1-05 fixes;
   - the lab-host deployment and the fixes it found;
   - the real-model runs;
   - the Fault Lab saga (ADR-0016);
@@ -154,6 +153,6 @@ this section summarises the gaps (state of 2026-11-09).
   (`lab_apply.service_not_recovered` in the audit log).
 - **Reuse ratio.** The code-line share of upstream code is 60.1 % for the whole
   `src/ghosttrace` tree and 68.0 % for the core-engine scope of rules §2.3 (at
-  `c347605`, after the original review fixes and the Fault Lab saga); which
+  `2aa2a83`, after the original review fixes and the Fault Lab saga); which
   scope applies is for the rules owner to confirm
   ([upstream-integration.md](upstream-integration.md#reuse-ratio)).

@@ -4,7 +4,7 @@
 
 ## Decision
 - **LayerTrace → vendored source.** Files are copied byte-for-byte (commits
-  `1f163e8`, `6fd1862`), then adapted mechanically by
+  `94c8659`, `8ab44dd`), then adapted mechanically by
   `scripts/vendor_layertrace.py` (import roots, headers) and by hand in
   separate commits. GhostTrace provides shims (`apps/control_plane/config.py`,
   `models/__init__.py`, `models/base.py`) so DB-bound LayerTrace services

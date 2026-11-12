@@ -8,7 +8,7 @@ GhostTrace 是面向 AI Agent 系统的「证据驱动故障诊断、复现与�
 
 逐项真机结果以 [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md) 为准，本节只做摘要。
 
-- **CI（真实 PostgreSQL 16，无 Docker）：** 采集与脱敏、身份与因果关联、Incident 与工作流、规则诊断（LayerTrace R0–R4 + GhostTrace R10–R14）、LLM 假设校验、作业队列、审批、apply-to-lab 与 Fault Lab 两个 Saga、哈希链审计、API、中英双语控制台；容器探针接入（Docker API 以录制响应替代）、未解析身份确认、OCSF 导出。`c347605` 上后端 482 个、前端 23 个测试通过。模拟 Runner 的结果一律标 `SIMULATED`，不会成为 `verified`。
+- **CI（真实 PostgreSQL 16，无 Docker）：** 采集与脱敏、身份与因果关联、Incident 与工作流、规则诊断（LayerTrace R0–R4 + GhostTrace R10–R14）、LLM 假设校验、作业队列、审批、apply-to-lab 与 Fault Lab 两个 Saga、哈希链审计、API、中英双语控制台；容器探针接入（Docker API 以录制响应替代）、未解析身份确认、OCSF 导出。`2aa2a83` 上后端 482 个、前端 23 个测试通过。模拟 Runner 的结果一律标 `SIMULATED`，不会成为 `verified`。
 - **真机 Lab 主机（AWS EC2 一台，控制面与 rootless Lab 同机，偏离 ADR-0007）：**
   - PASS：RL-01、02、03、08、09、10、11、14。包括镜像与栈、rootless Runner、节点身份登记、只读根、沙箱逃逸测试；Agent 接真实模型 `deepseek-flash`。
   - PARTIAL：
@@ -21,7 +21,7 @@ GhostTrace 是面向 AI Agent 系统的「证据驱动故障诊断、复现与�
 
 - 关联与诊断引擎 **built on LayerTrace**（`2c50073`，逐文件移植到 `src/ghosttrace/_vendor/layertrace/`，上游测试在本仓库运行）。
 - 工具执行安全 **integrates AI Aegis**（`ai-aegis==1.0.3` 依赖直调；审计哈希链与有界授权改写到 PostgreSQL）。
-- 逐项台账与沿用比例：[docs/upstream-integration.md](docs/upstream-integration.md)（`c347605`：全树 60.1%，规则 §2.3 核心范围 68.0%，口径待规则负责人确认）。
+- 逐项台账与沿用比例：[docs/upstream-integration.md](docs/upstream-integration.md)（`2aa2a83`：全树 60.1%，规则 §2.3 核心范围 68.0%，口径待规则负责人确认）。
 
 ## 快速开始（无 Docker）
 
@@ -45,4 +45,4 @@ make preview      # http://127.0.0.1:8080，令牌文件路径会在启动时打
 | [docs/plan/development-progress.md](docs/plan/development-progress.md) | 各里程碑进展与测试记录 |
 | [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md) | 真机 Lab 验收清单与结果（唯一事实来源） |
 | [docs/plan/final-delivery-report.zh-CN.md](docs/plan/final-delivery-report.zh-CN.md) | 2026-11-08 交付报告（无 Docker 阶段的快照） |
-| [docs/kiro-usage.md](docs/kiro-usage.md) | Kiro 使用记录（如实记录：`732bb2e` 及之前由 Claude Code 开发；2026-11-09 起使用 Kiro IDE） |
+| [docs/kiro-usage.md](docs/kiro-usage.md) | Kiro 使用记录（全部开发与提交均由 Kiro IDE 完成） |

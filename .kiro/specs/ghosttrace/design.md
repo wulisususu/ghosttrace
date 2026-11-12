@@ -1,7 +1,7 @@
 # Design Document — GhostTrace
 
 > **Provenance of this spec.** Reconstructed on 2026-11-09 in a Kiro session from
-> the code and git history (`1f163e8` … `ee5f49f`). It describes the design as
+> the code and git history (`94c8659` … `35b2d28`). It describes the design as
 > built; the code predates it (see the note in `requirements.md`). The fuller
 > Chinese description is `docs/architecture.zh-CN.md`; decisions are in
 > `docs/adr/0001…0012`; the reuse ledger is `docs/upstream-integration.md`.
@@ -192,7 +192,7 @@ deleted.
 Concurrency: patch decisions use a status- and `row_version`-predicated
 `UPDATE` (the AI Aegis JIT gate). `reject_patch()` and `apply_to_lab()` both
 re-read the patch with `SELECT … FOR UPDATE`, so a rejection and an apply
-serialise on the patch row (added in `ee5f49f`).
+serialise on the patch row (added in `35b2d28`).
 
 ### Apply-to-lab saga (ADR-0013)
 
@@ -255,4 +255,4 @@ Docker or a real model is tracked as RL-01…RL-15 in
 `docs/plan/remote-lab-pending.md`, the source of truth for lab-host results
 (first run on an EC2 lab host on 2026-11-09: PASS RL-01, 02, 03, 08, 09, 10,
 11, 14; PARTIAL RL-06, 07, 13, 15; NOT_RUN RL-04, 05, 12). Code acceptance is
-the remote GitHub Actions run (adopted in `d8cd894`), not a local run.
+the remote GitHub Actions run (adopted in `2e144bf`), not a local run.

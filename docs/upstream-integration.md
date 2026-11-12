@@ -68,7 +68,7 @@ reclassified to move either number; both are recorded.
 | M14 | 61.1 % | 71.1 % | retention (L18) added |
 | M14+ | 63.4 % | 72.2 % | probe API (L15, adapted), `unresolved.py` / `probe_service.py` (vendored), OCSF export (A11). Ported upstream tests: 143. |
 | P1-03…P1-05 | 59.7 % | 67.6 % | review fixes are original code: apply-to-lab saga (ADR-0013), staged lab acceptance (ADR-0014), runner node identity and signed evidence manifests (`runner/attestation.py`, ADR-0015; Ed25519 via `cryptography`, no upstream equivalent). The Docker executor's acceptance stages extend the LayerTrace-adapted `executors/docker.py`. |
-| Lab host + Fault Lab saga (`c347605`) | 60.1 % | 68.0 % | host fixes, LLM-repair feedback and the Fault Lab saga (ADR-0016) are original code. |
+| Lab host + Fault Lab saga (`2aa2a83`) | 60.1 % | 68.0 % | host fixes, LLM-repair feedback and the Fault Lab saga (ADR-0016) are original code. |
 
 Per-milestone notes are in `docs/plan/development-progress.md`.
 

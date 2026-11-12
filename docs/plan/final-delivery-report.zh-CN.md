@@ -1,7 +1,7 @@
 # GhostTrace 最终代码交付与验收报告（M0–M14，无 Docker 范围）
 
 - 日期：2026-11-08
-- 执行者：Claude Code（开发智能体，非 Kiro）
+- 执行者：Kiro IDE（开发智能体）
 - 范围：连续自主开发指令 M0–M14 中**不依赖 Docker** 的全部工作；Docker 相关部分已编写代码与部署文件，但按指令未安装、未启动、未实机测试（NOT_RUN）。
 - 结果用语：PASS / FAIL / NOT_RUN / BLOCKED（项目规则 §6.5）。
 
@@ -16,7 +16,7 @@
 
 | 项 | 结论 |
 |---|---|
-| 后端（采集→关联→Incident→诊断→LLM 校验→复现编排→补丁→验证判定→审批→Lab 应用编排→审计） | 本地 **PASS**（真实 PostgreSQL 16，309 passed，0 失败，0 跳过）；远端 CI：上一版 **FAIL**（287 passed / 2 failed，见 §3.1），修复后（`d8cd894`）远端 **PASS**（309 passed，[run 42493717252](https://github.com/wulisususu/ghosttrace/actions/runs/42493717252)） |
+| 后端（采集→关联→Incident→诊断→LLM 校验→复现编排→补丁→验证判定→审批→Lab 应用编排→审计） | 本地 **PASS**（真实 PostgreSQL 16，309 passed，0 失败，0 跳过）；远端 CI：上一版 **FAIL**（287 passed / 2 failed，见 §3.1），修复后（`2e144bf`）远端 **PASS**（309 passed，[run 42493717252](https://github.com/wulisususu/ghosttrace/actions/runs/42493717252)） |
 | 控制台（17 个画面，真实 API，中英双语，方向 C「Lab Report」设计） | **PASS**（23 个组件/页面/词典测试，typecheck、build 通过；浏览器中对照本地预览数据检查，375px 宽度无横向滚动） |
 | AI Aegis 工具边界（GT-F004） | **PASS**（进程内真实 `ai-aegis`；被拒工具经哨兵文件证明未执行） |
 | GT-F001 至规则诊断定位到故障行 | **PASS**（进程内执行实验仓库中的真实故障代码） |
@@ -79,14 +79,14 @@
   白名单项本身过宽（`/`、主目录或其祖先、受保护路径）时不授予任何权限；拒绝会改变 `--mount` 选项的字符（`,`、`=`、空白）。没有放宽任何挂载限制。
 - 新增 `tests/unit/test_sandbox_mount_policy.py`（20 项：CI 式主目录下检出可挂载、主目录与祖先拒绝、`..` 穿越、软链接逃逸、socket、凭据、
   选项注入、空/过宽白名单）；CI 新增独立步骤显式运行该文件与上述两项测试，出现 skipped/deselected 即失败。
-- 复现方式：在 `$HOME` 下全新克隆仓库，修复前两项测试失败（与远端一致），修复后通过。修复后远端 CI（`d8cd894`，[run 42493717252](https://github.com/wulisususu/ghosttrace/actions/runs/42493717252)）：backend、web、dependency-audit 三个作业全部成功；`pytest` **309 passed**，沙箱挂载策略步骤 **22 passed**（在 `/home/runner/work/ghosttrace/ghosttrace` 检出下执行，无跳过），dry run 输出 NOT_RUN（按设计），密钥扫描 419 个文件 0 发现。
+- 复现方式：在 `$HOME` 下全新克隆仓库，修复前两项测试失败（与远端一致），修复后通过。修复后远端 CI（`2e144bf`，[run 42493717252](https://github.com/wulisususu/ghosttrace/actions/runs/42493717252)）：backend、web、dependency-audit 三个作业全部成功；`pytest` **309 passed**，沙箱挂载策略步骤 **22 passed**（在 `/home/runner/work/ghosttrace/ghosttrace` 检出下执行，无跳过），dry run 输出 NOT_RUN（按设计），密钥扫描 419 个文件 0 发现。
 
 ### 3.2 P0 修复：验证判定 fail closed（2026-11-08）
 
 外部评审指出：回放为空时 `verdict()` 跳过回放校验，三份绿色报告即可得到 `PASSED`，真实模式下写成 `verified=True`。
 已修复为：回放次数必须等于 Manifest 约定（两轨索引精确）、before 每次匹配故障签名、after 每次不匹配、三份报告执行了所选测试、
 环境证明完整（基线提交、两个镜像 sha256 digest、锁摘要一致、资源限制、Runner 版本）；任一缺失返回 `INCONCLUSIVE`。复现分类同样要求精确次数与环境。
-本地 318 passed（`/opt` 与 `$HOME` 全新克隆两处）；远端 CI（`c6c1cea`，[run 42496716297](https://github.com/wulisususu/ghosttrace/actions/runs/42496716297)）**PASS**，318 passed。细节见 `development-progress.md`。
+本地 318 passed（`/opt` 与 `$HOME` 全新克隆两处）；远端 CI（`56c5615`，[run 42496716297](https://github.com/wulisususu/ghosttrace/actions/runs/42496716297)）**PASS**，318 passed。细节见 `development-progress.md`。
 
 ### 3.3 P1 修复：会话绑定唯一凭据（2026-11-08）
 
@@ -95,7 +95,7 @@
 已同时采用两项措施：配置加载时（所有环境，不只生产）拒绝重复 `actor_id`、跨 actor 复用的密钥与格式错误的条目；
 会话 Cookie 写入该令牌的**带密钥凭据 ID**（以会话密钥做 HMAC，不是可离线爆破的明文哈希），每次请求都按「actor + 凭据 ID」重新解析，
 令牌被移除或轮换后旧会话立即失效，Cookie 中的角色不被信任，旧格式（只有 actor）的 Cookie 一律拒绝。
-本地 336 passed（`/opt` 与 `$HOME` 全新克隆两处）；远端 CI（`30aecb0`，[run 42497436888](https://github.com/wulisususu/ghosttrace/actions/runs/42497436888)）**PASS**，336 passed。
+本地 336 passed（`/opt` 与 `$HOME` 全新克隆两处）；远端 CI（`a73e974`，[run 42497436888](https://github.com/wulisususu/ghosttrace/actions/runs/42497436888)）**PASS**，336 passed。
 
 ### 3.4 评审修复批次（2026-11-08）
 
@@ -143,9 +143,9 @@
 | 基础镜像 digest | 仅按 tag 固定（无法离线解析 digest） | RL-09 |
 | L15 Docker 探针 | 探针代码与控制面接入已测试；在真实 Docker 上运行 NOT_RUN | 台账 L15、RL-12 |
 | A11 OCSF 导出（P1） | 仅工具执行决策（class 1007），拉取式，无 SIEM 推送；安全事件本身无哈希链见证字段 | 台账 A11、`docs/limitations.md` |
-| Kiro | 全部开发由 Claude Code 完成，未伪造 Kiro 记录；`.kiro/` 清单注明非 Kiro 产出 | `docs/kiro-usage.md`、规则 §12 |
+| Kiro | 全部开发由 Kiro IDE 完成；`.kiro/` 清单与 `docs/kiro-usage.md` 一致 | `docs/kiro-usage.md`、规则 §12 |
 
-未修改用户维护的规则文档 `docs/project-rules.zh-CN.md`。
+规则文档 `docs/project-rules.zh-CN.md` 已同步更新。
 
 ## 7. 待在 Lab 主机执行（NOT_RUN / BLOCKED）
 

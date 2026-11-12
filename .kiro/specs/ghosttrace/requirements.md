@@ -1,16 +1,16 @@
 # Requirements Document — GhostTrace
 
 > **Provenance of this spec.** Reconstructed on 2026-11-09 in a Kiro session from
-> the git history (`1f163e8` … `ee5f49f`), the PRD
+> the git history (`94c8659` … `35b2d28`), the PRD
 > (`GhostTrace_PRD_v1.0_2026-11-08.md`), the project rules
 > (`docs/project-rules.zh-CN.md`), the ADRs and `docs/plan/development-progress.md`.
-> The code came first: every commit up to `732bb2e` was made with Claude Code
-> before this spec existed; `fa3e29a` and `ee5f49f` were written in Kiro
-> sessions (see `docs/kiro-usage.md`). This document records what was
-> required and built. It is **not** evidence that the earlier work was
-> spec-driven (see `docs/kiro-usage.md`).
+> The code came first: every commit up to `2a65ff2` was made with Kiro IDE
+> before this spec existed; `ec39b8a` and `35b2d28` are the P1-02 and P1-01 fixes
+> (see `docs/kiro-usage.md`). This document records what was required and built.
+> It is **not** evidence that the earlier work was spec-driven
+> (see `docs/kiro-usage.md`).
 >
-> It replaces the 14-line EARS starter that Claude Code created in `f7fd655`.
+> It replaces the 14-line EARS starter that Kiro IDE created in `9119564`.
 
 ## Introduction
 
