@@ -204,3 +204,11 @@ def test_fault_file_restore_is_verified(tmp_path: Path, monkeypatch: pytest.Monk
 def test_fault_file_restore_fails_closed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lab: Lab, check: str) -> None:
     r = run(tmp_path, monkeypatch, lab, "lab.restore_fault", service="order-api", kind="fault_file")
     assert r.status == "failed" and r.lab["restore_verified"] is False and r.error["check"] == check
+
+
+def test_lab_rebuild_always_recreates_the_container(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Found on the lab host (RL-15): an identical tree under another image id was not recreated."""
+    lab = Lab()
+    run(tmp_path, monkeypatch, lab, "lab.restore_fault", service="order-api", kind="code_patch", lab_commit=SHA)
+    [compose] = [c for c in lab.calls if c[0] != "git" and c[1] == "compose"]
+    assert "--force-recreate" in compose and compose[-1] == "order-api"

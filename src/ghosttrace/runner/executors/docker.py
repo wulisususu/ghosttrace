@@ -654,8 +654,10 @@ class DockerLabExecutor:
         stable = Path(ctx.extras.get("lab_src_dir", self.lab_checkouts / "current"))
         await asyncio.to_thread(_repoint, stable, src)
         compose = str(ctx.extras.get("lab_compose_file", "deploy/lab-host/compose.lab.yaml"))
+        # --force-recreate: the container must run the image just tagged for this commit. Without it compose
+        # kept a container built from an identical tree under another image id (found on the lab host, RL-15).
         code, out = await _run([DOCKER, "compose", "-p", "ghosttrace-lab", "-f", compose, "up", "-d", "--build",
-                                "--no-deps", service], limit_seconds=900)
+                                "--force-recreate", "--no-deps", service], limit_seconds=900)
         if code != 0:
             raise RuntimeError(f"lab rebuild failed: {out[-300:]}")
         container = await self._lab_container(service)
