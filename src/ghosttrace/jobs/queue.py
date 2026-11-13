@@ -96,6 +96,12 @@ async def claim(
     return None
 
 
+async def expire_leases(session: AsyncSession, *, executor: str, now: datetime | None = None) -> None:
+    """Requeue (or dead-letter) jobs whose lease expired; public for callers that count running jobs."""
+
+    await _expire_leases(session, executor=executor, now=now or datetime.now(UTC))
+
+
 async def _expire_leases(session: AsyncSession, *, executor: str, now: datetime) -> None:
     expired = (await session.execute(
         select(Job).where(Job.executor == executor, Job.status.in_(("running", "leased")),

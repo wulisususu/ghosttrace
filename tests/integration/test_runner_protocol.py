@@ -152,3 +152,22 @@ async def test_artifact_upload_is_redacted_and_typed(api, session, lab_db, tmp_p
                          data={"lease_token": j.lease_token, "kind": "bin"}, files={"file": ("x.bin", b"\x00\x01", "application/octet-stream")})
     assert bad.status_code == 415
     _ = VerificationRun
+
+
+async def test_restarted_runner_reclaims_its_own_expired_job(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    """Found on the lab host (RL-15): a runner restarted mid-job left the job "running" with an expired lease;
+    the concurrency check counted it, so the restarted runner (max_concurrency=1) never claimed again."""
+    inc, diag, *_ = await diagnosed(api, session, lab_db, tmp_path, monkeypatch, settings)
+    await api.post(f"/api/v1/incidents/{inc['id']}/reproductions", json={},
+                   headers={**AUTH["operator"], "Idempotency-Key": "rp-restart-01"})
+    before = agent("r-restart")
+    await before.register()
+    j1 = await before.claim()
+    assert j1 is not None
+    await session.execute(update(Job).where(Job.id == uuid.UUID(j1.job_id))
+                          .values(lease_expires_at=datetime.now(UTC) - timedelta(seconds=1)))
+    await session.commit()
+    after = agent("r-restart")  # same name: the restarted process
+    await after.register()
+    j2 = await after.claim()
+    assert j2 is not None and j2.job_id == j1.job_id and j2.attempt == 2 and j2.lease_token != j1.lease_token

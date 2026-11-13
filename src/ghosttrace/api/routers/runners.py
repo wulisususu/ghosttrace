@@ -274,6 +274,9 @@ async def claim_job(
     principal: Annotated[Principal, Depends(require_runner())],
 ) -> Response:
     runner = await _runner(session, principal)
+    # Expire stale leases before counting: a job orphaned by a restarted runner is still "running" with an
+    # expired lease and would otherwise block this runner's only slot forever (found on the lab host, RL-15).
+    await queue.expire_leases(session, executor="runner")
     running = (await session.execute(select(func.count(Job.id)).where(Job.runner_id == runner.id,
                                                                       Job.status == "running"))).scalar_one()
     if int(running) >= runner.max_concurrency:
