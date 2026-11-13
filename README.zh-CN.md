@@ -15,7 +15,7 @@ GhostTrace 是面向 AI Agent 系统的「证据驱动故障诊断、复现与�
     - RL-13：成功路径 PASS；失败路径（2026-11-12，经所有者审批的回滚演练）：`health_verified` 失败 → 上传证据 → 自动重新部署基线并确认健康 → saga `rolled_back`，补丁 `failed`。
   - PARTIAL：
     - RL-06：GT-F001 完整闭环跑通 1 次（人工复核补丁，`verified=true`，`business_recovered`，事故 `resolved`）；GT-F001 5/5 尚未完成。
-    - RL-15：AI 修复。v1 在真实验证中失败；v2 达到 `verified=true`，但 AI 补丁的审批与应用 NOT_RUN。
+    - RL-15：AI 修复。2026-11-13 第 2 轮：LLM 生成的补丁一次通过真实验证，经人工审批后应用到 Lab，`business_recovered`，事故 `resolved`（共 1 次）。LLM 诊断在所有完整运行中都没有输出，诊断实际来自规则。
   - NOT_RUN：RL-04（LayerTrace 在线适配器）、RL-05（Aegis sidecar 容器）、RL-12（真实 Docker 上的探针）；GT-F006（Fault Lab 仍拒绝启动）。
 - 局限性：[docs/limitations.md](docs/limitations.md)。
 

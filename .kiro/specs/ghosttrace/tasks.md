@@ -114,7 +114,7 @@
 - [x] 9.3 LLM patch generation against a real model through the same gates up to a real verification (RL-15): v1 failed real verification (renamed a public field), v2 `verified=true`, attested
 - [x] 9.4 Feed failed real verifications back into regeneration (`b0bde3d`, prompt `patch-v2`, integration test); read-only trial with feedback correct 3/3
   - _Requirements: 8.7_
-- [ ] 9.5 Approve and apply an AI-generated patch to the lab (`business_recovered`) — NOT_RUN (RL-15; v2's baseline expired with the experiment's TTL, a new run is needed)
+- [x] 9.5 Approve and apply an AI-generated patch to the lab (`business_recovered`) — PASS once (RL-15 run 2, 2026-11-13; owner approval; incident `resolved`; `docs/evidence/lab-2026-11-12/ai-2.json`); runner fixes `1f6a566`, `823ca1c` found while restoring afterwards
   - _Requirements: 8.1, 10.5_
 
 ## M10–M11 — Verification engine and remote runner
@@ -258,5 +258,5 @@
   - _Requirements: 17.3_
 - [ ] 27. Rules-owner decisions: reuse-ratio scope (whole tree 60.1 % vs core 68.0 % at `2aa2a83`), ledger additions, ADR-0011 / ADR-0012 / ADR-0013 / ADR-0016, the single-VM lab deviation from ADR-0007
   - _Requirements: 17.2_
-- [ ] 34. Re-run RL-15 end to end: LLM diagnosis → LLM patch → real verification → human approval → apply `business_recovered`
+- [ ] 34. Re-run RL-15 end to end: LLM diagnosis → LLM patch → real verification → human approval → apply `business_recovered` — the patch half PASS once (2026-11-13); the LLM diagnosis still returns nothing (task 7.4)
 - [ ] 35. Remaining lab-host items: LayerTrace live adapter (RL-04), AI Aegis sidecar container (RL-05), container probe on a real daemon (RL-12)

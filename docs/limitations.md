@@ -79,8 +79,11 @@ this section summarises the gaps (state of 2026-11-12).
   the 2026-11-12 rehearsal and run 1), the model's first patch renamed the
   public field and failed real verification, and the verification feedback
   (scoped to one diagnosis) made the second attempt correct; on run 2
-  (2026-11-13) the first patch verified directly. The first owner-approved run (2026-11-12) expired before approval,
-  so no AI patch has been applied to the lab yet.
+  (2026-11-13) the first patch verified directly.
+- AI patch applied: once (RL-15 run 2, 2026-11-13). The owner approved it, the
+  staged acceptance passed (`business_recovered`) and the incident resolved.
+  Run 1 expired before approval. One applied AI patch, on one fault, with one
+  model; not a reliability figure.
 - Without a model the system still reports `model_unavailable`; it never
   substitutes a canned diff.
 

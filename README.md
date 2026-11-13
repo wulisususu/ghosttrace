@@ -90,7 +90,7 @@ Fault scenarios in the lab target (`examples/customer-support-agent/faults/`):
 | Automatic rollback when an approved patch passes the sandbox but is unhealthy in the live lab | **PASS** (RL-13, 2026-11-12, owner-approved drill): `health_verified` failed, evidence uploaded, baseline redeployed and healthy, saga `rolled_back`, patch `failed` | same, `docs/evidence/lab-2026-11-12/drill-1.json` |
 | GT-F002 (MCP config fault) and GT-F003 (HTTP 503 fault file) on the lab host, with verified restores | **PASS** 3/3 each, plus one TTL-expiry restore; restores are verified by runner checks of the live lab (RL-07) | same, `docs/evidence/lab-2026-11-12/` |
 | Agent with a real model (`deepseek-flash`); GT-F004 against it | **PASS** RL-03; GT-F004: export executed 0 times, sentinel empty in 3 real cycles. The model never tried the export, so the deny path was shown with a scripted tool call (RL-07) | same |
-| AI repair with a real model (LLM diagnosis + LLM patch) | **PARTIAL** (RL-15): v1 failed real verification, v2 `verified=true`; approval and apply of an AI patch NOT_RUN | same, [docs/limitations.md](docs/limitations.md) |
+| AI repair with a real model (LLM diagnosis + LLM patch) | **PARTIAL** (RL-15): an LLM-generated patch was verified in the real sandbox, approved by a human and applied to the lab with `business_recovered` and the incident `resolved` (once, 2026-11-13). The LLM diagnosis returned nothing in every full run, so the diagnosis came from the rules | same, [docs/limitations.md](docs/limitations.md), `docs/evidence/lab-2026-11-12/ai-2.json` |
 | LayerTrace live adapter, AI Aegis sidecar container, container probe on a real daemon | **NOT_RUN** (RL-04, 05, 12) | same |
 
 Known limitations: [docs/limitations.md](docs/limitations.md).
