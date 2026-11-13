@@ -15,7 +15,7 @@
 > for lab-host results) records it as PASS. A PARTIAL item is split into a
 > checked part (what ran) and an unchecked part (what did not).
 >
-> **Last synchronised with `remote-lab-pending.md`:** 2026-11-12, `d7d3c13`
+> **Last synchronised with `remote-lab-pending.md`:** 2026-11-13, `fe8d109`
 > (PASS RL-01, 02, 03, 07, 08, 09, 10, 11, 13, 14; PARTIAL RL-06, 15; NOT_RUN
 > RL-04, 05, 12).
 

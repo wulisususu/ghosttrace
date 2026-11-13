@@ -7,7 +7,7 @@ Everything here needs a real Docker host. **This file is the source of truth for
 RL-15: an AI-generated patch was approved by the owner and applied to the lab with business recovery (run 2); it stays
 PARTIAL because the LLM diagnosis returned nothing in every full run, so the diagnosis came from the rules.
 RL-13's failure path (rollback drill, owner-approved) passed on 2026-11-12; with it RL-07's remaining item is done.
-RL-06 (GT-F001 5/5) and RL-15 (AI repair applied) are in the owner-approved session.
+Still open in the owner-approved session: RL-06 (GT-F001 5/5), RL-15 runs 3–5 and a working LLM diagnosis.
 
 Status values: `PASS` / `PARTIAL` (with what ran),
 `NOT_RUN` (code ready, never executed against Docker), `BLOCKED` (needs something not yet available).
