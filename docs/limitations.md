@@ -75,10 +75,11 @@ this section summarises the gaps (state of 2026-11-12).
   the one outside the allowed paths. In the two full runs on 2026-11-12 the
   model again used all 4000 tokens without an answer, so in practice the
   diagnosis behind the AI patches came from the rules.
-- AI patch first attempts: on every new GT-F001 incident so far, the model's
-  first patch renamed the public field and failed real verification; the
-  verification feedback (scoped to one diagnosis) made the second attempt
-  correct. The first owner-approved run (2026-11-12) expired before approval,
+- AI patch first attempts: on 3 of the 4 GT-F001 incidents so far (2026-11-09,
+  the 2026-11-12 rehearsal and run 1), the model's first patch renamed the
+  public field and failed real verification, and the verification feedback
+  (scoped to one diagnosis) made the second attempt correct; on run 2
+  (2026-11-13) the first patch verified directly. The first owner-approved run (2026-11-12) expired before approval,
   so no AI patch has been applied to the lab yet.
 - Without a model the system still reports `model_unavailable`; it never
   substitutes a canned diff.
