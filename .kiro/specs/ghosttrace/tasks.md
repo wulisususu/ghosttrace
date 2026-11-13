@@ -96,7 +96,7 @@
   - [x] 7.2 Redacted, delimited context with authorized snippets; validator for evidence ids, paths, lines, category; fusion keeps rules authoritative
     - _Requirements: 6.2, 6.3, 6.4_
 - [x] 7.3 RCA against a real model: first call returned nothing (`finish_reason=length` at 1200 tokens), fixed in `b0bde3d` (4000 tokens); a read-only trial then gave 2 hypotheses, the in-scope one accepted and the out-of-scope one rejected (RL-15)
-- [ ] 7.4 LLM-assisted diagnosis inside a full real loop (writes a diagnosis that feeds the patch) — NOT_RUN (RL-15)
+- [ ] 7.4 LLM-assisted diagnosis inside a full real loop (writes a diagnosis that feeds the patch) — FAIL in both full runs on 2026-11-12: no answer at 4000 tokens (`finish_reason=length`), diagnosis fell back to rules (RL-15)
   - _Requirements: 6.1, 6.2, 6.3_
 
 ## M8–M9 — Reproduction and patch generation

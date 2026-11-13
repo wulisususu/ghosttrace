@@ -72,7 +72,14 @@ this section summarises the gaps (state of 2026-11-12).
 - LLM root-cause hypotheses: the first real run returned nothing (1200 tokens
   were too few for a reasoning model). With 4000 tokens a read-only trial gave
   2 hypotheses. The validator accepted the one matching the rules and rejected
-  the one outside the allowed paths.
+  the one outside the allowed paths. In the two full runs on 2026-11-12 the
+  model again used all 4000 tokens without an answer, so in practice the
+  diagnosis behind the AI patches came from the rules.
+- AI patch first attempts: on every new GT-F001 incident so far, the model's
+  first patch renamed the public field and failed real verification; the
+  verification feedback (scoped to one diagnosis) made the second attempt
+  correct. The first owner-approved run (2026-11-12) expired before approval,
+  so no AI patch has been applied to the lab yet.
 - Without a model the system still reports `model_unavailable`; it never
   substitutes a canned diff.
 
