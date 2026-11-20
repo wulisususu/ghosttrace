@@ -75,3 +75,88 @@ def test_classification_is_total_and_ok_only_when_parseable(text: str, finish: s
         assert finish != "length" and text.strip() and output == parse_output(text)
     if status == "empty_output":
         assert not text.strip()
+
+
+# --- task 3.3: unavailable sub-reasons and timeouts
+
+
+def test_unavailable_reasons_and_messages() -> None:
+    from ghosttrace.domain.ports import LLMTimeout, LLMUnavailable
+    from ghosttrace.rca.llm import BudgetExceeded
+    from ghosttrace.rca.outcome import classify_unavailable
+
+    plain = LLMUnavailable("x")
+    assert str(plain) == "x" and plain.reason == "unavailable" and plain.http_status is None
+    assert issubclass(LLMTimeout, LLMUnavailable)  # repair/generator.py's except LLMUnavailable still catches it
+    assert classify_unavailable(LLMTimeout("model_unavailable after 2 attempt(s): ReadTimeout", reason="timeout")) \
+        == ("timeout", "timeout")
+    rejected = LLMUnavailable("model endpoint rejected the request (HTTP 400)", reason="http_rejected", http_status=400)
+    assert classify_unavailable(rejected) == ("model_unavailable", "http_rejected") and rejected.http_status == 400
+    for reason in ("no_profile", "budget_job_tokens", "budget_daily_cost", "malformed_response", "upstream_error"):
+        assert classify_unavailable(BudgetExceeded("m", reason=reason)) == ("model_unavailable", reason)
+
+
+def _provider(handler, retries: int = 1):  # type: ignore[no-untyped-def]
+    import httpx
+
+    from ghosttrace.config import Settings
+    from ghosttrace.rca.llm import OpenAICompatibleProvider
+
+    class NoDB(OpenAICompatibleProvider):
+        async def _check_budget(self, job_id, estimate_tokens):  # type: ignore[no-untyped-def]
+            return None
+
+        async def _record(self, **kwargs):  # type: ignore[no-untyped-def]
+            return None
+
+    value = Settings(model_provider="openai_compatible", model_name="m", model_base_url="https://llm.example/v1",
+                     model_max_retries=retries)
+    return NoDB(value, transport=httpx.MockTransport(handler))
+
+
+def _complete(provider):  # type: ignore[no-untyped-def]
+    import asyncio
+
+    from ghosttrace.domain.ports import LLMMessage
+
+    return asyncio.run(provider.complete([LLMMessage("user", "x")], purpose="rca", max_tokens=10))
+
+
+@pytest.mark.parametrize(("responses", "expected"), [
+    (["timeout", "timeout"], ("timeout", "timeout")),
+    (["timeout", 503], ("model_unavailable", "upstream_error")),
+    (["connect", "connect"], ("model_unavailable", "upstream_error")),
+    ([400], ("model_unavailable", "http_rejected")),
+    (["malformed"], ("model_unavailable", "malformed_response")),
+    (["not-a-dict"], ("model_unavailable", "malformed_response")),
+])
+def test_provider_raises_classified_unavailable(responses: list[object], expected: tuple[str, str],
+                                                monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    import httpx
+
+    from ghosttrace.domain.ports import LLMUnavailable
+    from ghosttrace.rca.outcome import classify_unavailable
+
+    async def no_sleep(_: float) -> None:
+        return None
+
+    monkeypatch.setattr(asyncio, "sleep", no_sleep)
+    queue = list(responses)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        item = queue.pop(0)
+        if item == "timeout":
+            raise httpx.ReadTimeout("slow", request=request)
+        if item == "connect":
+            raise httpx.ConnectError("refused", request=request)
+        if item == "malformed":
+            return httpx.Response(200, json={"choices": []})
+        if item == "not-a-dict":
+            return httpx.Response(200, json={"choices": [{"message": ["x"]}]})
+        return httpx.Response(int(str(item)), json={})
+
+    with pytest.raises(LLMUnavailable) as caught:
+        _complete(_provider(handler))
+    assert classify_unavailable(caught.value) == expected

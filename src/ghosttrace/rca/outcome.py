@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from ghosttrace.domain.ports import LLMResult
+from ghosttrace.domain.ports import LLMResult, LLMTimeout, LLMUnavailable
 from ghosttrace.rca.validator import InvalidJSON, LLMOutput, SchemaInvalid, parse_output
 
 RcaStatus = Literal["ok", "empty_output", "truncated", "timeout", "invalid_json", "schema_invalid", "model_unavailable"]
@@ -33,6 +33,14 @@ def classify_completion(result: LLMResult, *, max_tokens: int) -> tuple[RcaStatu
         return "invalid_json", None, str(exc)
     except SchemaInvalid as exc:
         return "schema_invalid", None, str(exc)
+
+
+def classify_unavailable(exc: LLMUnavailable) -> tuple[RcaStatus, str]:
+    """``timeout`` when every transport attempt timed out, else ``model_unavailable`` + sub-reason."""
+
+    if isinstance(exc, LLMTimeout):
+        return "timeout", "timeout"
+    return "model_unavailable", getattr(exc, "reason", "unavailable")
 
 
 def attempt_record(attempt: int, status: RcaStatus, *, max_tokens: int, result: LLMResult | None = None,

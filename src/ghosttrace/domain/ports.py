@@ -153,7 +153,22 @@ class LLMResult:
 
 
 class LLMUnavailable(RuntimeError):
-    """No model configured, budget exhausted, or endpoint unreachable."""
+    """No model configured, budget exhausted, or endpoint unreachable.
+
+    ``reason`` is machine-readable (``no_profile``, ``budget_job_tokens``,
+    ``budget_daily_cost``, ``budget_daily_tokens``, ``budget_daily_requests``,
+    ``http_rejected``, ``malformed_response``, ``upstream_error``, ``timeout``);
+    ``str(exc)`` stays the human message.
+    """
+
+    def __init__(self, message: str = "", *, reason: str = "unavailable", http_status: int | None = None) -> None:
+        super().__init__(message)
+        self.reason = reason
+        self.http_status = http_status
+
+
+class LLMTimeout(LLMUnavailable):
+    """Every transport attempt timed out."""
 
 
 @runtime_checkable

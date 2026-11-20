@@ -24,7 +24,7 @@ from sqlalchemy import func, select
 from ghosttrace.config import ModelProfile, Settings, get_settings
 from ghosttrace.db.models import LLMUsage
 from ghosttrace.db.session import session_scope
-from ghosttrace.domain.ports import LLMMessage, LLMResult, LLMUnavailable
+from ghosttrace.domain.ports import LLMMessage, LLMResult, LLMTimeout, LLMUnavailable
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
@@ -70,12 +70,13 @@ class OpenAICompatibleProvider:
                     select(func.coalesce(func.sum(LLMUsage.prompt_tokens + LLMUsage.completion_tokens), 0))
                     .where(LLMUsage.job_id == job_id))).scalar_one()
                 if int(used) + estimate_tokens > self.settings.model_job_token_budget:
-                    raise BudgetExceeded(f"job token budget exhausted ({used}/{self.settings.model_job_token_budget})")
+                    raise BudgetExceeded(f"job token budget exhausted ({used}/{self.settings.model_job_token_budget})",
+                                         reason="budget_job_tokens")
             since = datetime.now(UTC) - timedelta(days=1)
             cost = (await session.execute(select(func.coalesce(func.sum(LLMUsage.cost_usd), 0.0))
                                           .where(LLMUsage.created_at >= since))).scalar_one()
             if float(cost) >= self.settings.model_daily_cost_budget_usd > 0:
-                raise BudgetExceeded("daily model cost budget exhausted")
+                raise BudgetExceeded("daily model cost budget exhausted", reason="budget_daily_cost")
 
     async def _record(self, *, job_id: uuid.UUID | None, purpose: str, profile: ModelProfile, prompt: int,
                       completion: int, cost: float, outcome: str, latency_ms: int) -> None:
@@ -90,7 +91,7 @@ class OpenAICompatibleProvider:
     ) -> LLMResult:
         profile = self._profile(purpose)
         if profile is None or self.settings.model_provider == "none":
-            raise LLMUnavailable("model_unavailable: no model profile configured for " + purpose)
+            raise LLMUnavailable("model_unavailable: no model profile configured for " + purpose, reason="no_profile")
         estimate = sum(len(m.content) for m in messages) // 3 + max_tokens
         await self._check_budget(job_id, estimate)
         body: dict[str, object] = {
@@ -103,6 +104,7 @@ class OpenAICompatibleProvider:
         url = profile.base_url.rstrip("/") + "/chat/completions"
         attempts = self.settings.model_max_retries + 1
         last_error = "unknown"
+        timed_out: list[bool] = []  # one entry per transport-level failure
         for attempt in range(attempts):
             started = time.perf_counter()
             try:
@@ -118,7 +120,8 @@ class OpenAICompatibleProvider:
                 if response.status_code >= 400:
                     await self._record(job_id=job_id, purpose=purpose, profile=profile, prompt=0, completion=0,
                                        cost=0.0, outcome=f"http_{response.status_code}", latency_ms=latency)
-                    raise LLMUnavailable(f"model endpoint rejected the request (HTTP {response.status_code})")
+                    raise LLMUnavailable(f"model endpoint rejected the request (HTTP {response.status_code})",
+                                         reason="http_rejected", http_status=response.status_code)
                 data = response.json()
                 message = data["choices"][0]["message"]
                 text = message["content"] or ""
@@ -136,13 +139,18 @@ class OpenAICompatibleProvider:
                                  reasoning_tokens=reasoning_tokens, reasoning_present=reasoning_present)
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 last_error = type(exc).__name__
+                timed_out.append(isinstance(exc, httpx.TimeoutException))
                 await self._record(job_id=job_id, purpose=purpose, profile=profile, prompt=0, completion=0, cost=0.0,
                                    outcome="timeout" if isinstance(exc, httpx.TimeoutException) else "transport_error",
                                    latency_ms=int((time.perf_counter() - started) * 1000))
                 await asyncio.sleep(min(8.0, 0.5 * 2 ** attempt))
-            except (KeyError, IndexError, ValueError) as exc:
-                raise LLMUnavailable(f"model response malformed: {type(exc).__name__}") from exc
-        raise LLMUnavailable(f"model_unavailable after {attempts} attempt(s): {last_error}")
+            except (KeyError, IndexError, TypeError, ValueError) as exc:
+                raise LLMUnavailable(f"model response malformed: {type(exc).__name__}",
+                                     reason="malformed_response") from exc
+        message_text = f"model_unavailable after {attempts} attempt(s): {last_error}"
+        if timed_out and len(timed_out) == attempts and all(timed_out):
+            raise LLMTimeout(message_text, reason="timeout")
+        raise LLMUnavailable(message_text, reason="upstream_error")
 
 
 _provider: OpenAICompatibleProvider | None = None
