@@ -413,7 +413,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["gt-f003", "gt-f002", "ai-prepare", "drill-prepare", "finish", "rca-trial"])
     parser.add_argument("--run", required=True)
-    parser.add_argument("--label", choices=["rca-probe", "rca-llm"], default="rca-llm", help="for rca-trial")
+    parser.add_argument("--label", choices=["rca-probe", "rca-llm", "rca-v3"], default="rca-llm", help="for rca-trial")
     parser.add_argument("--kind", choices=["ai", "drill"], help="for finish")
     parser.add_argument("--rehearsal", action="store_true", help="prepare actions: restore after awaiting_approval")
     args = parser.parse_args()
