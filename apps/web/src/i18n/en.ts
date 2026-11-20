@@ -609,6 +609,8 @@ en.status = {
   code_patch: "code patch", config_patch: "config patch", fault_file: "fault file", prompt_injection: "prompt injection",
   agent_behavior: "agent behaviour",
   not_requested: "not requested", rules_only: "rules only", rules_and_llm: "rules + LLM", llm_assisted: "LLM-assisted", human: "human", llm: "LLM",
+  ok: "ok", model_unavailable: "model unavailable", empty_output: "empty output", truncated: "truncated (token limit)",
+  timeout: "timeout", invalid_json: "invalid JSON", schema_invalid: "schema invalid", rejected_output: "rejected output",
 };
 
 export type Dict = typeof en;

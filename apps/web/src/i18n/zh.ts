@@ -573,6 +573,8 @@ export const zh: Dict = {
     code_patch: "代码补丁", config_patch: "配置补丁", fault_file: "故障文件", prompt_injection: "提示注入",
     agent_behavior: "Agent 行为",
     not_requested: "未请求", rules_only: "仅规则", rules_and_llm: "规则 + 大模型", llm_assisted: "大模型辅助", human: "人工", llm: "大模型",
+    ok: "成功", model_unavailable: "模型不可用", empty_output: "空输出", truncated: "截断（达到 token 上限）",
+    timeout: "超时", invalid_json: "无效 JSON", schema_invalid: "结构不符", rejected_output: "输出被拒绝",
   },
   rules: {
     R0: "容器进程异常退出",
