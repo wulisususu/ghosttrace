@@ -59,14 +59,39 @@ class ValidationResult:
     reasons: list[str] = field(default_factory=list)
 
 
+class InvalidJSON(ValueError):
+    """The model output holds no decodable JSON object."""
+
+
+class SchemaInvalid(ValueError):
+    """Decodable JSON that does not match ``LLMOutput``; carries field paths only, never values."""
+
+    def __init__(self, paths: list[str]) -> None:
+        self.paths = paths
+        super().__init__("model output does not match the hypothesis schema: " + ", ".join(paths))
+
+
+def _error_paths(exc: ValidationError, limit: int = 5) -> list[str]:
+    paths: list[str] = []
+    for error in exc.errors():
+        path = ".".join(str(part) for part in error.get("loc", ())) or "(root)"
+        if path[:80] not in paths:
+            paths.append(path[:80])
+    return paths[:limit]
+
+
 def parse_output(text: str) -> LLMOutput:
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end <= start:
-        raise ValueError("no JSON object in model output")
+        raise InvalidJSON("no JSON object in model output")
     try:
-        return LLMOutput.model_validate(json.loads(text[start:end + 1]))
-    except (json.JSONDecodeError, ValidationError) as exc:
-        raise ValueError(f"model output does not match the hypothesis schema: {type(exc).__name__}") from exc
+        data = json.loads(text[start:end + 1])
+    except json.JSONDecodeError as exc:
+        raise InvalidJSON("model output is not valid JSON") from exc
+    try:
+        return LLMOutput.model_validate(data)
+    except ValidationError as exc:
+        raise SchemaInvalid(_error_paths(exc)) from exc
 
 
 def _family(category: str) -> set[str]:
