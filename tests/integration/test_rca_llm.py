@@ -133,3 +133,209 @@ async def test_no_model_configured_is_explicit(api, session, lab_db, tmp_path, m
     inc, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
     d = await run_diagnosis(api, inc)
     assert d["llm"]["status"] == "model_unavailable" and d["generated_by"] == "rules_only"
+
+
+# --------------------------------------------------------------------------- llm-rca-empty-output-fix
+# Bug-condition exploration (spec .kiro/specs/llm-rca-empty-output-fix, task 1). The fake endpoint
+# stands in for the model vendor only; every result here is simulated, not a real-model run.
+# Counterexamples observed on the unfixed code (35e9a3d) are listed in each test's docstring.
+
+# Temporary: removed step by step as spec tasks 3.x make each case pass (strict, so none can linger).
+BUG_CONDITION = pytest.mark.xfail(strict=True, reason="llm-rca-empty-output-fix: bug condition (unfixed)")
+
+
+def raw_completion(content: str | None, *, finish_reason: str | None = "stop", usage=(900, 120),  # type: ignore[no-untyped-def]
+                   reasoning_tokens: int | None = None, reasoning_content: str | None = None) -> httpx.Response:
+    message: dict[str, object] = {"content": content}
+    if reasoning_content is not None:
+        message["reasoning_content"] = reasoning_content
+    usage_body: dict[str, object] = {"prompt_tokens": usage[0], "completion_tokens": usage[1]}
+    if reasoning_tokens is not None:
+        usage_body["completion_tokens_details"] = {"reasoning_tokens": reasoning_tokens}
+    return httpx.Response(200, json={"model": "fake-model", "choices": [{"message": message, "finish_reason": finish_reason}],
+                                     "usage": usage_body})
+
+
+def valid_answer(prompt: str) -> str:
+    ids = re.findall(r'"evidence_id": "([0-9a-f-]{36})"', prompt)
+    found = re.search(r"lines around (\d+)", prompt)
+    line = int(found.group(1)) if found else 1
+    return json.dumps({"hypotheses": [{
+        "summary": "build_order_view reads a non-existent 'shipping_status' column",
+        "category": "application.code_exception",
+        "code_location": {"file": "src/support_target/order_api/repository.py", "line": line, "function": "build_order_view"},
+        "supporting_evidence_ids": ids[:2], "contradicting_evidence_ids": [], "missing_evidence": [],
+        "verification_method": "Replay GET /orders/1001 against the faulty commit", "risk_level": "low",
+        "recommended_action": "use the tracking_status column"}]})
+
+
+def llm_hypotheses(d: dict) -> list[dict]:  # type: ignore[type-arg]
+    return [h for h in d["hypotheses"] if h.get("source") == "llm"]
+
+
+def assert_rules_only(d: dict) -> None:  # type: ignore[type-arg]
+    # Failure classes never count as LLM success: no fused model hypothesis, rules stay the result.
+    assert d["generated_by"] == "rules_only" and not llm_hypotheses(d)
+    assert d["llm"]["status"] != "ok"
+
+
+@BUG_CONDITION
+async def test_bug_condition_truncated_empty_is_truncated(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    """Real RL-15 shape: finish_reason=length, empty content, all tokens spent on reasoning.
+
+    Unfixed: status ``rejected_output``, no ``attempts``, reasoning tokens not recorded.
+    """
+    calls: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return raw_completion("", finish_reason="length", usage=(5000, 4000), reasoning_tokens=3990)
+
+    inc, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
+    with_model(settings, httpx.MockTransport(handler))
+    d = await run_diagnosis(api, inc)
+    assert d["llm"]["status"] == "truncated"
+    first = d["llm"]["attempts"][0]
+    assert first["status"] == "truncated" and first["reasoning_tokens"] == 3990 and first["max_tokens"] == 4000
+    assert first["content_empty"] is True
+    assert len(d["llm"]["attempts"]) == len(calls) == 2  # one bounded retry, then rules
+    assert_rules_only(d)
+
+
+@BUG_CONDITION
+async def test_bug_condition_truncated_parseable_is_not_success(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    """finish_reason=length with content that happens to parse.
+
+    Unfixed: parsed and fused as ``ok`` / ``rules_and_llm`` although the answer was cut off.
+    """
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        prompt = json.loads(request.content)["messages"][1]["content"]
+        return raw_completion(valid_answer(prompt), finish_reason="length")
+
+    inc, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
+    with_model(settings, httpx.MockTransport(handler))
+    d = await run_diagnosis(api, inc)
+    assert d["llm"]["status"] == "truncated"
+    assert_rules_only(d)
+
+
+@BUG_CONDITION
+async def test_bug_condition_whitespace_is_empty_output(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    """JSON mode can replace non-JSON output with whitespace while finish_reason stays ``stop``.
+
+    Unfixed: ``rejected_output``.
+    """
+    inc, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
+    with_model(settings, httpx.MockTransport(lambda request: raw_completion("   \n ")))
+    d = await run_diagnosis(api, inc)
+    assert d["llm"]["status"] == "empty_output"
+    assert [a["status"] for a in d["llm"]["attempts"]] == ["empty_output", "empty_output"]
+    assert_rules_only(d)
+
+
+@BUG_CONDITION
+async def test_bug_condition_invalid_json(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    """Unfixed: ``rejected_output`` ("no JSON object in model output")."""
+    inc, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
+    with_model(settings, httpx.MockTransport(lambda request: raw_completion("Root cause: shipping_status column")))
+    d = await run_diagnosis(api, inc)
+    assert d["llm"]["status"] == "invalid_json"
+    assert "shipping_status" not in d["llm"]["error"]  # the model's text is never echoed back
+    assert_rules_only(d)
+
+
+@BUG_CONDITION
+async def test_bug_condition_schema_invalid(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    """Unfixed: ``rejected_output`` ("does not match the hypothesis schema: ValidationError")."""
+    bad = json.dumps({"hypotheses": [{"summary": "zq"}]})
+    inc, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
+    with_model(settings, httpx.MockTransport(lambda request: raw_completion(bad)))
+    d = await run_diagnosis(api, inc)
+    assert d["llm"]["status"] == "schema_invalid"
+    assert "hypotheses.0.category" in d["llm"]["error"] and "zq" not in d["llm"]["error"]
+    assert_rules_only(d)
+
+
+@BUG_CONDITION
+async def test_bug_condition_timeouts_are_timeout(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    """Unfixed: ``model_unavailable``, indistinguishable from "no profile" or HTTP 4xx."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow", request=request)
+
+    inc, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
+    with_model(settings, httpx.MockTransport(handler))
+    d = await run_diagnosis(api, inc)
+    assert d["llm"]["status"] == "timeout" and len(d["llm"]["attempts"]) == 1  # no RCA-level retry
+    outcomes = [u.outcome for u in (await session.execute(select(LLMUsage))).scalars().all()]
+    assert outcomes == ["timeout", "timeout"]  # transport-level retries unchanged
+    assert_rules_only(d)
+
+
+@BUG_CONDITION
+async def test_bug_condition_budget_reason(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    """Unfixed: ``model_unavailable`` without a machine-readable reason."""
+    calls: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return completion({"hypotheses": []})
+
+    inc, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
+    with_model(settings, httpx.MockTransport(handler), model_job_token_budget=50)
+    d = await run_diagnosis(api, inc)
+    assert d["llm"]["status"] == "model_unavailable" and d["llm"]["reason"] == "budget_job_tokens"
+    assert calls == []
+    assert_rules_only(d)
+
+
+@BUG_CONDITION
+async def test_bug_condition_retry_after_truncation_succeeds(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    """First attempt truncated, second (compact context) valid.
+
+    Unfixed: one call only, diagnosis ends ``rejected_output``.
+    """
+    prompts: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        prompt = json.loads(request.content)["messages"][1]["content"]
+        prompts.append(prompt)
+        if len(prompts) == 1:
+            return raw_completion("", finish_reason="length", usage=(5000, 4000))
+        return raw_completion(valid_answer(prompts[0]))
+
+    inc, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
+    with_model(settings, httpx.MockTransport(handler))
+    d = await run_diagnosis(api, inc)
+    assert len(prompts) == 2
+    assert [a["status"] for a in d["llm"]["attempts"]] == ["truncated", "ok"]
+    assert [a["context_variant"] for a in d["llm"]["attempts"]] == ["full", "compact"]
+    assert len(prompts[1]) < len(prompts[0])
+    assert prompts[1].count("<<<UNTRUSTED_DATA") == prompts[1].count("UNTRUSTED_DATA>>>")
+    assert d["llm"]["status"] == "ok" and d["generated_by"] == "rules_and_llm"
+    assert llm_hypotheses(d) and llm_hypotheses(d)[0]["validation"]["accepted"] is True
+
+
+@BUG_CONDITION
+async def test_bug_condition_reasoning_observed_not_leaked(api, session, lab_db, tmp_path, monkeypatch, settings,
+                                                         caplog) -> None:
+    """Reasoning tokens are counted; reasoning text never reaches the diagnosis, llm_usage or logs.
+
+    Unfixed: ``reasoning_tokens`` / ``reasoning_present`` absent from ``diagnosis.llm``.
+    """
+    sentinel = "SENTINEL-REASONING-7f3a9c"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        prompt = json.loads(request.content)["messages"][1]["content"]
+        return raw_completion(valid_answer(prompt), reasoning_tokens=700, reasoning_content=f"thinking {sentinel} ...")
+
+    inc, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
+    with_model(settings, httpx.MockTransport(handler))
+    caplog.set_level("DEBUG")
+    d = await run_diagnosis(api, inc)
+    assert d["llm"]["status"] == "ok"
+    assert d["llm"]["reasoning_tokens"] == 700 and d["llm"]["attempts"][0]["reasoning_present"] is True
+    assert sentinel not in json.dumps(d) and sentinel not in caplog.text
+    for row in (await session.execute(select(LLMUsage))).scalars().all():
+        assert sentinel not in repr({c.name: getattr(row, c.name) for c in row.__table__.columns})
