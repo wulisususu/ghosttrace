@@ -167,7 +167,8 @@
     - **EXPECTED OUTCOME**：測試 PASS（確認沒有回歸）
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8_
 
-- [ ] 4. Checkpoint - 確保所有測試與 CI 通過
+- [x] 4. Checkpoint - 確保所有測試與 CI 通過
+  - PASS：分支 CI run 44710971577（commit `8c184ba`）backend 567 passed、web 23 passed、dependency-audit 通過；本機 ruff / mypy / reuse_ledger（all、core）/ secret_scan 通過；`_vendor` 與 `repair/generator.py` 無差異；測試中已無任何 xfail
   - 本機（LF clone，僅供參考）依序執行，各項結果記為 PASS / FAIL / NOT_RUN：
     - `uv run ruff check src tests examples scripts`
     - `uv run mypy src/ghosttrace examples/customer-support-agent/src`
@@ -185,7 +186,8 @@
   - 花費：預設 profile 單價為 0，`llm_usage.cost_usd` 不可信；每次呼叫前後以 `llm_usage` token 總數乘 provider 價目手算當日累計，推算達 $4 即停止，剩餘項目記 NOT_RUN
   - 證據目錄 `docs/evidence/lab-<date>/`；每個證據檔提交前執行 `uv run python scripts/secret_scan.py`
 
-  - [ ] 5.1 部署修正版到 lab host
+  - [x] 5.1 部署修正版到 lab host
+    - PASS 2026-11-20：主機由 `823ca1c` 部署到 `8c184ba`（driver 更新到 `c613f66`，新增 `rca-trial`），api / postgres healthy、`/health/ready` 200、公開網址 200、runner 心跳正常；`MODEL_RCA_REASONING` 未設定（預設關閉）。另見 runner unit `NeedDaemonReload=yes`（磁碟上的 unit 多一個 `ProtectHome=read-only` drop-in，尚未 reload，未處理，留給 P0-04）
     - 依 runbook 部署 `fix/llm-rca-empty-output` 的 commit，記錄部署的 commit SHA；`MODEL_RCA_REASONING` 保持 `provider_default`（旗標關閉）
     - 無法部署時記為 BLOCKED 並附原因，後續 5.2–5.4 記 NOT_RUN
     - _Requirements: 2.1, 2.2_
