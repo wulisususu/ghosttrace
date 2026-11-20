@@ -91,7 +91,6 @@ class _NoDB(OpenAICompatibleProvider):
 @settings(max_examples=30, deadline=None)
 @given(sentinel=st.text(alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789", min_size=12, max_size=24),
        reasoning_tokens=st.one_of(st.none(), st.integers(min_value=0, max_value=8000)))
-@BUG_CONDITION
 def test_bug_condition_reasoning_text_is_not_kept(sentinel: str, reasoning_tokens: int | None) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         usage: dict[str, Any] = {"prompt_tokens": 10, "completion_tokens": 20}
@@ -105,13 +104,12 @@ def test_bug_condition_reasoning_text_is_not_kept(sentinel: str, reasoning_token
     provider = _NoDB(value, httpx.MockTransport(handler))
     result = asyncio.run(provider.complete([LLMMessage("user", "x")], purpose="rca", max_tokens=100))
     assert result.text == VALID
-    assert result.reasoning_present is True  # type: ignore[attr-defined]
-    assert result.reasoning_tokens == reasoning_tokens  # type: ignore[attr-defined]
+    assert result.reasoning_present is True
+    assert result.reasoning_tokens == reasoning_tokens
     assert sentinel not in repr(result) and sentinel not in repr(provider.recorded)
 
 
 @pytest.mark.parametrize("details", [None, {}, {"reasoning_tokens": "many"}, "x"])
-@BUG_CONDITION
 def test_bug_condition_reasoning_fields_absent_or_odd(details: Any) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         usage: dict[str, Any] = {"prompt_tokens": 1, "completion_tokens": 2}
@@ -124,7 +122,7 @@ def test_bug_condition_reasoning_fields_absent_or_odd(details: Any) -> None:
                      model_max_retries=0)
     result = asyncio.run(_NoDB(value, httpx.MockTransport(handler)).complete(
         [LLMMessage("user", "x")], purpose="rca", max_tokens=100))
-    assert result.reasoning_tokens is None and result.reasoning_present is False  # type: ignore[attr-defined]
+    assert result.reasoning_tokens is None and result.reasoning_present is False
 
 
 @BUG_CONDITION

@@ -33,6 +33,20 @@ class BudgetExceeded(LLMUnavailable):
     pass
 
 
+def _reasoning_usage(usage: object, message: object) -> tuple[int | None, bool]:
+    """Reasoning token count (if reported as an int) and whether reasoning text came back.
+
+    Only the count and a flag leave this function; ``reasoning_content`` is never
+    parsed as the answer, stored, logged or recorded in ``llm_usage``.
+    """
+
+    details = usage.get("completion_tokens_details") if isinstance(usage, dict) else None
+    raw = details.get("reasoning_tokens") if isinstance(details, dict) else None
+    tokens = raw if isinstance(raw, int) and not isinstance(raw, bool) and raw >= 0 else None
+    content = message.get("reasoning_content") if isinstance(message, dict) else None
+    return tokens, isinstance(content, str) and bool(content.strip())
+
+
 class OpenAICompatibleProvider:
     def __init__(self, settings: Settings | None = None, *, transport: httpx.AsyncBaseTransport | None = None) -> None:
         self.settings = settings or get_settings()
@@ -106,17 +120,20 @@ class OpenAICompatibleProvider:
                                        cost=0.0, outcome=f"http_{response.status_code}", latency_ms=latency)
                     raise LLMUnavailable(f"model endpoint rejected the request (HTTP {response.status_code})")
                 data = response.json()
-                text = data["choices"][0]["message"]["content"] or ""
+                message = data["choices"][0]["message"]
+                text = message["content"] or ""
                 usage = data.get("usage") or {}
                 prompt_tokens = int(usage.get("prompt_tokens", 0))
                 completion_tokens = int(usage.get("completion_tokens", 0))
+                reasoning_tokens, reasoning_present = _reasoning_usage(usage, message)
                 cost = (prompt_tokens / 1000 * profile.input_cost_per_1k
                         + completion_tokens / 1000 * profile.output_cost_per_1k)
                 await self._record(job_id=job_id, purpose=purpose, profile=profile, prompt=prompt_tokens,
                                    completion=completion_tokens, cost=cost, outcome="ok", latency_ms=latency)
                 return LLMResult(text=text, model=str(data.get("model") or profile.model), profile=profile.name,
                                  prompt_tokens=prompt_tokens, completion_tokens=completion_tokens, latency_ms=latency,
-                                 cost_usd=cost, raw_finish_reason=data["choices"][0].get("finish_reason"))
+                                 cost_usd=cost, raw_finish_reason=data["choices"][0].get("finish_reason"),
+                                 reasoning_tokens=reasoning_tokens, reasoning_present=reasoning_present)
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 last_error = type(exc).__name__
                 await self._record(job_id=job_id, purpose=purpose, profile=profile, prompt=0, completion=0, cost=0.0,

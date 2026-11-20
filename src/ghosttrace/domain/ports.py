@@ -146,6 +146,10 @@ class LLMResult:
     latency_ms: int
     cost_usd: float = 0.0
     raw_finish_reason: str | None = None
+    # Reasoning models: tokens spent before the visible answer (if the provider reports
+    # them) and whether reasoning text was returned. The reasoning text itself is never kept.
+    reasoning_tokens: int | None = None
+    reasoning_present: bool = False
 
 
 class LLMUnavailable(RuntimeError):

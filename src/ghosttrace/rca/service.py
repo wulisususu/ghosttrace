@@ -62,7 +62,8 @@ async def fuse_llm(session: AsyncSession, incident: Incident, diagnosis: Diagnos
                             "prompt_version": PROMPT_VERSION, "prompt_tokens": result.prompt_tokens,
                             "completion_tokens": result.completion_tokens, "latency_ms": result.latency_ms,
                             "cost_usd": round(result.cost_usd, 6), "context_truncated": ctx.truncated,
-                            "context_files": ctx.snippet_files, "finish_reason": result.raw_finish_reason}
+                            "context_files": ctx.snippet_files, "finish_reason": result.raw_finish_reason,
+                            "reasoning_tokens": result.reasoning_tokens, "reasoning_present": result.reasoning_present}
     try:
         output = parse_output(result.text)
     except ValueError as exc:
