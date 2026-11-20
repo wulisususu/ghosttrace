@@ -79,7 +79,9 @@ this section summarises the gaps (state of 2026-11-12).
   prompt `rca-v2`, 2026-11-20): 4 of 5 real GT-F001 trials gave an accepted
   hypothesis at the faulty file; all 5 answers were complete on the first
   attempt (1384–1878 of 4000 tokens). Trial 4 failed because the model cited
-  the container path (`/app/src/...`), which the validator refuses. This is one
+  the container path (`/app/src/...`), which the validator refused (since
+  `7466a0c` on the branch such paths are mapped to the repository path with the
+  frame-mapping rule; not yet re-run on the lab host). This is one
   fault, one model and five trials; not a reliability figure. Not isolated:
   whether the prompt or the context change removed the token exhaustion.
 - Accepted is not correct: the validator checks evidence ids, allowed paths,
