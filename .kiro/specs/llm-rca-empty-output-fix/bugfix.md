@@ -56,6 +56,8 @@ Bug 條件（供 design 階段形式化）：C(X) 成立，當一次 RCA LLM 呼
 
 2.9 WHEN 任一失敗分類（空輸出、截斷、逾時、無效 JSON、schema 不合格、模型不可用）發生 THEN the system SHALL 保留確定性規則診斷為結果，`generated_by` 與 `assessment` SHALL 與 rules-only 時相同
 
+2.11 WHEN 任一次模型呼叫（任何 purpose）前 THEN the system SHALL 另外檢查與單價無關的硬性上限：滾動 24 小時內的 token 總數（`MODEL_DAILY_TOKEN_BUDGET`）與請求次數（`MODEL_DAILY_REQUEST_BUDGET`），超過即拒絕呼叫並以 `model_unavailable`（`reason` 為 `budget_daily_tokens` 或 `budget_daily_requests`）結束；這兩個上限在 profile 沒有單價（`cost_per_1k = 0`）、每日 USD 檢查不會觸發時依然生效（2026-11-13 OWNER 補充要求）
+
 2.10 WHEN 修正完成 THEN the system SHALL 為每一種失敗分類與成功路徑提供單元測試與整合測試（使用假 transport 或 FakeRunner 的結果標為 simulated，不得當作真實模型驗證）
 
 ### Unchanged Behavior (Regression Prevention)

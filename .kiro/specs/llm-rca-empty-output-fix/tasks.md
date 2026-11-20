@@ -10,13 +10,16 @@
 - 不修改 `src/ghosttrace/_vendor/` 與 `src/ghosttrace/repair/generator.py`；每個 commit 前以 `git diff --stat main -- src/ghosttrace/_vendor src/ghosttrace/repair/generator.py` 確認為空。
 - 新增的 Python 模組帶 `# SPDX-License-Identifier: Apache-2.0` 與 `# Provenance: original` 標頭，並通過 `uv run python scripts/reuse_ledger.py --check` 與 `uv run python scripts/reuse_ledger.py --check --scope core`。
 - 以 `httpx.MockTransport`、假 provider 或 FakeRunner 得到的結果一律標為 simulated，不得當作 RL-15 的真實模型驗證。結果狀態只用 PASS / FAIL / NOT_RUN / BLOCKED（驗證另有 INCONCLUSIVE / FLAKY）；NOT_RUN 不得記為 PASS。
-- Windows 本機在 LF 換行的 clone 上執行；本機結果僅供參考，GitHub Actions CI 全綠才是驗收依據。
+- Windows 本機在 LF 換行的 clone 上執行；本機結果僅供參考，GitHub Actions CI 全綠才是驗收依據。已知 Windows 本機差異（修正前即存在）：R10 不認 Windows 的堆疊路徑，GT-F001 規則評估為 `partial`，所以 `test_valid_llm_hypothesis_is_fused`、`test_hallucinated_evidence_and_paths_are_rejected`、`test_gt_f001_rules_diagnosis_locates_code` 只在 Linux CI 通過；新測試不斷言 `assessment == "supported"`。
+- 2026-11-13 OWNER 補充：xfail 只能暫時使用，最終必須全部移除；新增任務 3.10（與單價無關的硬性 token / 請求次數上限，需求 2.11），在 3.4 之後執行；推理控制參數必須先在主機端點驗證相容性才可啟用。
 - 任務 1 的探索測試在未修正程式上會失敗。先不加標記執行一次以記錄反例，再以 `@pytest.mark.xfail(strict=True, reason="llm-rca-empty-output-fix: bug condition")` 提交，讓分支 CI 保持可用；任務 3 的每一步移除「該步完成後已通過」案例的標記（strict xfail 在意外通過時會失敗，因此不能遺留）。
 - 依賴：3.1–3.7 依序執行（3.3 的 `classify_unavailable` 依賴 3.2 的模組，3.4 依賴 3.2 / 3.3，3.6 的 oracle 改寫依賴任務 2）；任務 5 只能在任務 4 的 CI 全綠後於 EC2 lab host 執行；5.4 的核准與 apply 由 OWNER 執行。
 
 ## Tasks
 
-- [ ] 1. 撰寫 bug condition 探索測試（修正前）
+- [x] 1. 撰寫 bug condition 探索測試（修正前）
+  - 完成 `49e9af6`：15 個案例在未修正程式（`35e9a3d`）上全部 FAIL，反例與假設 6 相符（截斷但可解析被融合為 `ok`；四種內容失敗都是 `rejected_output`；逾時為 `model_unavailable`；沒有嘗試迴圈與推理欄位）；以 strict xfail 提交
+  - 單元層的有界重試與推理不外流 property 放在 `tests/unit/test_rca_bug_condition.py`（不需資料庫），針對純函式 `rca.outcome.run_attempts` 與 `OpenAICompatibleProvider.complete`
   - **Property 1: Bug Condition** - RCA 失敗被正確分類且不算成功
   - **CRITICAL**：此測試在未修正的程式上 MUST FAIL，失敗即證明 bug 存在
   - **DO NOT** 在測試失敗時修改測試或程式碼
