@@ -12,6 +12,7 @@ library only; tokens are read from /opt/ghosttrace/.env at run time and never pr
     python3 scripts/lab/driver.py ai-prepare --run 1     # GT-F001 → LLM diagnosis → LLM patch → verified; STOPS
     python3 scripts/lab/driver.py drill-prepare --run 1  # GT-F001 → health drill patch → verified; STOPS
     python3 scripts/lab/driver.py finish --run 1         # after the OWNER approved and applied in the console
+    python3 scripts/lab/driver.py rca-trial --run 1 [--label rca-probe]  # GT-F001 → LLM RCA → restore (usage only)
 
 ``ai-prepare`` and ``drill-prepare`` stop at ``awaiting_approval``: approval and apply-to-lab are
 human decisions taken in the console (approver role). This script has no approve command.
@@ -332,6 +333,47 @@ def drill_prepare(r: Run) -> None:
     awaiting(r, inc, patch)
 
 
+GT_F001_FILE = "src/support_target/order_api/repository.py"
+ATTEMPT_KEYS = ("attempt", "status", "reason", "finish_reason", "max_tokens", "prompt_tokens", "completion_tokens",
+                "reasoning_tokens", "reasoning_present", "content_empty", "latency_ms", "context_variant")
+
+
+def rca_trial(r: Run) -> None:
+    """GT-F001 → incident → one LLM RCA diagnosis → restore (llm-rca-empty-output-fix task 5.2 / 5.3).
+
+    Records usage and validation outcomes only: no prompt, model output, reasoning text or secret.
+    PASS = status ok and at least one accepted LLM hypothesis at the GT-F001 file.
+    """
+
+    started = now()
+    e = inject(r, "GT-F001")
+    try:
+        r.step("fault_probes", probes=[probe() for _ in range(3)])
+        inc = incident_for(r, "application.code_exception", started)
+        diag = diagnose(r, inc["id"], use_llm=True)
+        llm = diag.get("llm") or {}
+        llm_h = [h for h in diag.get("hypotheses", []) if h.get("source") == "llm"]
+        accepted_at = [(h.get("code_location") or {}).get("file") for h in llm_h
+                       if (h.get("validation") or {}).get("accepted")]
+        r.step("rca", status=llm.get("status"), reason=llm.get("reason"), model=llm.get("model"),
+               prompt_version=llm.get("prompt_version"), rca_reasoning=llm.get("rca_reasoning"),
+               prompt_tokens=llm.get("prompt_tokens"), completion_tokens=llm.get("completion_tokens"),
+               reasoning_tokens=llm.get("reasoning_tokens"), latency_ms=llm.get("latency_ms"),
+               context_truncated=llm.get("context_truncated"), context_files=llm.get("context_files"),
+               attempts=[{k: a.get(k) for k in ATTEMPT_KEYS} for a in llm.get("attempts", [])],
+               error=llm.get("error"), generated_by=diag.get("generated_by"), agreement=llm.get("agreement"),
+               llm_hypotheses=[{"accepted": (h.get("validation") or {}).get("accepted"),
+                                "reasons": (h.get("validation") or {}).get("reasons"),
+                                "file": (h.get("code_location") or {}).get("file"),
+                                "line": (h.get("code_location") or {}).get("line")} for h in llm_h])
+        verdict = "PASS" if llm.get("status") == "ok" and GT_F001_FILE in accepted_at else "FAIL"
+    finally:
+        restored = restore(r, e["id"])
+    r.facts["mode"] = "real"
+    r.finish(verdict if restored["status"] == "restored" else "FAIL",
+             restore_ok=restored["status"] == "restored")
+
+
 def finish(r: Run) -> None:
     """After the owner approved and applied: wait for the saga, check the service and record everything."""
 
@@ -368,12 +410,14 @@ def finish(r: Run) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["gt-f003", "gt-f002", "ai-prepare", "drill-prepare", "finish"])
+    parser.add_argument("action", choices=["gt-f003", "gt-f002", "ai-prepare", "drill-prepare", "finish", "rca-trial"])
     parser.add_argument("--run", required=True)
+    parser.add_argument("--label", choices=["rca-probe", "rca-llm"], default="rca-llm", help="for rca-trial")
     parser.add_argument("--kind", choices=["ai", "drill"], help="for finish")
     parser.add_argument("--rehearsal", action="store_true", help="prepare actions: restore after awaiting_approval")
     args = parser.parse_args()
-    kind = {"ai-prepare": "ai", "drill-prepare": "drill", "finish": args.kind or ""}.get(args.action, args.action)
+    kind = {"ai-prepare": "ai", "drill-prepare": "drill", "finish": args.kind or "",
+            "rca-trial": args.label}.get(args.action, args.action)
     if not kind:
         parser.error("finish needs --kind ai|drill")
     global REHEARSAL
@@ -383,7 +427,7 @@ def main() -> int:
     r = Run(kind, args.run)
     try:
         {"gt-f003": gt_f003, "gt-f002": gt_f002, "ai-prepare": ai_prepare, "drill-prepare": drill_prepare,
-         "finish": finish}[args.action](r)
+         "finish": finish, "rca-trial": rca_trial}[args.action](r)
     except Failed as exc:
         r.finish("FAIL", error=str(exc))
         return 1
