@@ -192,26 +192,30 @@
     - 無法部署時記為 BLOCKED 並附原因，後續 5.2–5.4 記 NOT_RUN
     - _Requirements: 2.1, 2.2_
 
-  - [ ] 5.2 真實模型調查 rca-probe-1 / rca-probe-2 與決策
+  - [x] 5.2 真實模型調查 rca-probe-1 / rca-probe-2 與決策
+    - PASS 2026-11-20（`docs/evidence/lab-2026-11-20/rca-probe-{1,2}.json`）：旗標關閉時 `ok`、`stop`、3011 / 1384 / 638（prompt / completion / reasoning）；`disabled` 時端點接受參數（HTTP 200、`stop`、422 completion、無 reasoning）。`.env` 先備份、量測後還原（sha256 相符），api / worker 已無旗標，`/health/ready` 200，runner active。決策：旗標保持關閉（預設請求已在預算內完成，不需要它）；`disabled` 已驗證可用，留作備案
     - probe-1（旗標關閉）：注入 GT-F001，`POST /incidents/{id}/diagnoses {"use_llm": true}` 一次，寫 `rca-probe-1.json`
     - probe-2：先備份主機 `.env`，設 `MODEL_REASONING_DIALECT=deepseek_thinking`、`MODEL_RCA_REASONING=disabled`，重啟控制面，對新的 incident 重做一次，寫 `rca-probe-2.json`；量測後立即還原 `.env` 並重啟，確認還原後設定與備份相同
     - 證據只含用量：`model`、`profile`、`finish_reason`、`max_tokens`、`prompt_tokens`、`completion_tokens`、`reasoning_tokens`、`reasoning_present`、`content_empty`、`context_truncated`、`latency_ms`、token 推算花費、HTTP 狀態、`mode: "real"`；不含 prompt、`content`、`reasoning_content` 或任何 secret
     - 依設計「決策門檻」表判定：啟用 `disabled` / `low`、保持關閉（HTTP 400）、INCONCLUSIVE（未回報 `reasoning_tokens`）或檢討 context 優先序；決策與量測依據寫入 `docs/plan/remote-lab-pending.md` RL-15 備註；只有決策為啟用時才在主機重新設定旗標
     - _Requirements: 1.2, 1.3, 2.2, 2.3_
 
-  - [ ] 5.3 5 次獨立 GT-F001 RCA 試驗
+  - [x] 5.3 5 次獨立 GT-F001 RCA 試驗（已執行；結果 4/5，PARTIAL）
+    - 2026-11-20（`rca-llm-1..5.json`、`SUMMARY.md`）：PASS 1、2、3、5；FAIL 4（模型引用容器路徑 `/app/src/…/repository.py`，驗證器以範圍外拒絕，診斷維持規則）。5 次都是第 1 次嘗試即 `ok` / `stop`，沒有截斷或格式錯誤；7 次還原全部 verified + attested。7 次呼叫、21030 + 10228 tokens，約 $0.02（尖峰牌價）
     - 每次：新的 GT-F001 inject → 新 incident → `POST /incidents/{id}/diagnoses {"use_llm": true}` → 記錄 → restore；不重用前次診斷
     - 判定：PASS = `llm.status == "ok"`、至少一個 LLM 假設 `validation.accepted == true` 且 `code_location.file == "src/support_target/order_api/repository.py"`；FAIL = 其他最終狀態（記 `status`、`reason`、每次嘗試的 `finish_reason` 與 token 數）；BLOCKED = inject / restore 或環境問題；NOT_RUN = 未執行（含因 $4 停止）
     - 每次寫 `rca-llm-<n>.json`（`mode: "real"`，欄位同 5.2，加 incident / diagnosis / job id、判定與 `validation` 摘要，不含模型輸出）；在 `SUMMARY.md` 新增段落列出 k/5（NOT_RUN 不計入成功）與每次失敗原因
     - _Requirements: 2.1, 2.8, 2.9_
 
   - [ ] 5.4 一次 PASS 試驗延續完整鏈路，停在 `awaiting_approval`
+    - NOT_RUN：5 次試驗都已還原故障；延續需要新的 GT-F001 注入，TTL 1800 s 立即起算，所以等 OWNER 能在 TTL 內審批時再執行（`driver.py ai-prepare`）
     - 取 5.3 中一次 PASS 的 incident，以該 LLM 診斷觸發 LLM 補丁產生 → 真實驗證；狀態到 `awaiting_approval` 即停止並通知 OWNER
     - agent 不得核准、不得 apply、不得代為呼叫審批 API；由 OWNER 依既有流程核准並 apply，`business_recovered` 結果由 OWNER 執行後記錄到證據
     - 5.3 無 PASS 時本任務記 NOT_RUN；OWNER 尚未核准時，核准與 apply 部分記 NOT_RUN
     - _Requirements: 2.1, 3.1_
 
-- [ ] 6. 文件同步（未執行的項目寫 NOT_RUN，不得寫成 PASS）
+- [x] 6. 文件同步（未執行的項目寫 NOT_RUN，不得寫成 PASS）
+  - 2026-11-20：`remote-lab-pending.md`（RL-15 仍 PARTIAL，LLM 診斷 4/5）、`README.md`、`README.zh-CN.md`、`docs/limitations.md`、`.kiro/specs/ghosttrace/tasks.md`（7.4 未勾選、34 更新）、`design.md` 摘要日期。README 的測試數量（`2aa2a83` 的 482）未更新，等合併 `main` 後的 CI
   - `docs/plan/remote-lab-pending.md`（唯一事實來源）：RL-15 狀態依 k/5（5/5 → LLM 診斷半項 PASS；1–4/5 → PARTIAL 附成功率；0/5 → FAIL；未執行 → NOT_RUN）、證據路徑、5.2 調查結論與旗標是否啟用
   - `README.md`、`README.zh-CN.md`：`MODEL_REASONING_DIALECT`、`MODEL_RCA_REASONING`（預設關閉）與 `diagnosis.llm.status` 分類說明，RCA 狀態與 `remote-lab-pending.md` 一致
   - `docs/limitations.md`：RCA 成功率是單一模型、單一故障的 k/5，不是可靠度指標；預設 profile 無單價時每日 USD 預算不會觸發；`reasoning_tokens` 依 provider 是否回報

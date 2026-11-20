@@ -75,6 +75,23 @@ this section summarises the gaps (state of 2026-11-12).
   the one outside the allowed paths. In the two full runs on 2026-11-12 the
   model again used all 4000 tokens without an answer, so in practice the
   diagnosis behind the AI patches came from the rules.
+- LLM root-cause hypotheses after the RCA fix (`fix/llm-rca-empty-output`,
+  prompt `rca-v2`, 2026-11-20): 4 of 5 real GT-F001 trials gave an accepted
+  hypothesis at the faulty file; all 5 answers were complete on the first
+  attempt (1384–1878 of 4000 tokens). Trial 4 failed because the model cited
+  the container path (`/app/src/...`), which the validator refuses. This is one
+  fault, one model and five trials; not a reliability figure. Not isolated:
+  whether the prompt or the context change removed the token exhaustion.
+- Accepted is not correct: the validator checks evidence ids, allowed paths,
+  line existence and category consistency. In one trial it accepted an extra
+  hypothesis at the GT-F003 fault middleware (`lab_fault.py`), which is in
+  scope and in the stack but not the root cause. Rules stay authoritative.
+- Model spend: the default profile has no unit price, so `llm_usage.cost_usd`
+  is 0 and the daily USD budget never fires for it. Hard rolling-24 h caps on
+  tokens (`MODEL_DAILY_TOKEN_BUDGET`) and requests
+  (`MODEL_DAILY_REQUEST_BUDGET`) apply regardless (branch only). Lab spend is
+  estimated by hand from token counts. `reasoning_tokens` is recorded only when
+  the provider reports it.
 - AI patch first attempts: on 3 of the 4 GT-F001 incidents so far (2026-11-09,
   the 2026-11-12 rehearsal and run 1), the model's first patch renamed the
   public field and failed real verification, and the verification feedback

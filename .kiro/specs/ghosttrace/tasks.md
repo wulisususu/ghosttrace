@@ -15,7 +15,7 @@
 > for lab-host results) records it as PASS. A PARTIAL item is split into a
 > checked part (what ran) and an unchecked part (what did not).
 >
-> **Last synchronised with `remote-lab-pending.md`:** 2026-11-13, `fe8d109`
+> **Last synchronised with `remote-lab-pending.md`:** 2026-11-20, branch `fix/llm-rca-empty-output`
 > (PASS RL-01, 02, 03, 07, 08, 09, 10, 11, 13, 14; PARTIAL RL-06, 15; NOT_RUN
 > RL-04, 05, 12).
 
@@ -96,7 +96,7 @@
   - [x] 7.2 Redacted, delimited context with authorized snippets; validator for evidence ids, paths, lines, category; fusion keeps rules authoritative
     - _Requirements: 6.2, 6.3, 6.4_
 - [x] 7.3 RCA against a real model: first call returned nothing (`finish_reason=length` at 1200 tokens), fixed in `b0bde3d` (4000 tokens); a read-only trial then gave 2 hypotheses, the in-scope one accepted and the out-of-scope one rejected (RL-15)
-- [ ] 7.4 LLM-assisted diagnosis inside a full real loop (writes a diagnosis that feeds the patch) — FAIL in both full runs on 2026-11-12: no answer at 4000 tokens (`finish_reason=length`), diagnosis fell back to rules (RL-15)
+- [ ] 7.4 LLM-assisted diagnosis inside a full real loop (writes a diagnosis that feeds the patch) — FAIL in both full runs on 2026-11-12: no answer at 4000 tokens (`finish_reason=length`), diagnosis fell back to rules (RL-15). After `llm-rca-empty-output-fix` (branch, 2026-11-20): standalone LLM diagnosis 4/5 real GT-F001 trials PASS; still unchecked because no LLM diagnosis has yet fed a patch inside a full loop
   - _Requirements: 6.1, 6.2, 6.3_
 
 ## M8–M9 — Reproduction and patch generation
@@ -258,5 +258,5 @@
   - _Requirements: 17.3_
 - [ ] 27. Rules-owner decisions: reuse-ratio scope (whole tree 60.1 % vs core 68.0 % at `2aa2a83`), ledger additions, ADR-0011 / ADR-0012 / ADR-0013 / ADR-0016, the single-VM lab deviation from ADR-0007
   - _Requirements: 17.2_
-- [ ] 34. Re-run RL-15 end to end: LLM diagnosis → LLM patch → real verification → human approval → apply `business_recovered` — the patch half PASS once (2026-11-13); the LLM diagnosis still returns nothing (task 7.4)
+- [ ] 34. Re-run RL-15 end to end: LLM diagnosis → LLM patch → real verification → human approval → apply `business_recovered` — the patch half PASS once (2026-11-13); the LLM diagnosis 4/5 standalone after the fix (2026-11-20), not yet inside a full loop (task 7.4)
 - [ ] 35. Remaining lab-host items: LayerTrace live adapter (RL-04), AI Aegis sidecar container (RL-05), container probe on a real daemon (RL-12)
