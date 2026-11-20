@@ -73,10 +73,20 @@ class OpenAICompatibleProvider:
                     raise BudgetExceeded(f"job token budget exhausted ({used}/{self.settings.model_job_token_budget})",
                                          reason="budget_job_tokens")
             since = datetime.now(UTC) - timedelta(days=1)
-            cost = (await session.execute(select(func.coalesce(func.sum(LLMUsage.cost_usd), 0.0))
-                                          .where(LLMUsage.created_at >= since))).scalar_one()
+            cost, tokens, requests = (await session.execute(
+                select(func.coalesce(func.sum(LLMUsage.cost_usd), 0.0),
+                       func.coalesce(func.sum(LLMUsage.prompt_tokens + LLMUsage.completion_tokens), 0),
+                       func.count(LLMUsage.id))
+                .where(LLMUsage.created_at >= since))).one()
             if float(cost) >= self.settings.model_daily_cost_budget_usd > 0:
                 raise BudgetExceeded("daily model cost budget exhausted", reason="budget_daily_cost")
+            # Independent of unit prices: these hold when cost_usd is always 0.
+            if int(tokens) + estimate_tokens > self.settings.model_daily_token_budget:
+                raise BudgetExceeded(f"daily model token budget exhausted ({tokens}/{self.settings.model_daily_token_budget})",
+                                     reason="budget_daily_tokens")
+            if int(requests) + 1 > self.settings.model_daily_request_budget:
+                raise BudgetExceeded(f"daily model request budget exhausted ({requests}/"
+                                     f"{self.settings.model_daily_request_budget})", reason="budget_daily_requests")
 
     async def _record(self, *, job_id: uuid.UUID | None, purpose: str, profile: ModelProfile, prompt: int,
                       completion: int, cost: float, outcome: str, latency_ms: int) -> None:

@@ -370,3 +370,31 @@ async def test_preservation_not_requested_calls_no_model(api, session, lab_db, t
     job = (await api.get(f"/api/v1/jobs/{r.json()['job_id']}", headers=AUTH["viewer"])).json()
     d = (await api.get(f"/api/v1/diagnoses/{job['result']['diagnosis_id']}", headers=AUTH["viewer"])).json()
     assert d["llm"] == {"status": "not_requested"} and calls == []
+
+
+# Task 3.10: hard daily caps that hold although the default profile has no unit price.
+
+
+@pytest.mark.parametrize(("overrides", "reason"), [
+    ({"model_daily_token_budget": 100}, "budget_daily_tokens"),
+    ({"model_daily_request_budget": 1}, "budget_daily_requests"),
+])
+async def test_daily_caps_hold_without_unit_prices(api, session, lab_db, tmp_path, monkeypatch, settings,
+                                                   overrides, reason) -> None:
+    calls: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return raw_completion("", finish_reason="length", usage=(30, 20))
+
+    inc, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
+    value = with_model(settings, httpx.MockTransport(handler), **overrides)
+    assert all(p.input_cost_per_1k == p.output_cost_per_1k == 0 for p in value.model_profiles())
+    d = await run_diagnosis(api, inc)
+    assert d["llm"]["status"] == "model_unavailable" and d["llm"]["reason"] == reason
+    if reason == "budget_daily_requests":
+        # The first call is allowed; its truncated answer would retry, but the second call is refused.
+        assert calls == [1] and [a["status"] for a in d["llm"]["attempts"]] == ["truncated", "model_unavailable"]
+    else:
+        assert calls == []  # the estimate alone exceeds the cap
+    assert_rules_only(d)

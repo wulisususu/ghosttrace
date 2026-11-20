@@ -101,6 +101,9 @@ class Settings(BaseSettings):
     model_max_context_chars: int = Field(default=24_000, gt=1000)
     model_job_token_budget: int = Field(default=60_000, gt=0)
     model_daily_cost_budget_usd: float = Field(default=5.0, ge=0)
+    # Hard caps that hold even when a profile has no unit price (cost_per_1k = 0), rolling 24 h.
+    model_daily_token_budget: int = Field(default=400_000, gt=0)
+    model_daily_request_budget: int = Field(default=200, gt=0)
     model_send_external: bool = True
     # JSON list of extra model profiles (see ModelProfile)
     model_profiles_json: str = ""
