@@ -208,7 +208,7 @@
     - _Requirements: 2.1, 2.8, 2.9_
 
   - [x] 5.5 依 5.3 的 FAIL 修正：驗證器以既有的 frame 映射規則（`runtime_path_candidates` + `resolve_authorized_file`）把模型引用的容器路徑轉成倉庫路徑，結果仍須在範圍內且檔案存在，映射記在 `validation.notes`；prompt `rca-v3` 要求照 `SOURCE` 的路徑寫（`7466a0c`，單元測試含範圍外、相鄰目錄、`..`、不存在檔案仍被拒；分支 CI 通過）
-  - [ ] 5.6 新一輪 5 次獨立 GT-F001 RCA 試驗（`rca-v3`）——NOT_RUN，需要 OWNER 授權新的故障注入
+  - [x] 5.6 新一輪 5 次獨立 GT-F001 RCA 試驗（`rca-v3`）——PASS 5/5（2026-11-20，`rca-v3-1..5.json`，OWNER 授權）：全部首次 `stop`、≤2261 tokens；模型都寫倉庫路徑，映射未在真機觸發（只有單元測試證據）；`lab_fault.py:56` 仍在 2 次被接受（轉 P0-03）；5 次還原都 verified + attested
   - [ ] 5.4 一次 PASS 試驗延續完整鏈路，停在 `awaiting_approval`
     - NOT_RUN：5 次試驗都已還原故障；延續需要新的 GT-F001 注入，TTL 1800 s 立即起算，所以等 OWNER 能在 TTL 內審批時再執行（`driver.py ai-prepare`）
     - 取 5.3 中一次 PASS 的 incident，以該 LLM 診斷觸發 LLM 補丁產生 → 真實驗證；狀態到 `awaiting_approval` 即停止並通知 OWNER

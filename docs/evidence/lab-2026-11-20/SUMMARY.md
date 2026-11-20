@@ -44,9 +44,31 @@ least one accepted LLM hypothesis at `src/support_target/order_api/repository.py
   checks evidence ids, scope, line existence and category, not whether the location is the root cause.
 - Every trial restored the lab (`restored`, restore verified and attested); the runner stayed active.
 
+## Second batch after the path fix (prompt `rca-v3`, host at `3abb8f7` / driver `ba39e5d`): 5 / 5 PASS
+
+Owner-authorised re-run after trial 4's failure. Deployed api + worker only (runner not restarted, no
+other host configuration changed); reasoning flag off.
+
+| Trial | Result | finish_reason | prompt / completion / reasoning | LLM hypotheses (accepted?) | Path mapped? | Restore |
+|---|---|---|---|---|---|---|
+| `rca-v3-1.json` | PASS | stop | 3040 / 2261 / 1126 | repository.py:79 ✓ ×2, lab_fault.py:56 ✓ | no | restored, verified, attested |
+| `rca-v3-2.json` | PASS | stop | 3019 / 1777 / 680 | repository.py:79 ✓, :79 ✗ (category `deployment.configuration_drift` contradicts rules), :65 ✓ | no | restored, verified, attested |
+| `rca-v3-3.json` | PASS | stop | 3032 / 1775 / 814 | repository.py:79 ✓ ×2, lab_fault.py:56 ✗ (category `fault_injection` contradicts rules) | no | restored, verified, attested |
+| `rca-v3-4.json` | PASS | stop | 3024 / 1827 / 833 | repository.py:79 ✓, :68 ✓, lab_fault.py:56 ✓ | no | restored, verified, attested |
+| `rca-v3-5.json` | PASS | stop | 3028 / 1476 / 472 | repository.py:79 ✓ ×3 | no | restored, verified, attested |
+
+- All five answers complete on the first attempt; the largest used 2261 of 4000 completion tokens.
+- In this batch the model always wrote repository paths, so the new validator mapping never ran
+  (`notes` empty in all five). The improvement over the first batch comes from the `rca-v3` prompt rule;
+  the mapping is proven only by unit tests. Five trials are too few to say the container-path failure
+  (1 in the first 5) is gone.
+- `lab_fault.py:56` (GT-F003 fault middleware, not the GT-F001 root cause) was accepted in trials 1 and 4
+  and rejected on category in trial 3: the "accepted is not correct" gap remains (P0-03).
+
 ## Model usage (rolling 24 h on the host, all purpose `rca`)
 
-7 requests, 21 030 prompt + 10 228 completion tokens. At the DeepSeek peak list price
+Both batches and the probes: 12 requests, 36 173 prompt + 19 344 completion tokens, about **$0.03** at the
+peak list price. The first batch and the probes alone: 7 requests, 21 030 prompt + 10 228 completion tokens. At the DeepSeek peak list price
 ($0.30 / 1M input cache-miss, $1.20 / 1M output) that is about **$0.02**. `llm_usage.cost_usd` is 0 because
 the default profile has no unit price; the new hard caps (400 000 tokens, 200 requests per 24 h) applied.
 

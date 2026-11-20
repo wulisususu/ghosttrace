@@ -81,13 +81,16 @@ this section summarises the gaps (state of 2026-11-12).
   attempt (1384–1878 of 4000 tokens). Trial 4 failed because the model cited
   the container path (`/app/src/...`), which the validator refused (since
   `7466a0c` on the branch such paths are mapped to the repository path with the
-  frame-mapping rule; not yet re-run on the lab host). This is one
+  frame-mapping rule). A second batch of 5 real trials with prompt `rca-v3`
+  passed 5/5, but the model wrote repository paths each time, so the mapping
+  itself has only unit-test evidence. This is one
   fault, one model and five trials; not a reliability figure. Not isolated:
   whether the prompt or the context change removed the token exhaustion.
 - Accepted is not correct: the validator checks evidence ids, allowed paths,
   line existence and category consistency. In one trial it accepted an extra
   hypothesis at the GT-F003 fault middleware (`lab_fault.py`), which is in
-  scope and in the stack but not the root cause. Rules stay authoritative.
+  scope and in the stack but not the root cause; this happened in 3 of 10
+  trials. Rules stay authoritative.
 - Model spend: the default profile has no unit price, so `llm_usage.cost_usd`
   is 0 and the daily USD budget never fires for it. Hard rolling-24 h caps on
   tokens (`MODEL_DAILY_TOKEN_BUDGET`) and requests
