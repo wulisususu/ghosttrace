@@ -97,6 +97,8 @@ async def fuse_llm(session: AsyncSession, incident: Incident, diagnosis: Diagnos
     for record, variant in zip(run.attempts, variants, strict=False):
         record["context_variant"] = variant
     meta = _summary(run)
+    profile = llm_provider().profile_for("rca")
+    meta["rca_reasoning"] = profile.rca_reasoning if profile else None
     if run.status != "ok" or run.output is None:
         diagnosis.llm = meta  # rules diagnosis stays the result
         return

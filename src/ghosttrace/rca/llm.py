@@ -33,6 +33,30 @@ class BudgetExceeded(LLMUnavailable):
     pass
 
 
+def build_request_body(profile: ModelProfile, messages: Sequence[LLMMessage], *, purpose: str, max_tokens: int,
+                       response_format_json: bool) -> dict[str, object]:
+    """OpenAI-compatible request body.
+
+    Identical to the pre-fix body unless ``purpose == "rca"`` and the profile opts in
+    to a reasoning dialect with a non-default ``rca_reasoning``. Only the DeepSeek
+    thinking parameters are implemented; they are sent only when configured, and
+    the profile must be enabled only after the endpoint accepted them (task 5.2).
+    """
+
+    body: dict[str, object] = {
+        "model": profile.model, "messages": [{"role": m.role, "content": m.content} for m in messages],
+        "max_tokens": max_tokens, "temperature": 0,
+    }
+    if response_format_json:
+        body["response_format"] = {"type": "json_object"}
+    if purpose == "rca" and profile.reasoning_dialect == "deepseek_thinking":
+        if profile.rca_reasoning == "disabled":
+            body["thinking"] = {"type": "disabled"}
+        elif profile.rca_reasoning == "low":
+            body["reasoning_effort"] = "low"
+    return body
+
+
 def _reasoning_usage(usage: object, message: object) -> tuple[int | None, bool]:
     """Reasoning token count (if reported as an int) and whether reasoning text came back.
 
@@ -59,6 +83,11 @@ class OpenAICompatibleProvider:
                     continue
                 return profile
         return None
+
+    def profile_for(self, purpose: str) -> ModelProfile | None:
+        """The profile ``complete()`` would use for ``purpose`` (no secrets are read from it here)."""
+
+        return self._profile(purpose)
 
     def available(self, purpose: str) -> bool:
         return self.settings.model_provider != "none" and self._profile(purpose) is not None
@@ -104,12 +133,8 @@ class OpenAICompatibleProvider:
             raise LLMUnavailable("model_unavailable: no model profile configured for " + purpose, reason="no_profile")
         estimate = sum(len(m.content) for m in messages) // 3 + max_tokens
         await self._check_budget(job_id, estimate)
-        body: dict[str, object] = {
-            "model": profile.model, "messages": [{"role": m.role, "content": m.content} for m in messages],
-            "max_tokens": max_tokens, "temperature": 0,
-        }
-        if response_format_json:
-            body["response_format"] = {"type": "json_object"}
+        body = build_request_body(profile, messages, purpose=purpose, max_tokens=max_tokens,
+                                  response_format_json=response_format_json)
         headers = {"Authorization": f"Bearer {profile.api_key}"} if profile.api_key else {}
         url = profile.base_url.rstrip("/") + "/chat/completions"
         attempts = self.settings.model_max_retries + 1

@@ -398,3 +398,39 @@ async def test_daily_caps_hold_without_unit_prices(api, session, lab_db, tmp_pat
     else:
         assert calls == []  # the estimate alone exceeds the cap
     assert_rules_only(d)
+
+
+# Task 3.6: reasoning control is opt-in; an endpoint that refuses it is reported, never silently retried without it.
+
+
+async def test_rca_reasoning_disabled_is_sent_only_when_configured(api, session, lab_db, tmp_path, monkeypatch,
+                                                                   settings) -> None:
+    bodies: list[dict] = []  # type: ignore[type-arg]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return raw_completion(valid_answer(bodies[-1]["messages"][1]["content"]))
+
+    inc, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
+    with_model(settings, httpx.MockTransport(handler), model_reasoning_dialect="deepseek_thinking",
+               model_rca_reasoning="disabled")
+    d = await run_diagnosis(api, inc)
+    assert bodies[0]["thinking"] == {"type": "disabled"} and d["llm"]["status"] == "ok"
+    assert d["llm"]["rca_reasoning"] == "disabled"
+
+
+async def test_endpoint_rejecting_reasoning_parameter_is_not_retried_without_it(api, session, lab_db, tmp_path,
+                                                                                monkeypatch, settings) -> None:
+    bodies: list[dict] = []  # type: ignore[type-arg]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(400, json={"error": {"message": "unknown parameter: thinking"}})
+
+    inc, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
+    with_model(settings, httpx.MockTransport(handler), model_reasoning_dialect="deepseek_thinking",
+               model_rca_reasoning="disabled")
+    d = await run_diagnosis(api, inc)
+    assert len(bodies) == 1 and "thinking" in bodies[0]
+    assert d["llm"]["status"] == "model_unavailable" and d["llm"]["reason"] == "http_rejected"
+    assert_rules_only(d)

@@ -20,7 +20,7 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -36,6 +36,9 @@ ALL_ROLES = (ROLE_VIEWER, ROLE_OPERATOR, ROLE_APPROVER, ROLE_ADMIN, ROLE_INGEST)
 
 
 _ACTOR_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$")
+
+ReasoningDialect = Literal["none", "deepseek_thinking"]
+RcaReasoning = Literal["provider_default", "disabled", "low"]
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,21 @@ class ModelProfile:
     purposes: frozenset[str]
     input_cost_per_1k: float = 0.0
     output_cost_per_1k: float = 0.0
+    # Opt-in reasoning control for purpose="rca" only (llm-rca-empty-output-fix). Off by default;
+    # enable only after the endpoint was shown to accept the parameter (spec task 5.2).
+    reasoning_dialect: ReasoningDialect = "none"
+    rca_reasoning: RcaReasoning = "provider_default"
+
+
+ReasoningDialectValues = ("none", "deepseek_thinking")
+RcaReasoningValues = ("provider_default", "disabled", "low")
+
+
+def _choice(value: object, allowed: tuple[str, ...], key: str) -> str:
+    text = str(value)
+    if text not in allowed:
+        raise ValueError(f"MODEL_PROFILES_JSON: {key} must be one of {', '.join(allowed)}")
+    return text
 
 
 class Settings(BaseSettings):
@@ -105,6 +123,9 @@ class Settings(BaseSettings):
     model_daily_token_budget: int = Field(default=400_000, gt=0)
     model_daily_request_budget: int = Field(default=200, gt=0)
     model_send_external: bool = True
+    # Reasoning control for the default profile's RCA calls; default off (see ModelProfile).
+    model_reasoning_dialect: ReasoningDialect = "none"
+    model_rca_reasoning: RcaReasoning = "provider_default"
     # JSON list of extra model profiles (see ModelProfile)
     model_profiles_json: str = ""
 
@@ -240,6 +261,8 @@ class Settings(BaseSettings):
                     model=self.model_name,
                     api_key=self.model_api_key.get_secret_value() if self.model_api_key else "",
                     purposes=frozenset({"rca", "patch", "agent"}),
+                    reasoning_dialect=self.model_reasoning_dialect,
+                    rca_reasoning=self.model_rca_reasoning,
                 )
             )
         if self.model_profiles_json.strip():
@@ -253,6 +276,10 @@ class Settings(BaseSettings):
                         purposes=frozenset(item.get("purposes", ["rca", "patch"])),
                         input_cost_per_1k=float(item.get("input_cost_per_1k", 0.0)),
                         output_cost_per_1k=float(item.get("output_cost_per_1k", 0.0)),
+                        reasoning_dialect=cast(ReasoningDialect, _choice(
+                            item.get("reasoning_dialect", "none"), ReasoningDialectValues, "reasoning_dialect")),
+                        rca_reasoning=cast(RcaReasoning, _choice(
+                            item.get("rca_reasoning", "provider_default"), RcaReasoningValues, "rca_reasoning")),
                     )
                 )
         return profiles
