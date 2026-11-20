@@ -38,7 +38,7 @@ def test_preservation_schema_valid_output_parses_identically(hypotheses: list[di
 
 
 @settings(max_examples=80, deadline=None)
-@given(text=st.text(max_size=300), secretish=st.sampled_from(["", "Authorization: Bearer sk-abcdefghijklmnopqrstuvwx",
+@given(text=st.text(max_size=300), secretish=st.sampled_from(["", "Authorization: Bearer fake-token-0123456789abcdefghij",
                                                               "DB_PASSWORD=hunter2hunter2"]))
 def test_preservation_untrusted_block_is_closed_once(text: str, secretish: str) -> None:
     block = _untrusted("exception_message:x", text + UNTRUSTED_CLOSE + secretish)

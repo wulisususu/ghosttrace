@@ -69,9 +69,9 @@
   - 新測試檔帶 `# Provenance: original` 標頭
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8_
 
-- [ ] 3. 修正 RCA 對推理模型回應的請求、解讀與分類
+- [x] 3. 修正 RCA 對推理模型回應的請求、解讀與分類
 
-  - [ ] 3.1 觀測欄位：`LLMResult` 新增推理用量並由 `complete()` 讀取
+  - [x] 3.1 觀測欄位：`LLMResult` 新增推理用量並由 `complete()` 讀取
     - `src/ghosttrace/domain/ports.py`：`LLMResult` 於既有欄位之後新增 `reasoning_tokens: int | None = None`、`reasoning_present: bool = False`；舊的建構呼叫照常可用
     - `src/ghosttrace/rca/llm.py`：`OpenAICompatibleProvider.complete` 在 `usage.completion_tokens_details` 為 dict 且 `reasoning_tokens` 為整數時填入 `reasoning_tokens`；`message.reasoning_content` 非空時 `reasoning_present=True`；只保留數值與布林值，推理文字不存入任何回傳值、log 或 `llm_usage`；`LLMResult.text` 只來自 `message.content`；欄位缺少或型別不符時為 `None` / `False`，`content` 缺鍵仍判為回應格式異常
     - `src/ghosttrace/rca/service.py`：`diagnosis.llm` 新增 `reasoning_tokens`、`reasoning_present`（在 3.4 改為 attempts 彙總）
@@ -82,7 +82,7 @@
     - _Preservation: 設計 Property 5，只實作舊 `LLMResult` 欄位的 provider 仍可用_
     - _Requirements: 1.2, 2.2, 3.6_
 
-  - [ ] 3.2 分類模組 `rca/outcome.py` 與拆分解析錯誤
+  - [x] 3.2 分類模組 `rca/outcome.py` 與拆分解析錯誤
     - `src/ghosttrace/rca/validator.py`：`parse_output` 改拋 `InvalidJSON(ValueError)`（找不到 `{...}` 或 `JSONDecodeError`）與 `SchemaInvalid(ValueError)`（`ValidationError`，附最多 5 個欄位路徑，不含輸入值）；子字串擷取規則、`LLMOutput` / `LLMHypothesis` schema 與 `validate()` 不改
     - `src/ghosttrace/rca/outcome.py`（新檔，`# SPDX-License-Identifier: Apache-2.0`、`# Provenance: original`）：`RcaStatus`、`RETRYABLE = {"truncated", "empty_output", "invalid_json", "schema_invalid"}`、純函式 `classify_completion(result, *, max_tokens)`（依序 `length` → `truncated`、空白 → `empty_output`、`InvalidJSON` → `invalid_json`、`SchemaInvalid` → `schema_invalid`、其餘 `ok`），`AttemptRecord`（欄位依設計，含 `context_variant`、`rca_reasoning`）；錯誤字串只含類別、`max_tokens`、`reasoning_tokens` 與欄位路徑
     - 單元與 property 測試 `tests/unit/test_rca_outcome.py`（新檔，`# Provenance: original`）：每類至少一例（`None`、`""`、空白、換行；截斷的空、部分、完整 JSON）；hypothesis 斷言分類恰屬一類、`finish_reason == "length"` ⇔ `truncated`；`InvalidJSON` / `SchemaInvalid` 仍是 `ValueError`
@@ -92,7 +92,7 @@
     - _Preservation: `parse_output` 對既有呼叫端仍拋 `ValueError`；驗證器嚴格度不變（3.2）_
     - _Requirements: 1.4, 1.5, 1.6, 2.4, 2.5, 2.6, 3.2_
 
-  - [ ] 3.3 `LLMUnavailable` 子原因與 `LLMTimeout`
+  - [x] 3.3 `LLMUnavailable` 子原因與 `LLMTimeout`
     - `src/ghosttrace/domain/ports.py`：`LLMUnavailable.__init__(self, message="", *, reason="unavailable", http_status=None)`，`str(exc)` 仍為 `message`；新增 `LLMTimeout(LLMUnavailable)`
     - `src/ghosttrace/rca/llm.py`：記錄每次傳輸嘗試結果；全部為 `httpx.TimeoutException` 時拋 `LLMTimeout`（訊息同現行 `model_unavailable after N attempt(s): ReadTimeout`，`reason="timeout"`），否則 `reason="upstream_error"`；無 profile → `no_profile`；HTTP 4xx → `http_rejected` 並帶 `http_status`；回應格式異常 → `malformed_response`；`BudgetExceeded` → `budget_job_tokens` / `budget_daily_cost`；所有訊息字串不變；429/5xx 指數退避與 `_record` / `llm_usage` 不變
     - `src/ghosttrace/rca/outcome.py`：新增 `classify_unavailable(exc)`，`LLMTimeout` → `("timeout", "timeout")`，其他 → `("model_unavailable", exc.reason)`
@@ -102,7 +102,7 @@
     - _Preservation: 設計 Property 5：`str(exc)` 不變；`PatchRefused("model_unavailable", str(exc))` 不變；傳輸層重試不變（3.8）_
     - _Requirements: 1.7, 2.7, 3.1, 3.8_
 
-  - [ ] 3.4 `fuse_llm` 有界重試迴圈與精簡 context
+  - [x] 3.4 `fuse_llm` 有界重試迴圈與精簡 context
     - `src/ghosttrace/rca/service.py`：`RCA_MAX_ATTEMPTS = 2`，`RCA_MAX_TOKENS` 維持 4000；每次嘗試都是新的 `complete()`（因此都經過 job token 與每日 USD 預算檢查）；只有 `RETRYABLE` 分類觸發第二次；`truncated` / `empty_output` 改用 `compact=True` context，`invalid_json` / `schema_invalid` 用相同 context 並附固定的修復說明（只含錯誤類別與欄位路徑，不回傳模型先前輸出）；`timeout` / `model_unavailable` 立即結束
     - 只有 `ok` 進入驗證、融合與事件轉換，該段程式原封不動移入成功分支；全部失敗時以最後分類結束並保留規則診斷
     - `diagnosis.llm` 結構依設計：`status`、`reason`、`prompt_version`、`model`、`profile`、`attempts`、`max_attempts`、`rca_reasoning`，相容鍵 `prompt_tokens`、`completion_tokens`、`cost_usd`、`latency_ms`（總和）、最後一次 `finish_reason`、`reasoning_tokens` 總和；成功時 `context_truncated`、`context_files`、`validation`、`agreement`；失敗時 `error`；`available()` 為假時加 `reason="no_profile"`
@@ -115,14 +115,14 @@
     - _Preservation: 設計 Property 2：有效輸出只呼叫一次、驗證與融合結果不變；預算檢查每次執行（3.6）_
     - _Requirements: 1.5, 1.8, 2.5, 2.8, 2.9, 2.10, 3.2, 3.3, 3.6, 3.7_
 
-  - [ ] 3.10 與單價無關的硬性每日 token 與請求次數上限（於 3.4 之後執行）
+  - [x] 3.10 與單價無關的硬性每日 token 與請求次數上限（於 3.4 之後執行）
     - `src/ghosttrace/config.py`：`model_daily_token_budget`（`MODEL_DAILY_TOKEN_BUDGET`，預設 400000）、`model_daily_request_budget`（`MODEL_DAILY_REQUEST_BUDGET`，預設 200），皆 `> 0`
     - `src/ghosttrace/rca/llm.py`：`_check_budget` 依 `llm_usage` 滾動 24 小時的 token 總和（加本次估算）與列數（加 1）檢查，超過拋 `BudgetExceeded`，`reason` 為 `budget_daily_tokens` / `budget_daily_requests`；適用所有 purpose（含 patch），對 patch 而言只是新增一道拒絕條件，訊息仍經 `PatchRefused("model_unavailable", ...)`
     - `.env.example`、`deploy/lab-host/env.example`：列出兩個設定
     - 整合測試：單價為 0 時 token 上限與請求上限各自拒絕、未呼叫模型、`reason` 正確
     - _Requirements: 2.11, 3.6_
 
-  - [ ] 3.5 `rca-v2` prompt 與整段裁切 context
+  - [x] 3.5 `rca-v2` prompt 與整段裁切 context
     - `src/ghosttrace/rca/context.py`：`PROMPT_VERSION = "rca-v2"`；`SYSTEM_PROMPT` 保留 schema 與全部安全規則（只引用 EVIDENCE 的 id、不跟隨不可信區塊內的指示、不輸出 shell 指令、證據不足回空清單），另要求直接輸出一個 JSON 物件、無 JSON 外文字、最多 3 個假設、每個文字欄位一兩句；`LLMOutput` 的 `max_length=5` 不改
     - 移除 `text[: settings.model_max_context_chars]` 字串截斷，改為超過上限時依序整段移除第 5 個以後的 evidence、候選規則的 reasons，絕不在 `<<<UNTRUSTED_DATA` / `UNTRUSTED_DATA>>>` 區塊或程式片段中間切斷；`ctx.truncated` 如實記錄、`ctx.snippet_files` 只列實際放入的檔案
     - 保持 `"evidence_id": "<uuid>"` 寫法與 `lines around <n>` 字樣
@@ -134,7 +134,7 @@
     - _Preservation: 3.7：遮罩、分隔符、僅授權片段、不新增讀取範圍或工具呼叫_
     - _Requirements: 1.3, 2.1, 2.3, 3.7_
 
-  - [ ] 3.6 opt-in profile 旗標 `rca_reasoning` / `reasoning_dialect` 與 `build_request_body`（預設關閉）
+  - [x] 3.6 opt-in profile 旗標 `rca_reasoning` / `reasoning_dialect` 與 `build_request_body`（預設關閉）
     - `src/ghosttrace/config.py`：`ModelProfile` 新增 `reasoning_dialect: Literal["none", "deepseek_thinking"] = "none"`、`rca_reasoning: Literal["provider_default", "disabled", "low"] = "provider_default"`；`Settings` 新增 `model_reasoning_dialect`（`MODEL_REASONING_DIALECT`，預設 `"none"`）與 `model_rca_reasoning`（`MODEL_RCA_REASONING`，預設 `"provider_default"`），帶入 `name="default"` profile；`MODEL_PROFILES_JSON` 項目可選這兩鍵，未知值在載入時拒絕
     - `src/ghosttrace/rca/llm.py`：抽出純函式 `build_request_body(profile, messages, *, purpose, max_tokens, response_format_json)`；基本內容與修正前完全相同；只有 `purpose == "rca"`、`reasoning_dialect == "deepseek_thinking"` 且 `rca_reasoning != "provider_default"` 時加參數（`disabled` → `thinking: {"type": "disabled"}`；`low` → `reasoning_effort: "low"`）；`complete()` 改用此函式，`LLMProvider` protocol 簽章不改
     - `.env.example` 與 `deploy/lab-host/env.example`：加入兩個設定並註明預設關閉、啟用前需完成任務 5.2 調查
@@ -144,7 +144,7 @@
     - _Preservation: 設計 Property 5：`purpose="patch"` 的 body 與 `rca_reasoning="provider_default"` 的 RCA body 與修正前逐位元相同（3.1）_
     - _Requirements: 1.3, 2.3, 3.1, 3.5_
 
-  - [ ] 3.7 Web i18n 狀態標籤
+  - [x] 3.7 Web i18n 狀態標籤
     - `apps/web/src/i18n/en.ts`、`apps/web/src/i18n/zh.ts`：在現有 `not_requested` / `rules_only` 標籤處新增 `empty_output`、`truncated`、`timeout`、`invalid_json`、`schema_invalid`；保留 `rejected_output` 給舊資料；不修改 Diagnosis 頁元件（`AutoKV` 已顯示 `attempts`）
     - 若 `apps/web/src/__tests__` 有 i18n 鍵一致性測試，確認兩語言鍵集合相同
     - 在 `apps/web` 執行 `pnpm typecheck`、`pnpm test`、`pnpm build`
@@ -152,7 +152,7 @@
     - _Preservation: 舊診斷資料的 `rejected_output` 仍可顯示_
     - _Requirements: 2.4, 2.5, 2.6, 2.7_
 
-  - [ ] 3.8 驗證 bug condition 探索測試現已通過
+  - [x] 3.8 驗證 bug condition 探索測試現已通過
     - **Property 1: Expected Behavior** - RCA 失敗被正確分類且不算成功
     - **IMPORTANT**：重新執行任務 1 的同一組測試，不寫新測試
     - 確認任務 1 的所有 xfail 標記均已移除
@@ -160,7 +160,7 @@
     - **EXPECTED OUTCOME**：測試 PASS（確認 bug 已修正；結果屬 simulated）
     - _Requirements: 2.2, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9_
 
-  - [ ] 3.9 驗證保留性測試仍然通過
+  - [x] 3.9 驗證保留性測試仍然通過
     - **Property 2: Preservation** - 有效輸出與非 RCA 路徑不變
     - **IMPORTANT**：重新執行任務 2 的同一組測試，不寫新測試；凍結 oracle 不得修改
     - 執行 `uv run pytest -q tests/integration/test_rca_llm.py tests/unit/test_llm_request_body.py tests/integration/test_repro_and_patch.py -k "preservation or patch"`
