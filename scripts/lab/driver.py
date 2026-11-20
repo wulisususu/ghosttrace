@@ -364,6 +364,7 @@ def rca_trial(r: Run) -> None:
                error=llm.get("error"), generated_by=diag.get("generated_by"), agreement=llm.get("agreement"),
                llm_hypotheses=[{"accepted": (h.get("validation") or {}).get("accepted"),
                                 "reasons": (h.get("validation") or {}).get("reasons"),
+                                "notes": (h.get("validation") or {}).get("notes"),
                                 "file": (h.get("code_location") or {}).get("file"),
                                 "line": (h.get("code_location") or {}).get("line")} for h in llm_h])
         verdict = "PASS" if llm.get("status") == "ok" and GT_F001_FILE in accepted_at else "FAIL"
