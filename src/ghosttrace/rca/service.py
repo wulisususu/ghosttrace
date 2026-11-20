@@ -107,8 +107,8 @@ async def fuse_llm(session: AsyncSession, incident: Incident, diagnosis: Diagnos
     output = run.output
     target = await session.get(Target, incident.target_id) if incident.target_id else None
     validations = [validate(h, ctx, target, diagnosis.category) for h in output.hypotheses]
-    meta["validation"] = [{"summary": v.hypothesis.summary[:200], "accepted": v.accepted, "reasons": v.reasons}
-                          for v in validations]
+    meta["validation"] = [{"summary": v.hypothesis.summary[:200], "accepted": v.accepted, "reasons": v.reasons,
+                           "notes": v.notes} for v in validations]
     accepted = [v for v in validations if v.accepted]
     rule_top = (diagnosis.hypotheses or [{}])[0].get("code_location") or {}
     hypotheses = list(diagnosis.hypotheses)
@@ -121,7 +121,7 @@ async def fuse_llm(session: AsyncSession, incident: Incident, diagnosis: Diagnos
             "contradicting_evidence_ids": h.contradicting_evidence_ids, "missing_evidence": h.missing_evidence,
             "recommended_next_action": h.recommended_action, "verification": [h.verification_method],
             "risk_level": h.risk_level, "source": "llm", "source_type": "llm_inference",
-            "validation": {"accepted": v.accepted, "reasons": v.reasons},
+            "validation": {"accepted": v.accepted, "reasons": v.reasons, "notes": v.notes},
         })
     diagnosis.hypotheses = hypotheses
     if accepted:

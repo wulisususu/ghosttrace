@@ -18,7 +18,11 @@ from pydantic import BaseModel, Field, ValidationError
 
 from ghosttrace.db.models import Target
 from ghosttrace.rca.context import RCAContext
-from ghosttrace.security.source_scope import path_in_scope, resolve_authorized_file
+from ghosttrace.security.source_scope import (
+    path_in_scope,
+    resolve_authorized_file,
+    runtime_path_candidates,
+)
 
 CATEGORY_FAMILIES = {
     "application.code_exception": {"application", "code", "bug", "code_exception", "application.code_exception"},
@@ -57,6 +61,7 @@ class ValidationResult:
     hypothesis: LLMHypothesis
     accepted: bool
     reasons: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)  # non-rejecting facts, e.g. a mapped runtime path
 
 
 class InvalidJSON(ValueError):
@@ -102,6 +107,7 @@ def _family(category: str) -> set[str]:
 def validate(hypothesis: LLMHypothesis, ctx: RCAContext, target: Target | None,
              rule_category: str | None) -> ValidationResult:
     reasons: list[str] = []
+    notes: list[str] = []
     cited = hypothesis.supporting_evidence_ids + hypothesis.contradicting_evidence_ids
     unknown = [e for e in cited if e not in ctx.evidence_ids]
     if unknown:
@@ -109,6 +115,14 @@ def validate(hypothesis: LLMHypothesis, ctx: RCAContext, target: Target | None,
     if not hypothesis.supporting_evidence_ids:
         reasons.append("no supporting evidence cited")
     loc = hypothesis.code_location
+    if loc.file and loc.file.startswith("/") and target is not None:
+        # A container path from a stack frame (e.g. /app/src/x.py): map it with the same deterministic
+        # rule the diagnosis engine uses for frames. The result must still be in scope and a real file.
+        mapped = next((rel for rel in runtime_path_candidates(loc.file, ctx.allowed_paths)
+                       if resolve_authorized_file(target.code_ref, rel, ctx.allowed_paths) is not None), None)
+        if mapped is not None:
+            notes.append(f"runtime path {loc.file[:200]} mapped to repository path {mapped}")
+            loc.file = mapped
     if loc.file:
         if target is None or not path_in_scope(loc.file, ctx.allowed_paths):
             reasons.append(f"code location {loc.file} is outside the target's allowed paths")
@@ -122,4 +136,4 @@ def validate(hypothesis: LLMHypothesis, ctx: RCAContext, target: Target | None,
         family = _family(hypothesis.category)
         if family and rule_category not in family:
             reasons.append(f"category '{hypothesis.category}' contradicts rule result '{rule_category}'")
-    return ValidationResult(hypothesis=hypothesis, accepted=not reasons, reasons=reasons)
+    return ValidationResult(hypothesis=hypothesis, accepted=not reasons, reasons=reasons, notes=notes)
