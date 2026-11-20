@@ -11,6 +11,8 @@ field paths only, never model output.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from ghosttrace.domain.ports import LLMResult, LLMTimeout, LLMUnavailable
@@ -18,6 +20,48 @@ from ghosttrace.rca.validator import InvalidJSON, LLMOutput, SchemaInvalid, pars
 
 RcaStatus = Literal["ok", "empty_output", "truncated", "timeout", "invalid_json", "schema_invalid", "model_unavailable"]
 RETRYABLE: frozenset[str] = frozenset({"truncated", "empty_output", "invalid_json", "schema_invalid"})
+# Model calls per RCA diagnosis (first attempt + one repair). A constant, never configurable upward.
+RCA_MAX_ATTEMPTS = 2
+
+AttemptCall = Callable[[int, "dict[str, Any] | None"], Awaitable[LLMResult]]
+
+
+@dataclass
+class RcaRun:
+    status: RcaStatus
+    attempts: list[dict[str, Any]] = field(default_factory=list)
+    output: LLMOutput | None = None
+    result: LLMResult | None = None  # last completed model response, if any
+    reason: str | None = None
+    error: str | None = None
+
+
+async def run_attempts(call: AttemptCall, *, max_tokens: int, max_attempts: int = RCA_MAX_ATTEMPTS) -> RcaRun:
+    """Bounded attempt loop: at most ``max_attempts`` calls; only RETRYABLE outcomes try again.
+
+    ``call(attempt, previous_record)`` performs one new model call (so the provider's
+    budget checks run every time) and may raise ``LLMUnavailable``.
+    """
+
+    attempts: list[dict[str, Any]] = []
+    previous: dict[str, Any] | None = None
+    last: LLMResult | None = None
+    for number in range(1, max(1, min(max_attempts, RCA_MAX_ATTEMPTS)) + 1):
+        try:
+            last = await call(number, previous)
+        except LLMUnavailable as exc:
+            status, reason = classify_unavailable(exc)
+            record = attempt_record(number, status, max_tokens=max_tokens, reason=reason, error=str(exc))
+            attempts.append(record)
+            return RcaRun(status, attempts, result=None, reason=reason, error=record["error"])
+        status, output, error = classify_completion(last, max_tokens=max_tokens)
+        record = attempt_record(number, status, max_tokens=max_tokens, result=last, error=error)
+        attempts.append(record)
+        if status == "ok":
+            return RcaRun("ok", attempts, output=output, result=last)
+        previous = record
+    assert previous is not None
+    return RcaRun(previous["status"], attempts, result=last, error=previous["error"])
 
 
 def classify_completion(result: LLMResult, *, max_tokens: int) -> tuple[RcaStatus, LLMOutput | None, str | None]:

@@ -21,8 +21,9 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from ghosttrace.config import Settings
-from ghosttrace.domain.ports import LLMMessage, LLMResult, LLMUnavailable
+from ghosttrace.domain.ports import LLMMessage, LLMResult, LLMTimeout, LLMUnavailable
 from ghosttrace.rca.llm import OpenAICompatibleProvider
+from ghosttrace.rca.outcome import RCA_MAX_ATTEMPTS, RETRYABLE, run_attempts
 
 # Temporary: removed as spec tasks 3.x make each case pass (strict, so none can linger).
 BUG_CONDITION = pytest.mark.xfail(strict=True, reason="llm-rca-empty-output-fix: bug condition (unfixed)")
@@ -49,12 +50,7 @@ def expected_calls(sequence: list[str], max_attempts: int) -> int:
 
 @settings(max_examples=60, deadline=None)
 @given(st.lists(st.sampled_from(STATUSES), min_size=1, max_size=4))
-@BUG_CONDITION
 def test_bug_condition_attempts_are_bounded(sequence: list[str]) -> None:
-    from ghosttrace.rca.outcome import RCA_MAX_ATTEMPTS, RETRYABLE, run_attempts
-
-    from ghosttrace.domain.ports import LLMTimeout
-
     assert set(RETRYABLE) == RETRYABLE_STATUSES
     calls: list[tuple[int, Any]] = []
     padded = sequence + [sequence[-1]] * RCA_MAX_ATTEMPTS

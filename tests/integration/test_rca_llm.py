@@ -109,7 +109,8 @@ async def test_model_timeouts_degrade_to_rules_only(api, session, lab_db, tmp_pa
     inc, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
     with_model(settings, httpx.MockTransport(handler))
     d = await run_diagnosis(api, inc)
-    assert d["llm"]["status"] == "model_unavailable" and d["generated_by"] == "rules_only"
+    # llm-rca-empty-output-fix: timeouts are their own class (was model_unavailable).
+    assert d["llm"]["status"] == "timeout" and d["generated_by"] == "rules_only"
     outcomes = [u.outcome for u in (await session.execute(select(LLMUsage))).scalars().all()]
     assert outcomes == ["timeout", "timeout"]  # 1 retry → 2 attempts, then rules-only
 
@@ -140,8 +141,6 @@ async def test_no_model_configured_is_explicit(api, session, lab_db, tmp_path, m
 # stands in for the model vendor only; every result here is simulated, not a real-model run.
 # Counterexamples observed on the unfixed code (35e9a3d) are listed in each test's docstring.
 
-# Temporary: removed step by step as spec tasks 3.x make each case pass (strict, so none can linger).
-BUG_CONDITION = pytest.mark.xfail(strict=True, reason="llm-rca-empty-output-fix: bug condition (unfixed)")
 
 
 def raw_completion(content: str | None, *, finish_reason: str | None = "stop", usage=(900, 120),  # type: ignore[no-untyped-def]
@@ -179,7 +178,6 @@ def assert_rules_only(d: dict) -> None:  # type: ignore[type-arg]
     assert d["llm"]["status"] != "ok"
 
 
-@BUG_CONDITION
 async def test_bug_condition_truncated_empty_is_truncated(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
     """Real RL-15 shape: finish_reason=length, empty content, all tokens spent on reasoning.
 
@@ -202,7 +200,6 @@ async def test_bug_condition_truncated_empty_is_truncated(api, session, lab_db, 
     assert_rules_only(d)
 
 
-@BUG_CONDITION
 async def test_bug_condition_truncated_parseable_is_not_success(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
     """finish_reason=length with content that happens to parse.
 
@@ -220,7 +217,6 @@ async def test_bug_condition_truncated_parseable_is_not_success(api, session, la
     assert_rules_only(d)
 
 
-@BUG_CONDITION
 async def test_bug_condition_whitespace_is_empty_output(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
     """JSON mode can replace non-JSON output with whitespace while finish_reason stays ``stop``.
 
@@ -234,7 +230,6 @@ async def test_bug_condition_whitespace_is_empty_output(api, session, lab_db, tm
     assert_rules_only(d)
 
 
-@BUG_CONDITION
 async def test_bug_condition_invalid_json(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
     """Unfixed: ``rejected_output`` ("no JSON object in model output")."""
     inc, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
@@ -245,7 +240,6 @@ async def test_bug_condition_invalid_json(api, session, lab_db, tmp_path, monkey
     assert_rules_only(d)
 
 
-@BUG_CONDITION
 async def test_bug_condition_schema_invalid(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
     """Unfixed: ``rejected_output`` ("does not match the hypothesis schema: ValidationError")."""
     bad = json.dumps({"hypotheses": [{"summary": "zq"}]})
@@ -257,7 +251,6 @@ async def test_bug_condition_schema_invalid(api, session, lab_db, tmp_path, monk
     assert_rules_only(d)
 
 
-@BUG_CONDITION
 async def test_bug_condition_timeouts_are_timeout(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
     """Unfixed: ``model_unavailable``, indistinguishable from "no profile" or HTTP 4xx."""
 
@@ -273,7 +266,6 @@ async def test_bug_condition_timeouts_are_timeout(api, session, lab_db, tmp_path
     assert_rules_only(d)
 
 
-@BUG_CONDITION
 async def test_bug_condition_budget_reason(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
     """Unfixed: ``model_unavailable`` without a machine-readable reason."""
     calls: list[int] = []
@@ -290,7 +282,6 @@ async def test_bug_condition_budget_reason(api, session, lab_db, tmp_path, monke
     assert_rules_only(d)
 
 
-@BUG_CONDITION
 async def test_bug_condition_retry_after_truncation_succeeds(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
     """First attempt truncated, second (compact context) valid.
 
@@ -317,7 +308,6 @@ async def test_bug_condition_retry_after_truncation_succeeds(api, session, lab_d
     assert llm_hypotheses(d) and llm_hypotheses(d)[0]["validation"]["accepted"] is True
 
 
-@BUG_CONDITION
 async def test_bug_condition_reasoning_observed_not_leaked(api, session, lab_db, tmp_path, monkeypatch, settings,
                                                          caplog) -> None:
     """Reasoning tokens are counted; reasoning text never reaches the diagnosis, llm_usage or logs.

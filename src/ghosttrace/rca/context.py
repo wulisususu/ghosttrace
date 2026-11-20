@@ -23,6 +23,9 @@ from ghosttrace.ingestion.redact import scrub_text
 from ghosttrace.security.source_scope import resolve_authorized_file
 
 SNIPPET_RADIUS = 20
+COMPACT_SNIPPET_RADIUS = 10
+COMPACT_CANDIDATES = 2
+COMPACT_MESSAGE_CHARS = 500
 UNTRUSTED_OPEN = "<<<UNTRUSTED_DATA"
 UNTRUSTED_CLOSE = "UNTRUSTED_DATA>>>"
 
@@ -54,8 +57,17 @@ def read_snippet(target: Target, rel_path: str, line: int, radius: int = SNIPPET
     return "\n".join(f"{n:5d}| {lines[n - 1]}" for n in range(start, end + 1))
 
 
-async def build_rca_context(session: AsyncSession, incident: Incident, diagnosis: Diagnosis) -> RCAContext:
+async def build_rca_context(session: AsyncSession, incident: Incident, diagnosis: Diagnosis, *,
+                            compact: bool = False) -> RCAContext:
+    """Full context, or ``compact`` for the retry after a truncated / empty answer.
+
+    Compact keeps the same evidence ids, redaction, delimiters and authorized
+    files; it drops evidence summaries, keeps two rule candidates, shortens
+    exception messages and the source snippet.
+    """
+
     settings = get_settings()
+    max_candidates, radius = (COMPACT_CANDIDATES, COMPACT_SNIPPET_RADIUS) if compact else (4, SNIPPET_RADIUS)
     target = await session.get(Target, incident.target_id) if incident.target_id else None
     ids = list(diagnosis.supporting_evidence_ids) + list(diagnosis.contradicting_evidence_ids)
     evidence = (await session.execute(select(Evidence).where(Evidence.id.in_(ids)))).scalars().all() if ids else []
@@ -65,7 +77,7 @@ async def build_rca_context(session: AsyncSession, incident: Incident, diagnosis
         f"WINDOW {diagnosis.window_start.isoformat()} .. {diagnosis.window_end.isoformat()}",
         "RULE CANDIDATES (deterministic):",
     ]
-    for cand in diagnosis.candidates[:4]:
+    for cand in diagnosis.candidates[:max_candidates]:
         parts.append(json.dumps({"rule_id": cand["rule_id"], "title": cand.get("title"),
                                  "support_level": cand["support_level"],
                                  "reasons": (cand.get("detail") or {}).get("reasons", []),
@@ -73,16 +85,18 @@ async def build_rca_context(session: AsyncSession, incident: Incident, diagnosis
     parts.append("EVIDENCE (cite these ids only):")
     for ev in evidence:
         event = events.get(ev.id)
-        summary = {k: v for k, v in (ev.summary or {}).items() if k != "exception_message"}
-        parts.append(json.dumps({"evidence_id": str(ev.id), "kind": event.type if event else ev.kind,
-                                 "claim": ev.claim, "summary": summary}, ensure_ascii=False, default=str)[:1500])
+        item: dict[str, object] = {"evidence_id": str(ev.id), "kind": event.type if event else ev.kind, "claim": ev.claim}
+        if not compact:
+            item["summary"] = {k: v for k, v in (ev.summary or {}).items() if k != "exception_message"}
+        parts.append(json.dumps(item, ensure_ascii=False, default=str)[:1500])
         if event is not None and (event.payload or {}).get("exception_message"):
-            parts.append(_untrusted(f"exception_message:{ev.id}", str(event.payload["exception_message"])))
+            message = str(event.payload["exception_message"])
+            parts.append(_untrusted(f"exception_message:{ev.id}", message[:COMPACT_MESSAGE_CHARS] if compact else message))
     snippet_files: list[str] = []
     if target is not None and diagnosis.hypotheses:
         loc = diagnosis.hypotheses[0].get("code_location") or {}
         if loc.get("authorized") and loc.get("file") and loc.get("line"):
-            snippet = read_snippet(target, loc["file"], int(loc["line"]))
+            snippet = read_snippet(target, loc["file"], int(loc["line"]), radius)
             if snippet:
                 snippet_files.append(loc["file"])
                 parts.append(f"SOURCE {loc['file']} (authorized, lines around {loc['line']}):")
