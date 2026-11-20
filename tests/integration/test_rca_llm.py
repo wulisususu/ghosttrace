@@ -339,3 +339,44 @@ async def test_bug_condition_reasoning_observed_not_leaked(api, session, lab_db,
     assert sentinel not in json.dumps(d) and sentinel not in caplog.text
     for row in (await session.execute(select(LLMUsage))).scalars().all():
         assert sentinel not in repr({c.name: getattr(row, c.name) for c in row.__table__.columns})
+
+
+# Preservation (spec task 2): behaviour observed on the unfixed code that must not change.
+
+
+async def test_preservation_valid_output_single_call(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    prompts: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        prompts.append(json.loads(request.content)["messages"][1]["content"])
+        return raw_completion(valid_answer(prompts[-1]))
+
+    inc, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
+    with_model(settings, httpx.MockTransport(handler))
+    d = await run_diagnosis(api, inc)
+    assert len(prompts) == 1
+    assert d["llm"]["status"] == "ok" and d["generated_by"] == "rules_and_llm"
+    assert d["llm"]["agreement"] == "agrees_with_rules"
+    assert [v["accepted"] for v in d["llm"]["validation"]] == [True]
+    assert prompts[0].count("<<<UNTRUSTED_DATA") == prompts[0].count("UNTRUSTED_DATA>>>") >= 1
+    assert re.search(r'"evidence_id": "[0-9a-f-]{36}"', prompts[0]) and "lines around" in prompts[0]
+    for key in ("model", "profile", "prompt_version", "prompt_tokens", "completion_tokens", "latency_ms", "cost_usd",
+                "context_truncated", "context_files", "finish_reason", "validation"):
+        assert key in d["llm"], key
+
+
+async def test_preservation_not_requested_calls_no_model(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    calls: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return completion({"hypotheses": []})
+
+    inc, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
+    with_model(settings, httpx.MockTransport(handler))
+    r = await api.post(f"/api/v1/incidents/{inc['id']}/diagnoses", json={"use_llm": False},
+                       headers={**AUTH["operator"], "Idempotency-Key": f"rca-off-{inc['id'][:12]}"})
+    assert (await drain())[0]["status"] == "succeeded"
+    job = (await api.get(f"/api/v1/jobs/{r.json()['job_id']}", headers=AUTH["viewer"])).json()
+    d = (await api.get(f"/api/v1/diagnoses/{job['result']['diagnosis_id']}", headers=AUTH["viewer"])).json()
+    assert d["llm"] == {"status": "not_requested"} and calls == []
