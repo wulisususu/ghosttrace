@@ -23,7 +23,7 @@ from ghosttrace.domain.ports import LLMMessage, LLMResult
 from ghosttrace.rca.context import PROMPT_VERSION, SYSTEM_PROMPT, RCAContext, build_rca_context
 from ghosttrace.rca.llm import llm_provider
 from ghosttrace.rca.outcome import RCA_MAX_ATTEMPTS, RcaRun, run_attempts
-from ghosttrace.rca.validator import validate
+from ghosttrace.rca.validator import same_place, validate
 
 # Reasoning models (e.g. deepseek-flash) spend completion tokens before any visible output;
 # 1200 left the answer empty with finish_reason=length on the first real lab run.
@@ -125,7 +125,7 @@ async def fuse_llm(session: AsyncSession, incident: Incident, diagnosis: Diagnos
         })
     diagnosis.hypotheses = hypotheses
     if accepted:
-        agrees = any(v.hypothesis.code_location.file == rule_top.get("file") for v in accepted)
+        agrees = any(same_place(v.hypothesis.code_location, rule_top, target) for v in accepted)
         if diagnosis.assessment in ("supported", "partial"):
             diagnosis.generated_by = "rules_and_llm"
             meta["agreement"] = "agrees_with_rules" if agrees else "different_location"

@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from ghosttrace.db.models import Target
-from ghosttrace.rca.context import RCAContext
+from ghosttrace.rca.context import FailureFrame, RCAContext
 from ghosttrace.rca.validator import LLMCodeLocation, LLMHypothesis, validate
 
 ALLOWED = ["src/support_target/order_api"]
@@ -25,13 +25,19 @@ EVIDENCE = "e1"
 def target(tmp_path: Path) -> Target:
     src = tmp_path / "src" / "support_target" / "order_api"
     src.mkdir(parents=True)
-    (src / "repository.py").write_text("\n".join(f"line {n}" for n in range(1, 101)), encoding="utf-8")
+    # Valid Python: one function spanning lines 1-100, so the failing frame at line 79 is inside it.
+    body = "\n".join(f"    v{n} = {n}" for n in range(2, 101))
+    (src / "repository.py").write_text("def build_order_view():\n" + body + "\n", encoding="utf-8")
     (tmp_path / "secrets.py").write_text("x = 1\n", encoding="utf-8")
     return Target(name="t", code_ref=str(tmp_path), allowed_paths=ALLOWED)
 
 
 def ctx() -> RCAContext:
-    return RCAContext(incident_id="i", allowed_paths=ALLOWED, evidence_ids={EVIDENCE}, window=("a", "b"), text="")
+    # The recorded failing stack: repository.py:79 (the causal check needs the location on this path).
+    frame = FailureFrame(file="src/support_target/order_api/repository.py", line=79, function="build_order_view",
+                         evidence_id=EVIDENCE)
+    return RCAContext(incident_id="i", allowed_paths=ALLOWED, evidence_ids={EVIDENCE}, window=("a", "b"), text="",
+                      failure_evidence_ids={EVIDENCE}, failure_frames=[frame])
 
 
 def hyp(file: str, line: int = 79) -> LLMHypothesis:
@@ -62,4 +68,4 @@ def test_mapped_path_still_checks_line(target: Target) -> None:
 
 def test_relative_paths_unchanged(target: Target) -> None:
     v = validate(hyp("src/support_target/order_api/repository.py"), ctx(), target, "application.code_exception")
-    assert v.accepted and v.notes == []
+    assert v.accepted and not any("mapped to repository path" in n for n in v.notes)
