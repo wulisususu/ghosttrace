@@ -10,8 +10,22 @@ import { PageTitle, hasRole, useRoles } from "../components/Layout";
 import {
   AutoKV, Badge, Card, ConfirmButton, EmptyState, JsonBlock, KeyValue, Mono, QueryState, SourceTag, StatusBadge, Table,
 } from "../components/ui";
-import { useI18n } from "../i18n";
+import { type I18n, useI18n } from "../i18n";
 import { ms, shortId, timestamp } from "../lib/format";
+
+
+type DiagnosisBasis = { source?: string; hypothesis_id?: string | null; frame_role?: string | null };
+type Translate = I18n["t"];
+
+/** Which diagnosis the patch was generated from (rules, or a causally validated LLM hypothesis). */
+export function basisLabel(basis: DiagnosisBasis | undefined, t: Translate): string {
+  if (!basis?.source) return t("patches.basisNone");
+  if (basis.source === "llm") {
+    const role = basis.frame_role === "direct caller" ? t("patches.roleCaller") : t("patches.roleRaising");
+    return t("patches.basisLlm", { id: basis.hypothesis_id ?? "?", role });
+  }
+  return t("patches.basisRules", { id: basis.hypothesis_id ?? "—" });
+}
 
 function riskTone(level: string) {
   return level === "none" ? "done" : level === "blocked" || level === "critical" || level === "high" ? "hot" : "progress";
@@ -154,7 +168,9 @@ export function PatchReviewPage() {
                 {findings.length > 0 && <div className="mt-2"><JsonBlock value={findings} /></div>}
               </Card>
               <Card index="04" title={t("patches.provenance")}>
-                <KeyValue rows={[[t("patches.generatedBy"), status(String(p.model_provenance.generated_by ?? ""))], [t("patches.prompt"), p.prompt_version],
+                <KeyValue rows={[[t("patches.generatedBy"), status(String(p.model_provenance.generated_by ?? ""))],
+                  [t("patches.basis"), basisLabel(p.model_provenance.diagnosis_basis as DiagnosisBasis | undefined, t)],
+                  [t("patches.prompt"), p.prompt_version],
                   [t("patches.rationale"), p.rationale ?? "—"], [t("patches.attempts"), String(((p.model_provenance.attempts as unknown[]) ?? []).length || 1)]]} />
               </Card>
               <Card variant="ink">

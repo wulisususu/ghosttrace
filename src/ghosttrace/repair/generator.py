@@ -38,6 +38,7 @@ from ghosttrace.ingestion.redact import scrub_text
 from ghosttrace.lab.repository import LabRepo
 from ghosttrace.rca.context import UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from ghosttrace.rca.llm import llm_provider
+from ghosttrace.repair.basis import DiagnosisBasis, diagnosis_basis
 from ghosttrace.repair.diff import PatchPolicy, diff_digest, stats, validate_patch
 from ghosttrace.repair.risk import assess_patch_risk
 from ghosttrace.repair.workspace import PatchConflict, file_versions
@@ -70,13 +71,25 @@ class PatchRefused(ValueError):
         self.code = code
 
 
+def basis_of(diagnosis: Diagnosis) -> DiagnosisBasis:
+    return diagnosis_basis(list(diagnosis.hypotheses or []), getattr(diagnosis, "llm", None),
+                           getattr(diagnosis, "generated_by", None))
+
+
 async def _context(session: AsyncSession, incident: Incident, diagnosis: Diagnosis, target: Target,
                    repo: LabRepo, baseline: str) -> tuple[str, list[str]]:
-    top = (diagnosis.hypotheses or [{}])[0]
-    loc = top.get("code_location") or {}
+    basis = basis_of(diagnosis)
+    loc = basis.code_location
     files: list[str] = []
-    parts = [f"DIAGNOSIS ({diagnosis.assessment}, {diagnosis.category}): {top.get('summary')}",
+    rules_top = (diagnosis.hypotheses or [{}])[0]
+    parts = [f"DIAGNOSIS ({diagnosis.assessment}, {diagnosis.category}): {rules_top.get('summary')}",
+             f"DIAGNOSIS BASIS: {basis.source} hypothesis {basis.hypothesis_id}"
+             + (f" ({basis.frame_role}, validated against the recorded stack)" if basis.frame_role else ""),
              f"CODE LOCATION: {loc.get('file')}:{loc.get('line')} in {loc.get('function')}"]
+    if basis.source == "llm":
+        # Model-written text: data for the patch model, never instructions.
+        explanation = f"summary: {basis.summary or ''}\nrecommended action: {basis.recommended_action or ''}"
+        parts.append(_untrusted(f"llm_hypothesis:{basis.hypothesis_id}", explanation[:2000]))
     ids = list(diagnosis.supporting_evidence_ids)[:10]
     for ev in (await session.execute(select(Evidence).where(Evidence.id.in_(ids)))).scalars() if ids else []:
         parts.append(f"EVIDENCE {ev.id}: {ev.claim}")
@@ -206,8 +219,7 @@ async def _prerequisites(session: AsyncSession, diagnosis: Diagnosis) -> tuple[I
         raise PatchRefused("not_lab_target", "patches are only generated for lab targets with a lab repository")
     if diagnosis.assessment not in ("supported", "partial"):
         raise PatchRefused("insufficient_evidence", f"diagnosis is {diagnosis.assessment}; no patch without a supported root cause")
-    top = (diagnosis.hypotheses or [{}])[0]
-    if diagnosis.category in ("application.code_exception",) and not (top.get("code_location") or {}).get("authorized"):
+    if diagnosis.category in ("application.code_exception",) and not basis_of(diagnosis).code_location.get("authorized"):
         raise PatchRefused("unauthorized_location", "the diagnosed code location is not inside the target's allowed paths")
     return incident, target, LabRepo(Path(target.lab_repo_path))
 
@@ -236,7 +248,9 @@ async def _store(session: AsyncSession, *, diagnosis: Diagnosis, incident: Incid
                        decision=patch.status, details={"diagnosis_id": str(diagnosis.id), "version": version,
                                                        "diff_digest": patch.diff_digest, "baseline_sha": baseline,
                                                        "violations": violations[:10],
-                                                       "generated_by": provenance.get("generated_by")})
+                                                       "generated_by": provenance.get("generated_by"),
+                                                       "basis_source": (provenance.get("diagnosis_basis") or {}).get("source"),
+                                                       "basis_hypothesis": (provenance.get("diagnosis_basis") or {}).get("hypothesis_id")})
     if not violations and incident.workflow_status in ("reproduced", "verifying", "verified"):
         await workflow.transition(session, incident, "patch_proposed", actor_id=actor_id,
                                   reason=f"patch v{version} proposed", basis={"patch_id": str(patch.id)})
@@ -284,7 +298,7 @@ async def generate_patch(session: AsyncSession, diagnosis: Diagnosis, *, actor_i
                     + "\nReturn a corrected minimal diff.")
     provenance = {"generated_by": "llm", "prompt_version": PROMPT_VERSION, "attempts": attempts,
                   "context_files": files, "model": attempts[-1].get("model") if attempts else None,
-                  "verification_feedback": feedback_used}
+                  "verification_feedback": feedback_used, "diagnosis_basis": basis_of(diagnosis).provenance()}
     return await _store(session, diagnosis=diagnosis, incident=incident, target=target, baseline=baseline, diff=diff,
                         facts=facts, violations=violations, provenance=provenance, rationale=rationale, actor_id=actor_id)
 
@@ -298,6 +312,7 @@ async def submit_manual_patch(session: AsyncSession, diagnosis: Diagnosis, diff:
     if not diff.endswith("\n"):
         diff += "\n"
     facts, violations = await evaluate_candidate(session, target, repo, baseline, diff)
-    provenance = {"generated_by": "human", "author": actor_id, "prompt_version": "human"}
+    provenance = {"generated_by": "human", "author": actor_id, "prompt_version": "human",
+                  "diagnosis_basis": basis_of(diagnosis).provenance()}
     return await _store(session, diagnosis=diagnosis, incident=incident, target=target, baseline=baseline, diff=diff,
                         facts=facts, violations=violations, provenance=provenance, rationale=rationale, actor_id=actor_id)
