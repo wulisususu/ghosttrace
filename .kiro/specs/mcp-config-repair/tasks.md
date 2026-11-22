@@ -12,6 +12,6 @@
   - _Requirements: 3_
 - [x] 5. Lab acceptance replays the tool call + tests; verdict for tool replays (exit 0 + route + no error class), found on the host (`test_verification_verdict.py` +4)
   - _Requirements: 4_
-- [ ] 6. Full suite, ruff, mypy, secret scan; branch pushed, remote CI
+- [x] 6. Full suite, ruff, mypy, secret scan; branch pushed, remote CI — local 648 passed; remote CI PASS: GitHub Actions run 45051576498 on 9859f3e (2026-11-22)
 - [ ] 7. Lab run on the host: GT-F002 inject → R11 → reproduction → LLM patch → real verification → (owner approval → apply) — PARTIAL 2026-11-22 (`docs/evidence/lab-2026-11-22/SUMMARY-mcp-config-repair.md`): run 1 FAIL (verdict bug, fixed), run 2 verified real and attested, stopped at `awaiting_approval`; owner approval + apply NOT_RUN
   - _Requirements: 5.4_
