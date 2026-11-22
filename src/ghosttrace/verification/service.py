@@ -155,6 +155,19 @@ def evidence_gaps(result: RunnerResult, exp: VerificationExpectation) -> list[st
     return gaps
 
 
+def still_errors(run: RunOutcome, signature: FailureSignature) -> bool:
+    """Does a patched replay that no longer matches the signature still fail some other way?
+
+    HTTP replays: no answer, a 5xx or an exception. MCP tool-call replays (spec
+    ``mcp-config-repair``) have no HTTP status by design: they succeed only when the probe exited 0
+    on the same tool route with no error class; a missing exit code counts as failure (fail closed).
+    """
+
+    if (signature.route or "").startswith("mcp:"):
+        return run.route != signature.route or run.exception_type is not None or run.exit_code != 0
+    return run.http_status is None or run.http_status >= 500 or run.exception_type is not None
+
+
 def verdict(result: RunnerResult, expectation: VerificationExpectation) -> tuple[str, list[str], dict[str, Any]]:
     """Pure verdict function (unit-testable). Returns (result, reasons, facts).
 
@@ -175,8 +188,7 @@ def verdict(result: RunnerResult, expectation: VerificationExpectation) -> tuple
     still_failing = [r for r in after_runs if matches(r, signature)]
     # A patched replay that no longer matches the signature but still errors (5xx, an exception,
     # or no HTTP answer at all) is not a fix: the failure only changed shape.
-    failing_differently = [r for r in after_runs if not matches(r, signature) and
-                           (r.http_status is None or r.http_status >= 500 or r.exception_type is not None)]
+    failing_differently = [r for r in after_runs if not matches(r, signature) and still_errors(r, signature)]
     before_matching = [r for r in before_runs if matches(r, signature)]
     gaps = evidence_gaps(result, expectation)
     facts = {"before_failure_present": before_present, "after_verification_passed": after_ok,
