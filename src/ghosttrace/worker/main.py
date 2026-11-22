@@ -27,7 +27,14 @@ WORKER_ID = f"worker:{socket.gethostname()}:{os.getpid()}"
 
 
 async def run_once(*, owner: str = WORKER_ID) -> dict[str, Any] | None:
-    """Claim and execute at most one worker job. Returns a summary or None."""
+    """Claim and execute at most one worker job. Returns a summary or None.
+
+    The handler's writes and the job completion commit in one transaction, so a job whose lease
+    moved to another worker commits nothing here (spec job-recovery-hardening). The heartbeat
+    cancels the handler when a cancel is requested or the lease is lost; a cancelled, timed-out
+    or failed handler is rolled back by ``session_scope``. Model usage is recorded in its own
+    transaction (``rca/llm.py``) and survives.
+    """
 
     settings = get_settings()
     async with session_scope() as session:
@@ -35,39 +42,87 @@ async def run_once(*, owner: str = WORKER_ID) -> dict[str, Any] | None:
                                 kinds=list(HANDLERS))
         if job is None:
             return None
-        job_id, token, kind = job.id, job.lease_token or "", job.kind
-    stop = asyncio.Event()
+        job_id, token, kind, timeout = job.id, job.lease_token or "", job.kind, job.timeout_seconds
+    summary: dict[str, Any] = {"job_id": str(job_id), "kind": kind}
+    interrupt: list[str] = []
+
+    async def execute() -> None:
+        async with session_scope() as session:
+            claimed = await session.get(Job, job_id)
+            assert claimed is not None
+            result = await HANDLERS[kind](session, claimed)
+            await queue.complete(session, job_id, token, result)
+
+    work = asyncio.create_task(execute())
 
     async def keep_alive() -> None:
-        while not stop.is_set():
+        while not work.done():
             await asyncio.sleep(max(1.0, settings.worker_lease_seconds / 3))
-            with contextlib.suppress(Exception):
+            try:
                 async with session_scope() as hb:
-                    await queue.heartbeat(hb, job_id, token, lease_seconds=settings.worker_lease_seconds)
+                    cancel = await queue.heartbeat(hb, job_id, token, lease_seconds=settings.worker_lease_seconds)
+            except queue.LeaseLost:
+                interrupt.append("lease_lost")
+                work.cancel()
+                return
+            except Exception:  # a database blip: try again on the next beat
+                logger.warning("heartbeat for job %s failed", job_id, exc_info=True)
+                continue
+            if cancel:
+                interrupt.append("cancelled")
+                work.cancel()
+                return
+
+    async def transition(status: str, fn: Any) -> dict[str, Any]:
+        try:
+            async with session_scope() as session:
+                job = await fn(session)
+                return {**summary, "status": job.status if job is not None else status}
+        except queue.LeaseLost:
+            # Not ours any more. If the handler finished just before the interrupt took effect, keep
+            # reporting the job's true terminal status rather than a guess.
+            async with session_scope() as session:
+                current = await session.get(Job, job_id)
+            final = current.status if current is not None and queue.is_terminal(current) else "lease_lost"
+            return {**summary, "status": final}
 
     beat = asyncio.create_task(keep_alive())
     try:
-        async with session_scope() as session:
-            job = await session.get(Job, job_id)
-            assert job is not None
-            result = await asyncio.wait_for(HANDLERS[kind](session, job), timeout=job.timeout_seconds)
-        async with session_scope() as session:
-            await queue.complete(session, job_id, token, result)
-        return {"job_id": str(job_id), "kind": kind, "status": "succeeded"}
+        await asyncio.wait_for(asyncio.shield(work), timeout=timeout)
+        return {**summary, "status": "succeeded"}
+    except queue.LeaseLost:
+        return {**summary, "status": "lease_lost"}  # completion found another owner; nothing committed
+    except asyncio.CancelledError:
+        if not interrupt or not work.cancelled():
+            raise  # run_once itself was cancelled (shutdown): the lease will expire
+        if interrupt[0] == "lease_lost":
+            return {**summary, "status": "lease_lost"}
+        return await transition("cancelled", lambda s: queue.acknowledge_cancel(s, job_id, token))
     except PermanentJobError as exc:
-        async with session_scope() as session:
-            await queue.fail(session, job_id, token, {"code": exc.code, "message": str(exc)}, retryable=False)
-        return {"job_id": str(job_id), "kind": kind, "status": "failed", "code": exc.code}
+        error = {"code": exc.code, "message": str(exc)}
+        return {**await transition("failed", lambda s: queue.fail(s, job_id, token, error, retryable=False)),
+                "code": exc.code}
     except Exception as exc:
+        if isinstance(exc, TimeoutError):
+            await _settle(work)
         logger.exception("job %s (%s) failed", job_id, kind)
-        async with session_scope() as session:
-            failed = await queue.fail(session, job_id, token, {"code": type(exc).__name__, "message": str(exc)[:500]},
-                                      retryable=True)
-            status = failed.status
-        return {"job_id": str(job_id), "kind": kind, "status": status, "code": type(exc).__name__}
+        error = {"code": type(exc).__name__, "message": str(exc)[:500]}
+        return {**await transition("failed", lambda s: queue.fail(s, job_id, token, error, retryable=True)),
+                "code": type(exc).__name__}
     finally:
-        stop.set()
+        if not work.done():
+            await _settle(work)
         beat.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await beat
+
+
+async def _settle(task: asyncio.Task[Any]) -> None:
+    """Cancel a handler task and wait until its transaction has rolled back."""
+
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError, Exception):
+        await task
 
 
 async def drain(max_jobs: int = 50) -> list[dict[str, Any]]:

@@ -393,9 +393,7 @@ async def job_cancelled(
         job = await queue.acknowledge_cancel(session, job.id, body.lease_token)
     except queue.LeaseLost as exc:
         raise api_error(409, "lease_lost", str(exc)) from exc
-    hook = dispatch.RESULT_HOOKS.get(job.kind)
-    if hook is not None:
-        await hook(session, job, None, {"code": "cancelled"})
+    await dispatch.deliver(session, job, None, {"code": "cancelled"})
     return {"job_id": str(job.id), "status": job.status}
 
 

@@ -123,7 +123,9 @@ async def _expire_leases(session: AsyncSession, *, executor: str, now: datetime)
 
 
 async def _owned(session: AsyncSession, job_id: uuid.UUID, token: str) -> Job:
-    job = await session.get(Job, job_id, with_for_update=session.get_bind().dialect.name == "postgresql")
+    # Reload: the caller's session may hold the row from before another worker took the lease.
+    job = await session.get(Job, job_id, with_for_update=session.get_bind().dialect.name == "postgresql",
+                            populate_existing=True)
     if job is None:
         raise KeyError(str(job_id))
     if job.lease_token != token or job.status not in ("running", "leased"):
@@ -189,7 +191,10 @@ async def acknowledge_cancel(session: AsyncSession, job_id: uuid.UUID, token: st
 
 
 async def cancel(session: AsyncSession, job_id: uuid.UUID, *, actor_id: str) -> Job:
-    job = await session.get(Job, job_id)
+    # Lock and reload: a job claimed since the caller last read it must get a cancel request, not be
+    # marked "cancelled before start" while a worker runs it.
+    job = await session.get(Job, job_id, with_for_update=session.get_bind().dialect.name == "postgresql",
+                            populate_existing=True)
     if job is None:
         raise KeyError(str(job_id))
     if job.status in TERMINAL:
