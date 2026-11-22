@@ -1,0 +1,235 @@
+{
+ "kind": "rca-v4",
+ "run": "4",
+ "started_at": "2026-11-22T17:13:53.801309+00:00",
+ "steps": [
+  {
+   "step": "inject",
+   "at": "2026-11-22T17:13:58.899918+00:00",
+   "experiment": "54f0dd4f-10bd-42f2-8aef-57141a500fd8",
+   "status": "running",
+   "mode": "real",
+   "attested": true,
+   "faulty_commit": "774199d4320345df59464526af6a2f91158b8dbd",
+   "checks": [
+    {
+     "ok": true,
+     "name": "deployed",
+     "detail": {
+      "error": null,
+      "commit": "774199d4320345df59464526af6a2f91158b8dbd",
+      "running": true,
+      "image_id": "sha256:a5f54fb84bedb829525b3fcb743ffa75cfa720762e01d768f2fabd0529219bfd",
+      "container_id": "fc6160f2ba6281a771c85393dfb287e02bfe04df0af95760dcf1af8b4ab64d6d",
+      "built_image_id": "sha256:a5f54fb84bedb829525b3fcb743ffa75cfa720762e01d768f2fabd0529219bfd"
+     }
+    }
+   ],
+   "failure": null
+  },
+  {
+   "step": "fault_probes",
+   "at": "2026-11-22T17:14:01.696968+00:00",
+   "probes": [
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    },
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    },
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    }
+   ]
+  },
+  {
+   "step": "incident",
+   "at": "2026-11-22T17:14:21.727493+00:00",
+   "id": "cf3b7f79-20d0-4bca-a00b-7b91f9fb6994",
+   "category": "application.code_exception",
+   "title": "R10 Application code exception (HTTP 5xx)",
+   "workflow": "detected",
+   "first_seen": "2026-11-22T17:13:59.808561Z"
+  },
+  {
+   "step": "diagnosis",
+   "at": "2026-11-22T17:14:36.771876+00:00",
+   "id": "11f46f5f-e5f6-4245-982b-ec67550a40cd",
+   "assessment": "partial",
+   "category": "application.code_exception",
+   "generated_by": "rules_and_llm",
+   "rule": "R10",
+   "location": {
+    "file": "src/support_target/order_api/repository.py",
+    "line": 79,
+    "function": "build_order_view",
+    "authorized": true,
+    "repository": "support-agent-lab",
+    "runtime_path": "/app/src/support_target/order_api/repository.py",
+    "exists_in_code_ref": true
+   },
+   "llm": {
+    "status": "ok",
+    "model": "deepseek-flash",
+    "finish_reason": "stop",
+    "completion_tokens": 1828
+   },
+   "hypotheses": [
+    {
+     "source": "rules",
+     "rule_id": "R10",
+     "support_level": "medium",
+     "accepted": null
+    },
+    {
+     "source": "llm",
+     "rule_id": null,
+     "support_level": "llm_inference",
+     "accepted": true
+    },
+    {
+     "source": "llm",
+     "rule_id": null,
+     "support_level": "llm_inference",
+     "accepted": false
+    },
+    {
+     "source": "llm",
+     "rule_id": null,
+     "support_level": "llm_inference",
+     "accepted": true
+    }
+   ]
+  },
+  {
+   "step": "rca",
+   "at": "2026-11-22T17:14:36.772242+00:00",
+   "status": "ok",
+   "reason": null,
+   "model": "deepseek-flash",
+   "prompt_version": "rca-v3",
+   "rca_reasoning": "provider_default",
+   "prompt_tokens": 3030,
+   "completion_tokens": 1828,
+   "reasoning_tokens": 800,
+   "latency_ms": 9978,
+   "context_truncated": false,
+   "context_files": [
+    "src/support_target/order_api/repository.py"
+   ],
+   "attempts": [
+    {
+     "attempt": 1,
+     "status": "ok",
+     "reason": null,
+     "finish_reason": "stop",
+     "max_tokens": 4000,
+     "prompt_tokens": 3030,
+     "completion_tokens": 1828,
+     "reasoning_tokens": 800,
+     "reasoning_present": true,
+     "content_empty": false,
+     "latency_ms": 9978,
+     "context_variant": "full"
+    }
+   ],
+   "error": null,
+   "generated_by": "rules_and_llm",
+   "agreement": "agrees_with_rules",
+   "llm_hypotheses": [
+    {
+     "accepted": true,
+     "reasons": [],
+     "notes": [
+      "on the failing call path (raising frame): src/support_target/order_api/repository.py:79 in build_order_view (evidence 7108d092-825a-449c-b1bb-6a1b50e6ce3a)"
+     ],
+     "file": "src/support_target/order_api/repository.py",
+     "line": 79
+    },
+    {
+     "accepted": false,
+     "reasons": [
+      "code location src/support_target/order_api/lab_fault.py:56 is an outer frame on the failing stack (3 application frames above where it failed); a frame that only passes the call on is not accepted as the root cause",
+      "category 'deployment.configuration' contradicts rule result 'application.code_exception'"
+     ],
+     "notes": [],
+     "file": "src/support_target/order_api/lab_fault.py",
+     "line": 56
+    },
+    {
+     "accepted": true,
+     "reasons": [],
+     "notes": [
+      "on the failing call path (raising frame): src/support_target/order_api/repository.py:79 in build_order_view (evidence 7108d092-825a-449c-b1bb-6a1b50e6ce3a)"
+     ],
+     "file": "src/support_target/order_api/repository.py",
+     "line": 79
+    }
+   ]
+  },
+  {
+   "step": "restore",
+   "at": "2026-11-22T17:14:56.816717+00:00",
+   "status": "restored",
+   "restore_commit": "c70614b9307935389673dda505a3247667691e45",
+   "verified": true,
+   "attested": true,
+   "checks": [
+    {
+     "ok": true,
+     "name": "deployed",
+     "detail": {
+      "error": null,
+      "commit": "c70614b9307935389673dda505a3247667691e45",
+      "running": true,
+      "image_id": "sha256:9dee4b22bf7c7e59cab328ab7181a60d3f0257196a7b4be8bb866572f2af3b21",
+      "container_id": "01d98c375ecec1d9a7a9e163b4147f693a4226b9b95effc04fec798153797bde",
+      "built_image_id": "sha256:9dee4b22bf7c7e59cab328ab7181a60d3f0257196a7b4be8bb866572f2af3b21"
+     }
+    },
+    {
+     "ok": true,
+     "name": "health",
+     "detail": {
+      "error": null,
+      "polls": 6,
+      "method": "docker_healthcheck",
+      "http_status": 200,
+      "docker_health": "healthy",
+      "restart_count": 0
+     }
+    }
+   ],
+   "failure": null,
+   "history": [
+    "requested",
+    "fault_committed",
+    "preparing",
+    "running",
+    "restore_requested",
+    "restore_committed",
+    "restoring",
+    "restored"
+   ]
+  }
+ ],
+ "experiment": "54f0dd4f-10bd-42f2-8aef-57141a500fd8",
+ "incident": "cf3b7f79-20d0-4bca-a00b-7b91f9fb6994",
+ "diagnosis": "11f46f5f-e5f6-4245-982b-ec67550a40cd",
+ "mode": "real",
+ "result": "PASS",
+ "ended_at": "2026-11-22T17:14:56.817339+00:00",
+ "restore_ok": true
+}

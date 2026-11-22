@@ -94,8 +94,11 @@ this section summarises the gaps (state of 2026-11-12).
   adds causal checks (spec `rca-causal-evidence`): the hypothesis must cite the
   observed failure, and a Python location must be precise, self-consistent and
   be the raising frame or its direct caller on the recorded stack. Unit and
-  integration tests cover the trial shapes; a lab re-run with the new validator
-  is NOT_RUN. Rules stay authoritative.
+  integration tests cover the trial shapes. Lab re-run on 2026-11-22
+  (`docs/evidence/lab-2026-11-22/`): 5/5 PASS on a working setup, `lab_fault.py:56`
+  proposed in 3 of them and rejected each time as an outer frame, 0 wrong root
+  causes accepted (one fault, one model; 2 further trials failed on a deploy
+  error, recorded). Rules stay authoritative.
 - Model spend: the default profile has no unit price, so `llm_usage.cost_usd`
   is 0 and the daily USD budget never fires for it. Hard rolling-24 h caps on
   tokens (`MODEL_DAILY_TOKEN_BUDGET`) and requests
