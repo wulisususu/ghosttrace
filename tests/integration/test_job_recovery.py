@@ -362,3 +362,23 @@ async def test_cancel_with_a_stale_view_of_a_claimed_job_requests_cancellation(s
         assert claimed is not None
     cancelled = await queue.cancel(session, job.id, actor_id="test-operator")
     assert cancelled.status == "running" and cancelled.cancel_requested is True
+
+
+async def test_a_reused_key_for_another_job_is_409_not_500(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    """Found on the lab host 2026-11-22: the request replay record had expired, the job kept its key."""
+
+    from ghosttrace.db.models import IdempotencyRecord
+    from tests.integration.test_diagnosis import gt_f001_incident
+
+    inc, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
+    headers = {**AUTH["operator"], "Idempotency-Key": "drv-rehearsal-ai-1-diag"}
+    first = await api.post(f"/api/v1/incidents/{inc['id']}/diagnoses", json={"use_llm": False}, headers=headers)
+    assert first.status_code == 202
+    await session.execute(IdempotencyRecord.__table__.delete())  # the request-level record expired
+    await session.commit()
+    again = await api.post(f"/api/v1/incidents/{inc['id']}/diagnoses", json={"use_llm": True, "force": True},
+                           headers=headers)
+    assert again.status_code == 409, again.text
+    assert again.json()["error"]["code"] == "idempotency_key_reused"
+    jobs = (await session.execute(select(Job).where(Job.kind == "diagnosis.run"))).scalars().all()
+    assert len(jobs) == 1  # nothing new was queued

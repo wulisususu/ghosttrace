@@ -11,3 +11,5 @@
 - [x] 4. Runner: `dispatch.deliver()` records hook delivery; dead/cancelled sweep wired into `run_all` as `runner_jobs_dead_lettered`
   - _Requirements: 4_
 - [x] 5. Full suite, ruff, mypy, secret scan; branch pushed, remote CI — local PASS 2026-11-22: 588 passed, ruff and mypy clean (151 files), secret scan 0 findings, `test_job_recovery.py` 13 passed ×3 runs; remote CI PASS: GitHub Actions run 45033443751 on f0a1388
+- [x] 6. Reused idempotency key → 409 (`queue.IdempotencyConflict` + one API handler); `test_a_reused_key_for_another_job_is_409_not_500` fails on the old code (`ValueError` escapes), passes now
+  - _Requirements: 5_

@@ -95,3 +95,12 @@ nothing stays "running" forever and a failed apply is rolled back.
    `verify.run` SHALL record `BLOCKED`, never verified.
 5. A late runner report for a job that already went dead SHALL be refused
    (`lease_lost`) and SHALL NOT change the domain record.
+
+### Requirement 5 — A reused idempotency key is the client's conflict (added 2026-11-22)
+
+Found on the lab host: the request-level replay record (`idempotency_records`, with a TTL) had
+expired, while the job keeps its idempotency key for good; the same key for a different payload
+reached `queue.enqueue`, whose `ValueError` became an HTTP 500.
+
+1. A key that already names a different job SHALL be answered `409 idempotency_key_reused` by every
+   endpoint that enqueues a job, and nothing new SHALL be queued.

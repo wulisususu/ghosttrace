@@ -17,6 +17,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ghosttrace._vendor.layertrace.apps.control_plane.api.errors import ApiError
 from ghosttrace._vendor.layertrace.packages.contracts.schemas import ContractLimitError
+from ghosttrace.jobs.queue import IdempotencyConflict
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +46,12 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(ContractLimitError)
     async def _limit(request: Request, exc: ContractLimitError) -> JSONResponse:
         return _respond(request, 413, "payload_too_large", exc.detail, {"limit_type": exc.limit_type})
+
+    @app.exception_handler(IdempotencyConflict)
+    async def _idempotency(request: Request, exc: IdempotencyConflict) -> JSONResponse:
+        # The request-level replay record can expire while the job keeps its key for good; a reused
+        # key for a different job is the client's conflict, never a server error (found 2026-11-22).
+        return _respond(request, 409, "idempotency_key_reused", "Idempotency-Key was already used for a different job")
 
     @app.exception_handler(RequestValidationError)
     async def _validation(request: Request, exc: RequestValidationError) -> JSONResponse:

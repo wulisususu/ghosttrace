@@ -31,6 +31,10 @@ class LeaseLost(RuntimeError):
     """The caller no longer owns the job's lease (expired or reassigned)."""
 
 
+class IdempotencyConflict(ValueError):
+    """The idempotency key already names a different job (kind or payload). The API answers 409."""
+
+
 def payload_digest(payload: dict[str, Any]) -> str:
     return "sha256:" + hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
 
@@ -47,7 +51,7 @@ async def enqueue(
         existing = (await session.execute(select(Job).where(Job.idempotency_key == idempotency_key))).scalar_one_or_none()
         if existing is not None:
             if existing.payload_digest != payload_digest(payload) or existing.kind != kind:
-                raise ValueError("idempotency key reused for a different job")
+                raise IdempotencyConflict("idempotency key reused for a different job")
             return existing, False
     job = Job(kind=kind, executor=executor, payload=payload, payload_digest=payload_digest(payload),
               owner_id=owner_id, project_id=project_id, target_id=target_id, idempotency_key=idempotency_key,
