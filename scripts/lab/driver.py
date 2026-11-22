@@ -13,6 +13,7 @@ library only; tokens are read from /opt/ghosttrace/.env at run time and never pr
     python3 scripts/lab/driver.py drill-prepare --run 1  # GT-F001 → health drill patch → verified; STOPS
     python3 scripts/lab/driver.py finish --run 1         # after the OWNER approved and applied in the console
     python3 scripts/lab/driver.py rca-trial --run 1 [--label rca-probe]  # GT-F001 → LLM RCA → restore (usage only)
+    python3 scripts/lab/driver.py rca-trial --run 1 --label rca-v4       # same, FAIL if any other location is accepted
 
 ``ai-prepare`` and ``drill-prepare`` stop at ``awaiting_approval``: approval and apply-to-lab are
 human decisions taken in the console (approver role). This script has no approve command.
@@ -282,7 +283,7 @@ def show_patch(r: Run, patch: dict[str, Any]) -> None:
     r.step("patch", id=patch["id"], version=patch["version"], status=patch["status"], digest=patch["diff_digest"],
            generated_by=prov.get("generated_by"), model=prov.get("model"), prompt=patch.get("prompt_version"),
            files=patch["files"], risk=patch["risk_level"], violations=(patch.get("risk") or {}).get("violations"),
-           feedback=prov.get("verification_feedback"),
+           feedback=prov.get("verification_feedback"), basis=prov.get("diagnosis_basis"),
            attempts=[{k: a.get(k) for k in ("attempt", "accepted", "finish_reason", "errors")} for a in prov.get("attempts", [])],
            rationale=(patch.get("rationale") or "")[:400], diff=patch.get("diff_text"))
 
@@ -368,6 +369,11 @@ def rca_trial(r: Run) -> None:
                                 "file": (h.get("code_location") or {}).get("file"),
                                 "line": (h.get("code_location") or {}).get("line")} for h in llm_h])
         verdict = "PASS" if llm.get("status") == "ok" and GT_F001_FILE in accepted_at else "FAIL"
+        wrong = sorted({f for f in accepted_at if f != GT_F001_FILE})
+        if r.kind == "rca-v4" and wrong:
+            # rca-causal-evidence spec: an accepted hypothesis anywhere but the failing frame is a wrong root cause.
+            r.step("wrong_root_cause_accepted", files=wrong)
+            verdict = "FAIL"
     finally:
         restored = restore(r, e["id"])
     r.facts["mode"] = "real"
@@ -413,7 +419,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["gt-f003", "gt-f002", "ai-prepare", "drill-prepare", "finish", "rca-trial"])
     parser.add_argument("--run", required=True)
-    parser.add_argument("--label", choices=["rca-probe", "rca-llm", "rca-v3"], default="rca-llm", help="for rca-trial")
+    parser.add_argument("--label", choices=["rca-probe", "rca-llm", "rca-v3", "rca-v4"], default="rca-llm", help="for rca-trial")
     parser.add_argument("--kind", choices=["ai", "drill"], help="for finish")
     parser.add_argument("--rehearsal", action="store_true", help="prepare actions: restore after awaiting_approval")
     args = parser.parse_args()
