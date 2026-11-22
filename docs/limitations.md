@@ -96,6 +96,13 @@ this section summarises the gaps (state of 2026-11-12).
   be the raising frame or its direct caller on the recorded stack. Unit and
   integration tests cover the trial shapes; a lab re-run with the new validator
   is NOT_RUN. Rules stay authoritative.
+- Patch regeneration after a failed verification can exhaust the token budget: in the first real
+  GT-F002 rehearsal (2026-11-22) the verification was wrongly FAILED (since fixed) and both
+  regenerations, fed that contradictory report, hit `max_tokens=4000` on every attempt with no JSON.
+  The patch step then fails closed (no patch); it never produces an unverified one.
+- GT-F002 (MCP configuration fault) repair is verified up to approval on the lab host (branch
+  `feat/mcp-config-repair`); its replay input comes from the fault catalogue (`request.tool_call`)
+  because telemetry redacts tool arguments. Owner approval and apply are NOT_RUN.
 - Model spend: the default profile has no unit price, so `llm_usage.cost_usd`
   is 0 and the daily USD budget never fires for it. Hard rolling-24 h caps on
   tokens (`MODEL_DAILY_TOKEN_BUDGET`) and requests

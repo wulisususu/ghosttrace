@@ -2,16 +2,16 @@
 
 > `[x]` = done with the named evidence; `[ ]` = open.
 
-- [ ] 1. Configuration location for R11 (`diagnosis/config_location.py`) + unit and integration tests
+- [x] 1. Configuration location for R11 (`diagnosis/config_location.py`) + unit and integration tests (`test_config_location.py` 6, `test_mcp_config_repair.py`)
   - _Requirements: 1_
-- [ ] 2. `McpToolCallSpec`, tool-call manifest, catalogue `request.tool_call` for GT-F002 + tests
+- [x] 2. `McpToolCallSpec`, tool-call manifest, catalogue `request.tool_call` for GT-F002 + tests (`test_mcp_replay.py`, integration)
   - _Requirements: 2_
-- [ ] 3. MCP probe in the target client + tests
+- [x] 3. MCP probe in the target client + tests (a real refusal through MCP in `test_mcp_replay.py`)
   - _Requirements: 3.2_
-- [ ] 4. Runner sandbox with the MCP server; tests get the checked-out `deploy/lab.env` + tests
+- [x] 4. Runner sandbox with the MCP server; tests get the checked-out `deploy/lab.env` + tests (`test_docker_executor_mcp.py` 8)
   - _Requirements: 3_
-- [ ] 5. Lab acceptance replays the tool call + tests
+- [x] 5. Lab acceptance replays the tool call + tests; verdict for tool replays (exit 0 + route + no error class), found on the host (`test_verification_verdict.py` +4)
   - _Requirements: 4_
 - [ ] 6. Full suite, ruff, mypy, secret scan; branch pushed, remote CI
-- [ ] 7. Lab run on the host: GT-F002 inject → R11 → reproduction → LLM patch → real verification → (owner approval → apply)
+- [ ] 7. Lab run on the host: GT-F002 inject → R11 → reproduction → LLM patch → real verification → (owner approval → apply) — PARTIAL 2026-11-22 (`docs/evidence/lab-2026-11-22/SUMMARY-mcp-config-repair.md`): run 1 FAIL (verdict bug, fixed), run 2 verified real and attested, stopped at `awaiting_approval`; owner approval + apply NOT_RUN
   - _Requirements: 5.4_
