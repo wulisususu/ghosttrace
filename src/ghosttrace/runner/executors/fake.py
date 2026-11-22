@@ -25,6 +25,10 @@ from ghosttrace.runner.protocol import (
 )
 
 
+def replay_route(request: dict[str, Any]) -> str:
+    return f"mcp:{request['tool']}" if request.get("kind") == "mcp_tool" else str(request["path"])
+
+
 class FakeLabExecutor:
     kind = "simulated"
 
@@ -51,7 +55,7 @@ class FakeLabExecutor:
             sig = p["manifest"]["expected_failure"]
             n = int(p["manifest"]["runs"])
             fail = mode != "not_reproduced"
-            route = p["manifest"]["input"]["path"]
+            route = replay_route(p["manifest"]["input"])
             runs = [RunOutcome(run_index=i, route=route, http_status=sig.get("http_status") if fail else 200,
                                exception_type=sig.get("exception_type") if fail else None,
                                top_frame_function=sig.get("top_frame_function") if fail else None,
@@ -64,7 +68,7 @@ class FakeLabExecutor:
         if job.kind == "verify.run":
             sig = p["manifest"]["expected_failure"]
             n = int(p["manifest"]["runs"])
-            route = p["manifest"]["input"]["path"]
+            route = replay_route(p["manifest"]["input"])
             before = [RunOutcome(run_index=i, route=route, http_status=sig.get("http_status"),
                                  exception_type=sig.get("exception_type"), top_frame_function=sig.get("top_frame_function"),
                                  top_frame_file=sig.get("top_frame_file"), duration_ms=10) for i in range(n)]

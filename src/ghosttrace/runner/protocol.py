@@ -59,6 +59,42 @@ class HttpRequestSpec(_Strict):
         return self
 
 
+MAX_TOOL_ARGUMENT_BYTES = 4096
+
+
+class McpToolCallSpec(_Strict):
+    """A replayable MCP tool call (spec ``mcp-config-repair``, requirement 2).
+
+    Arguments come only from the trusted fault catalogue (telemetry redacts tool arguments); the
+    customer identity is a seed reference. The probe calls the tool through the MCP protocol.
+    """
+
+    kind: Literal["mcp_tool"] = "mcp_tool"
+    service: Literal["order-mcp"] = "order-mcp"
+    tool: str = Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    identity_ref: str = Field(pattern=r"^seed:[a-z0-9\-]{1,64}$", description="fictional seeded identity key")
+
+    @field_validator("arguments")
+    @classmethod
+    def _small_flat_arguments(cls, value: dict[str, Any]) -> dict[str, Any]:
+        for key, item in value.items():
+            if not re.fullmatch(r"[a-z][a-z0-9_]{0,39}", key):
+                raise ValueError(f"tool argument name {key!r} is not allowed")
+            if not isinstance(item, (str, int, float, bool)) or isinstance(item, str) and len(item) > 500:
+                raise ValueError(f"tool argument {key!r} must be a short scalar")
+        if len(json.dumps(value, separators=(",", ":")).encode()) > MAX_TOOL_ARGUMENT_BYTES:
+            raise ValueError(f"tool arguments exceed {MAX_TOOL_ARGUMENT_BYTES} bytes")
+        return value
+
+    @property
+    def route(self) -> str:
+        return f"mcp:{self.tool}"
+
+
+ReplayInput = HttpRequestSpec | McpToolCallSpec
+
+
 class FailureSignature(_Strict):
     exception_type: str | None = Field(default=None, max_length=128)
     http_status: int | None = Field(default=None, ge=100, le=599)
@@ -75,7 +111,7 @@ class ReproductionManifest(_Strict):
     lock_digest: str | None = None
     image_digest: str | None = None  # resolved by the runner when it builds the image
     mode: Literal["live_execution", "recorded_response_replay", "synthetic_fixture"] = "live_execution"
-    input: HttpRequestSpec
+    input: ReplayInput
     fault_condition: dict[str, Any] = Field(default_factory=dict)
     data_seed: Literal["support-lab-v1"] = "support-lab-v1"
     environment: dict[str, str] = Field(default_factory=dict)

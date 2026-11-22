@@ -46,6 +46,8 @@ LAB_LABEL = "ghosttrace.lab=true"
 LAB_SERVICE_IMAGE = "ghosttrace-lab/{service}:current"
 LAB_PROBE_IMAGE = "ghosttrace-lab/order-api:current"
 LAB_ORDER_API_URL = "http://order-api:8101"
+LAB_ORDER_MCP_URL = "http://order-mcp:8102/mcp"
+MCP_COMMAND = ["python", "-c", "from support_target.order_mcp.server import main; main()"]
 DOCKER = shutil.which("docker") or "/usr/bin/docker"
 POSTGRES_IMAGE = "postgres:16.4-alpine@sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c"
 TEST_IMAGE_TAG = "ghosttrace-lab/test-runner:1"
@@ -201,7 +203,7 @@ def hardened_run_args(*, name: str, image: str, network: str, env: dict[str, str
                       read_only_mounts: dict[str, str] | None = None,
                       mount_roots: tuple[str | Path, ...] | list[str | Path] = (),
                       writable_tmpfs: dict[str, str] | None = None,
-                      user: str = "10001:10001") -> list[str]:
+                      user: str = "10001:10001", aliases: tuple[str, ...] = ()) -> list[str]:
     for key in env:
         if any(s in key.upper() for s in ("TOKEN", "SECRET", "PASSWORD", "API_KEY", "CREDENTIAL")) \
                 and not key.startswith(("POSTGRES_PASSWORD", "SUPPORT_SERVICE_TOKEN", "SUPPORT_TEST_SERVICE_TOKEN")):
@@ -211,8 +213,12 @@ def hardened_run_args(*, name: str, image: str, network: str, env: dict[str, str
         args.append("-d")
     else:
         args.append("--rm")
+    args += ["--network", network]
+    for alias in aliases:
+        if not re.fullmatch(r"[a-z][a-z0-9\-]{0,62}", alias):
+            raise ValueError(f"invalid network alias {alias!r}")
+        args += ["--network-alias", alias]
     args += [
-        "--network", network,
         "--user", user,
         "--cap-drop", "ALL",
         "--security-opt", "no-new-privileges:true",
@@ -266,6 +272,11 @@ def pg_ready_args(container: str) -> list[str]:
 def probe_command(request: dict[str, Any]) -> list[str]:
     """Replay command for the sandbox probe, including the exact JSON body (base64, no shell)."""
 
+    if request.get("kind") == "mcp_tool":  # spec mcp-config-repair: call the tool through MCP
+        args = base64.b64encode(json.dumps(request.get("arguments") or {}, separators=(",", ":"),
+                                           sort_keys=True).encode()).decode()
+        return ["python", "-m", "support_target.client.mcp_probe", request["tool"],
+                str(request["identity_ref"]).removeprefix("seed:"), "--args-b64", args]
     cmd = ["python", "-m", "support_target.client.probe", request["method"], request["path"],
            str(request["identity_ref"]).removeprefix("seed:")]
     body = request.get("json_body")
@@ -273,6 +284,28 @@ def probe_command(request: dict[str, Any]) -> list[str]:
         encoded = base64.b64encode(json.dumps(body, separators=(",", ":"), sort_keys=True).encode()).decode()
         cmd += ["--json-b64", encoded]
     return cmd
+
+
+def lab_env_vars(text: str) -> dict[str, str]:
+    """``SUPPORT_*`` settings of a checked-out ``deploy/lab.env`` (the configuration under test).
+
+    Only plain ``KEY=VALUE`` lines with an upper-case ``SUPPORT_`` key; secret-like keys are refused
+    later by ``hardened_run_args`` anyway.
+    """
+
+    out: dict[str, str] = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        if re.fullmatch(r"SUPPORT_[A-Z0-9_]{1,60}", key.strip()) and "\0" not in value and len(value) <= 500:
+            out[key.strip()] = value.strip()
+    return out
+
+
+def is_mcp(manifest: dict[str, Any]) -> bool:
+    return (manifest.get("input") or {}).get("kind") == "mcp_tool"
 
 
 def network_create_args(name: str) -> list[str]:
@@ -472,7 +505,37 @@ class DockerLabExecutor:
             await asyncio.sleep(1)
         raise StackError("api_not_ready", await self._logs(stack["api"]))
 
-    async def _start_stack(self, *, job_id: str, src: Path, tag: str) -> dict[str, str]:
+    async def _wait_for_mcp(self, stack: dict[str, str]) -> None:
+        for _ in range(self.API_READY_ATTEMPTS):
+            if not await self._container_running(stack["mcp"]):
+                raise StackError("mcp_exited", await self._logs(stack["mcp"]))
+            code, _ = await _run([DOCKER, "exec", stack["mcp"], "python", "-c",
+                                  "import socket; socket.create_connection(('127.0.0.1', 8102), 2).close()"],
+                                 limit_seconds=15)
+            if code == 0:
+                return
+            await asyncio.sleep(1)
+        raise StackError("mcp_not_ready", await self._logs(stack["mcp"]))
+
+    async def _start_mcp(self, stack: dict[str, str], *, job_id: str, src: Path, tag: str) -> None:
+        """The MCP server from the same image, configured by the checkout's ``deploy/lab.env``."""
+
+        lab_env = src / "deploy" / "lab.env"
+        if lab_env.is_symlink() or not lab_env.is_file():
+            raise StackError("lab_env_missing", "deploy/lab.env is missing from the checkout")
+        mcp = stack["api"].replace("gt-api-", "gt-mcp-")
+        env = {**lab_env_vars(lab_env.read_text(encoding="utf-8")),
+               "SUPPORT_SERVICE_TOKEN": self.service_token, "SUPPORT_MCP_URL": f"http://{mcp}:8102/mcp",
+               "SUPPORT_SENTINEL_DIR": "/tmp/sentinels", "SUPPORT_WORKLOAD_STATE_DIR": "/tmp/workload"}  # noqa: S108
+        code, out = await _run(hardened_run_args(
+            name=mcp, image=tag, network=stack["network"], limits=self.limits, env=env, command=MCP_COMMAND,
+            labels={"ghosttrace.job": job_id, "ghosttrace.service": "order-mcp"}), limit_seconds=60)
+        if code != 0:
+            raise StackError("mcp_start_failed", out)
+        stack.update(mcp=mcp, mcp_url=f"http://{mcp}:8102/mcp")
+        await self._wait_for_mcp(stack)
+
+    async def _start_stack(self, *, job_id: str, src: Path, tag: str, mcp: bool = False) -> dict[str, str]:
         suffix = f"{job_id[:12]}-{secrets.token_hex(3)}"
         stack: dict[str, str] = {}
         try:
@@ -503,18 +566,22 @@ class DockerLabExecutor:
                 name=api, image=tag, network=network, limits=self.limits,
                 env={"SUPPORT_DATABASE_URL": db_url, "SUPPORT_SERVICE_TOKEN": self.service_token,
                      "SUPPORT_LAB_DEBUG_ERRORS": "1"},
-                labels={"ghosttrace.job": job_id, "ghosttrace.service": "order-api"}), limit_seconds=60)
+                labels={"ghosttrace.job": job_id, "ghosttrace.service": "order-api"},
+                # The configuration under test names the Order API by its lab service name.
+                aliases=("order-api",) if mcp else ()), limit_seconds=60)
             if code != 0:
                 raise StackError("api_start_failed", out)
             stack.update(api=api, base_url=f"http://{api}:8101")
             await self._wait_for_api(stack, tag)
+            if mcp:
+                await self._start_mcp(stack, job_id=job_id, src=src, tag=tag)
             return stack
         except BaseException:
             await self._teardown(stack)
             raise
 
     async def _teardown(self, stack: dict[str, str]) -> None:
-        for name in (stack.get("api"), stack.get("db")):
+        for name in (stack.get("mcp"), stack.get("api"), stack.get("db")):
             if name:
                 await _run([DOCKER, "rm", "-f", name], limit_seconds=60)
         if stack.get("network"):
@@ -530,30 +597,40 @@ class DockerLabExecutor:
                 name=f"gt-probe-{secrets.token_hex(4)}", image=tag, network=stack["network"], limits=self.limits,
                 detach=False, labels={"ghosttrace.role": "probe"},
                 env={"SUPPORT_TEST_BASE_URL": stack["base_url"],
-                     "SUPPORT_TEST_SERVICE_TOKEN": token if token is not None else self.service_token},
+                     "SUPPORT_TEST_SERVICE_TOKEN": token if token is not None else self.service_token,
+                     **({"SUPPORT_TEST_MCP_URL": stack["mcp_url"]} if stack.get("mcp_url") else {})},
                 command=probe_command(req)), limit_seconds=60)
             data: dict[str, Any] = {}
             try:
                 data = json.loads(text.strip().splitlines()[-1])
             except (ValueError, IndexError):
                 pass
+            if req.get("kind") == "mcp_tool" and not data:
+                data = {"route": f"mcp:{req['tool']}", "error_class": "probe_failed"}
             out.append(RunOutcome(run_index=start_index + i, exit_code=code, route=data.get("route"),
                                   http_status=data.get("status"),
-                                  exception_type=data.get("exception_type"),
+                                  exception_type=data.get("exception_type") or data.get("error_class"),
                                   top_frame_function=data.get("top_frame_function"),
                                   top_frame_file=data.get("top_frame_file"),
                                   duration_ms=int((time.monotonic() - started) * 1000), log_excerpt=text[-1000:]))
         return out
 
     async def _pytest(self, stack: dict[str, str], tag: str, mounts: dict[str, str], paths: list[str],
-                      roots: tuple[Path, ...], *, token: str | None = None) -> TestRunReport:
+                      roots: tuple[Path, ...], *, token: str | None = None,
+                      config: tuple[Path, Path] | None = None) -> TestRunReport:
+        """``config`` = (checkout ``deploy/`` dir, its allowed root): tests read that ``lab.env``."""
+
         started = time.monotonic()
+        env = {"SUPPORT_TEST_BASE_URL": stack["base_url"],
+               "SUPPORT_TEST_SERVICE_TOKEN": token if token is not None else self.service_token}
+        if config is not None:
+            mounts = {**mounts, str(config[0]): "/checks/deploy"}
+            roots = (*roots, config[1])
+            env["SUPPORT_LAB_ENV_FILE"] = "/checks/deploy/lab.env"
         code, text = await _run_sandbox(hardened_run_args(
             name=f"gt-tests-{secrets.token_hex(4)}", image=tag, network=stack["network"], limits=self.limits,
             detach=False, labels={"ghosttrace.role": "tests"}, read_only_mounts=mounts, mount_roots=roots,
-            env={"SUPPORT_TEST_BASE_URL": stack["base_url"],
-                 "SUPPORT_TEST_SERVICE_TOKEN": token if token is not None else self.service_token},
-            command=pytest_command(paths)), limit_seconds=600)
+            env=env, command=pytest_command(paths)), limit_seconds=600)
         passed, failed, skipped, errors = parse_pytest_summary(text)
         return TestRunReport(selection=paths, exit_code=code, passed=passed, failed=failed, errors=errors,
                              skipped=skipped, duration_ms=int((time.monotonic() - started) * 1000),
@@ -581,7 +658,7 @@ class DockerLabExecutor:
         worktrees.append(src)
         tag = f"ghosttrace-lab/order-api:{m['source_commit'][:12]}"
         await self._build(src, tag)
-        stack = await self._start_stack(job_id=job.job_id, src=src, tag=tag)
+        stack = await self._start_stack(job_id=job.job_id, src=src, tag=tag, mcp=is_mcp(m))
         try:
             runs = await self._replay(stack, m, tag, 0, int(m["runs"]))
         finally:
@@ -612,18 +689,21 @@ class DockerLabExecutor:
         frozen = {str(base_src / "regression"): "/checks/regression"}
         # Only the trusted catalogue copy and this job's own scratch checkout may be mounted.
         catalogue_roots, frozen_roots = (ctx.catalogue_root / "faults",), (ctx.workdir,)
-        before_stack = await self._start_stack(job_id=job.job_id, src=base_src, tag=base_tag)
+        mcp = is_mcp(m)
+        before_cfg = (base_src / "deploy", ctx.workdir) if mcp else None
+        after_cfg = (patched_src / "deploy", ctx.workdir) if mcp else None
+        before_stack = await self._start_stack(job_id=job.job_id, src=base_src, tag=base_tag, mcp=mcp)
         try:
             before_runs = await self._replay(before_stack, m, base_tag, 0, int(m["runs"]))
             before = await self._pytest(before_stack, base_tag, catalogue, ["/checks/" + tests["failure_test"]],
-                                        catalogue_roots)
+                                        catalogue_roots, config=before_cfg)
         finally:
             await self._teardown(before_stack)
-        after_stack = await self._start_stack(job_id=job.job_id, src=patched_src, tag=patched_tag)
+        after_stack = await self._start_stack(job_id=job.job_id, src=patched_src, tag=patched_tag, mcp=mcp)
         try:
             after_runs = await self._replay(after_stack, m, patched_tag, 100, int(m["runs"]))
             after = await self._pytest(after_stack, patched_tag, catalogue, ["/checks/" + tests["verification_test"]],
-                                       catalogue_roots)
+                                       catalogue_roots, config=after_cfg)
             regression = await self._pytest(after_stack, patched_tag, frozen,
                                             ["/checks/" + t for t in tests["regression_suite"]], frozen_roots)
         finally:
@@ -777,21 +857,28 @@ class DockerLabExecutor:
             return StageReport(stage="business_recovered", ok=False, duration_ms=_ms(started),
                                error="GHOSTTRACE_LAB_SERVICE_TOKEN is not configured; business checks cannot run")
         tests = spec["tests"]
-        stack = {"network": network, "base_url": LAB_ORDER_API_URL}
+        manifest = spec.get("manifest")
+        mcp = isinstance(manifest, dict) and is_mcp(manifest)
+        stack = {"network": network, "base_url": LAB_ORDER_API_URL, **({"mcp_url": LAB_ORDER_MCP_URL} if mcp else {})}
         catalogue = {str(ctx.catalogue_root / "faults"): "/checks/faults"}
         frozen = {str(src / "regression"): "/checks/regression"}
         verification = await self._pytest(stack, LAB_PROBE_IMAGE, catalogue, ["/checks/" + tests["verification_test"]],
-                                          (ctx.catalogue_root / "faults",), token=token)
+                                          (ctx.catalogue_root / "faults",), token=token,
+                                          config=(src / "deploy", self.lab_checkouts) if mcp else None)
         regression = await self._pytest(stack, LAB_PROBE_IMAGE, frozen, ["/checks/" + t for t in tests["regression_suite"]],
                                         (self.lab_checkouts,), token=token)
         runs: list[RunOutcome] = []
-        manifest = spec.get("manifest")
         if manifest:
             runs = await self._replay(stack, manifest, LAB_PROBE_IMAGE, 0, int(spec.get("replay_runs", 3)), token=token)
         problems = [f"{name} tests failed (exit {r.exit_code}, {r.failed} failed, {r.errors} errors)"
                     for name, r in (("verification", verification), ("regression", regression))
                     if r.exit_code != 0 or r.failed or r.errors or not r.passed]
-        if manifest:
+        if manifest and mcp:
+            route = f"mcp:{manifest['input']['tool']}"
+            bad = [r for r in runs if r.route != route or r.exception_type or r.exit_code != 0]
+            if bad:
+                problems.append(f"{len(bad)}/{len(runs)} replays of the tool call {route} still fail")
+        elif manifest:
             path = manifest["input"]["path"]
             bad = [r for r in runs if r.route != path or r.exception_type or r.http_status is None
                    or not 200 <= r.http_status < 400]
@@ -801,7 +888,7 @@ class DockerLabExecutor:
             problems.append("no replayable request from the verification; the failing task was not re-run")
         return StageReport(stage="business_recovered", ok=not problems, duration_ms=_ms(started),
                            tests=[verification, regression], runs=runs, error="; ".join(problems)[:2000] or None,
-                           detail={"base_url": LAB_ORDER_API_URL, "replays": len(runs)})
+                           detail={"base_url": LAB_ORDER_MCP_URL if mcp else LAB_ORDER_API_URL, "replays": len(runs)})
 
     async def _lab_recover(self, job: ClaimedJob, ctx: ExecutionContext, service: str, baseline: str,
                            spec: dict[str, Any], network: str, token: str) -> RecoveryReport:
