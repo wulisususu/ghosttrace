@@ -48,6 +48,7 @@ export function DashboardPage() {
               )}
               <div className="flex flex-wrap gap-2">
                 <a className={buttonClass()} href="/api/v1/security/events/export?format=ocsf" target="_blank" rel="noreferrer">{t("overview.exportOcsf")}</a>
+                <Link className={buttonClass()} to="/guide">{t("overview.openGuide")} →</Link>
                 <Link className={buttonClass("primary")} to="/lab">{t("overview.openLab")} →</Link>
               </div>
             </div>

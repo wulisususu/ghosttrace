@@ -188,7 +188,9 @@ export function IncidentDetailPage() {
   const { id = "" } = useParams();
   const incident = useIncident(id);
   const roles = useRoles();
-  const [tab, setTab] = useState<Tab>("diagnosis");
+  const [search] = useSearchParams();
+  const requested = search.get("tab");
+  const [tab, setTab] = useState<Tab>(TABS.some((x) => x.id === requested) ? (requested as Tab) : "diagnosis");
   const integrations = useIntegrations();
   const llmStatus = integrations.data?.find((x) => x.name === "llm")?.status;
   const llmAvailable = llmStatus === "connected" || llmStatus === "degraded";

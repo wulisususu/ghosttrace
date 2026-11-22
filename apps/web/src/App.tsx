@@ -4,6 +4,7 @@ import { useMe } from "./api/hooks";
 import { Layout } from "./components/Layout";
 import { useI18n } from "./i18n";
 import { ErrorState, Loading } from "./components/ui";
+import { GuidePage } from "./pages/Guide";
 import { DiagnosisPage, IncidentDetailPage, IncidentsPage } from "./pages/Incidents";
 import { LoginPage } from "./pages/Login";
 import { DashboardPage, TargetsPage, TraceDetailPage, TracesPage } from "./pages/Observe";
@@ -22,6 +23,8 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<DashboardPage />} />
+        <Route path="guide" element={<GuidePage />} />
+        <Route path="guide/:incidentId" element={<GuidePage />} />
         <Route path="targets" element={<TargetsPage />} />
         <Route path="traces" element={<TracesPage />} />
         <Route path="traces/:taskId" element={<TraceDetailPage />} />
