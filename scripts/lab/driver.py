@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import secrets
 import subprocess
 import sys
 import time
@@ -56,6 +57,9 @@ class Failed(RuntimeError):
 class Run:
     def __init__(self, kind: str, run: str) -> None:
         self.kind, self.run = kind, run
+        # Idempotency keys must be unique per execution: a re-used run number (e.g. a second rehearsal #1)
+        # with the old key would replay or refuse the earlier request (found on 2026-11-22).
+        self.nonce = secrets.token_hex(3)
         self.path = STATE / f"{kind}-{run}.json"
         self.facts: dict[str, Any] = {"kind": kind, "run": run, "started_at": now(), "steps": []}
 
@@ -154,7 +158,7 @@ def inject(r: Run, scenario: str) -> dict[str, Any]:
     if live:
         raise Failed(f"a live experiment exists ({live[0]['id']} {live[0]['scenario_id']} {live[0]['status']}); "
                      "restore it first")
-    out = call("POST", "/lab/experiments", body={"scenario_id": scenario}, key=f"drv-{r.kind}-{r.run}-inject")
+    out = call("POST", "/lab/experiments", body={"scenario_id": scenario}, key=f"drv-{r.kind}-{r.run}-{r.nonce}-inject")
     e = wait("injection", lambda: call("GET", f"/lab/experiments/{out['resource_id']}"),
              lambda e: e["status"] in ("running", "failed", "needs_attention", "restore_failed", "restored"), 900)
     r.step("inject", experiment=e["id"], status=e["status"], mode=e["execution_mode"],
@@ -190,7 +194,7 @@ def incident_for(r: Run, category: str, since: str) -> dict[str, Any]:
 
 def diagnose(r: Run, incident_id: str, *, use_llm: bool) -> dict[str, Any]:
     d = call("POST", f"/incidents/{incident_id}/diagnoses", body={"use_llm": use_llm, "force": True},
-             key=f"drv-{r.kind}-{r.run}-diag")
+             key=f"drv-{r.kind}-{r.run}-{r.nonce}-diag")
     job = wait("diagnosis job", lambda: call("GET", f"/jobs/{d['job_id']}"),
                lambda j: j["status"] in ("succeeded", "failed", "dead"), 600)
     if job["status"] != "succeeded":
@@ -256,7 +260,7 @@ def gt_f001_to_reproduction(r: Run, *, use_llm: bool) -> tuple[dict[str, Any], d
     r.step("fault_probes", probes=[probe() for _ in range(3)])
     inc = incident_for(r, "application.code_exception", started)
     diag = diagnose(r, inc["id"], use_llm=use_llm)
-    rep = call("POST", f"/incidents/{inc['id']}/reproductions", body={}, key=f"drv-{r.kind}-{r.run}-repro")
+    rep = call("POST", f"/incidents/{inc['id']}/reproductions", body={}, key=f"drv-{r.kind}-{r.run}-{r.nonce}-repro")
     rep = wait("reproduction", lambda: call("GET", f"/reproductions/{rep['resource_id']}"),
                lambda x: x["status"] in ("completed", "failed"), 1200, 10)
     r.step("reproduction", id=rep["id"], result=rep["result"], mode=rep["execution_mode"],
@@ -267,7 +271,7 @@ def gt_f001_to_reproduction(r: Run, *, use_llm: bool) -> tuple[dict[str, Any], d
 
 
 def verify(r: Run, patch: dict[str, Any]) -> dict[str, Any]:
-    v = call("POST", f"/patches/{patch['id']}/verifications", key=f"drv-{r.kind}-{r.run}-verify-v{patch['version']}")
+    v = call("POST", f"/patches/{patch['id']}/verifications", key=f"drv-{r.kind}-{r.run}-{r.nonce}-verify-v{patch['version']}")
     ver = wait("verification", lambda: call("GET", f"/verifications/{v['resource_id']}"),
                lambda x: x["status"] == "completed", 2400, 15)
     r.step("verification", patch=patch["id"], version=patch["version"], id=ver["id"], result=ver["result"],
@@ -306,7 +310,7 @@ def awaiting(r: Run, inc: dict[str, Any], patch: dict[str, Any]) -> None:
 def ai_prepare(r: Run) -> None:
     inc, diag = gt_f001_to_reproduction(r, use_llm=True)
     for n in range(1, MAX_PATCH_VERSIONS + 1):
-        g = call("POST", f"/diagnoses/{diag['id']}/patches", key=f"drv-{r.kind}-{r.run}-gen{n}")
+        g = call("POST", f"/diagnoses/{diag['id']}/patches", key=f"drv-{r.kind}-{r.run}-{r.nonce}-gen{n}")
         job = wait("patch generation", lambda g=g: call("GET", f"/jobs/{g['job_id']}"),
                    lambda j: j["status"] in ("succeeded", "failed", "dead"), 700)
         if job["status"] != "succeeded":
