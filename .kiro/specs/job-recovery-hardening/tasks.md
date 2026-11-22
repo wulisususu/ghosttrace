@@ -10,4 +10,4 @@
   - _Requirements: 1, 2, 3_
 - [x] 4. Runner: `dispatch.deliver()` records hook delivery; dead/cancelled sweep wired into `run_all` as `runner_jobs_dead_lettered`
   - _Requirements: 4_
-- [ ] 5. Full suite, ruff, mypy, secret scan; branch pushed, remote CI — local PASS 2026-11-22: 588 passed, ruff and mypy clean (151 files), secret scan 0 findings, `test_job_recovery.py` 13 passed ×3 runs; push and remote CI pending
+- [x] 5. Full suite, ruff, mypy, secret scan; branch pushed, remote CI — local PASS 2026-11-22: 588 passed, ruff and mypy clean (151 files), secret scan 0 findings, `test_job_recovery.py` 13 passed ×3 runs; remote CI PASS: GitHub Actions run 45033443751 on f0a1388
