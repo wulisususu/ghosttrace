@@ -1,0 +1,129 @@
+{
+ "verdict": "STRICT_FAIL",
+ "checks": [
+  {
+   "name": "1_fault_injected_real",
+   "ok": true,
+   "mode": "real",
+   "attested": true,
+   "faulty_commit": "7c0a59c2c1d3432cc18f342b9cddb49ab09108bb"
+  },
+  {
+   "name": "1_agent_tool_calls_failed",
+   "ok": false,
+   "chats": [
+    null,
+    "failed",
+    "failed"
+   ],
+   "tool": "track_shipping"
+  },
+  {
+   "name": "2_alerts_fired_and_incident_open_until_apply",
+   "ok": false,
+   "alerts": [
+    [
+     "R11",
+     "2026-11-23T13:55:15.648246+00:00",
+     null
+    ],
+    [
+     "R11",
+     "2026-11-23T13:55:18.849999+00:00",
+     null
+    ]
+   ],
+   "apply_requested": "None",
+   "incident_resolved_at": "None"
+  },
+  {
+   "name": "3_llm_root_cause_and_patch",
+   "ok": true,
+   "diagnosis_generated_by": "rules_and_llm",
+   "llm_status": "ok",
+   "patch_generated_by": "llm",
+   "rule": "R11",
+   "location": "deploy/lab.env:2",
+   "patch_files": [
+    "deploy/lab.env"
+   ]
+  },
+  {
+   "name": "4_sandbox_reproduction_and_verification",
+   "ok": true,
+   "reproduction": [
+    "reproduced",
+    "real"
+   ],
+   "verification": [
+    "PASSED",
+    "real"
+   ]
+  },
+  {
+   "name": "5_owner_approved_and_applied_before_deadline",
+   "ok": false,
+   "approved_by": null,
+   "approved_at": null,
+   "consumed_at": null,
+   "apply_requested": "None",
+   "deadline": "2026-11-23T14:25:07.725228Z"
+  },
+  {
+   "name": "6_mcp_tool_and_agent_task_succeed_after_fix",
+   "ok": false,
+   "apply_status": null,
+   "attested": null,
+   "failed_tools": [
+    "track_shipping"
+   ],
+   "tool_verdicts": null,
+   "unproven": null,
+   "runner_replays": [],
+   "agent_chat": null,
+   "agent_chat_live_patch": null,
+   "agent_chat_at": "None",
+   "restore_requested": "2026-11-23 14:23:38.513416+00:00"
+  },
+  {
+   "name": "7_alerts_closed_by_business_route_not_health",
+   "ok": false,
+   "recovery": [
+    null,
+    null
+   ],
+   "expected": [
+    "tool:track_shipping",
+    "tool:track_shipping"
+   ],
+   "alert_ends": [
+    "None",
+    "None"
+   ],
+   "apply_requested": "None",
+   "recovered_by_other_instance": [
+    true,
+    true
+   ]
+  },
+  {
+   "name": "8_resolved_after_recovery_and_stable_window",
+   "ok": false,
+   "workflow": "awaiting_approval",
+   "state": "open",
+   "business_recovered": "None",
+   "resolved_at": "None",
+   "seconds_after_last_alert": null,
+   "stable_seconds": 60
+  },
+  {
+   "name": "8_lab_restored_verified_signed",
+   "ok": true,
+   "status": "restored",
+   "restore_verified": true,
+   "attested": true
+  }
+ ],
+ "checked_at": "2026-11-23T14:24:36.048427+00:00",
+ "source": "mcp-2.json (unchanged) + live API"
+}
