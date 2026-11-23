@@ -56,6 +56,8 @@ Owner observations during approval (recorded as found, not yet fixed):
 
 Count toward "GT-F001 ≥ 5 independent real closed loops": **5 PASS, 0 FAIL, 1 NOT_COMPLETED** (PASS: runs 3, 4, 5, 6, 8; NOT_COMPLETED: run 7, approval timeout, not a closed loop). Runs 3–5 carry the incident-state finding below (workflow resolution valid, incident `state` resolved during the fault); runs 6 and 8 are the PASS runs without it. Whether 3–5 count is the owner's call.
 
+**Owner decision 2026-11-23 — strict closed-loop acceptance: 2/5** (runs 6 and 8). Runs 3–5 recovered the business but the incident `state` was resolved early by `/health`; they stay recorded as PASS under the earlier criteria and do not count toward the strict 5/5. Three more strict runs are needed (task A). From run 9 on, `driver.py finish` writes a machine-checked `strict.verdict` (owner's 8 criteria; branch `feat/console-approval-clarity`, spec requirement 12).
+
 Observations 1–4 are addressed on branch `feat/console-approval-clarity` (`b1f608e`, CI PASS),
 deployed to the lab host before run 5: full digest with copy on the patch page, in the approve
 confirmation and on each approval row; decision time, expiry and consumption labelled separately;
