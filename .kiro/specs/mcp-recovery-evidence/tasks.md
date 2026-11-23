@@ -30,6 +30,14 @@
     (`mcp_unreachable` / HTTP 500 do not count); records without `failed_tools` keep the old check (legacy).
   - Tests: tests/unit/test_docker_lab_checks.py (+3), examples/.../tests/test_mcp_unreachable.py (8),
     tests/unit/test_lab_driver_fault_chats.py (9).
+  - Full suite 702 passed; ruff and mypy clean; GitHub Actions run 45226373458 success on aeff326. Deployed
+    2026-11-23 with no live experiment and no open job (api, worker rebuilt; runner synced and restarted). Lab
+    target upgrade: operator commit `a1fc725` ("lab target upgrade from GhostTrace aeff326 (operator)",
+    `agent/tools.py` and `agent/service.py` only; the lab copies were byte-identical to the pre-change sources),
+    runner checkout `src-a1fc7253ab57-operator`, only `support-agent` rebuilt. Read-only pre-flight: 0 live
+    experiments, 0 open jobs, runner online, lab.env at 8101, in-container port probes ok for order-api:8101,
+    order-mcp:8102 and support-agent:8103, one baseline chat `succeeded` with `failed_tools: []`. Strict re-check
+    in memory (no file written): ai-8..11 STRICT_PASS; mcp-1 and mcp-2 STRICT_FAIL as before (check 1b legacy).
 - [ ] 8. GT-F002 run 2 — only after the owner says 「现在开始」; approval and apply by the owner
   - Attempt 1 (2026-11-23, run 2): NOT_COMPLETED / STRICT_FAIL. Reached awaiting_approval 13:56:45Z (patch v1
     sha256:861cd226…f387 verified in the real sandbox); no approval or apply before the deadline 14:25:07Z; the driver
