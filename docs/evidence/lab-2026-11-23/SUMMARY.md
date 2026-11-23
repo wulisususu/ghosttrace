@@ -210,3 +210,38 @@ Owner's run 11 observations, answered from the API and audit log:
   the numbers 1698–1701 to other entries.
 - "R10, R11, R12": the three closed alerts are all R10 (starts 09:29:19/20/21Z, all ended 09:34:15.03Z,
   `recovery_route /orders/1001`).
+
+## GT-F002 (task B) — mcp run 1: NOT_COMPLETED
+
+Files: `mcp-1.json` / `mcp-1.log` (driver up to AWAITING_APPROVAL, unchanged), `mcp-1-outcome.json`
+(the rest, read from the server records afterwards).
+
+| Step | Result |
+|---|---|
+| Inject 8101 → 8199 (signed, faulty commit 5206246) | ok, 09:53:40Z |
+| Agent chats | 3/3 failed, connection refused |
+| R11 alert → incident 3e9cfc17 open | ok |
+| Diagnosis | R11 `supported`, `deploy/lab.env:2`, LLM agrees with the rules |
+| Reproduction / verification | 3/3 real; PASSED real, attested (before 1/0, after 1/0, regression 5/0) |
+| Owner approved / applied | 09:59:12Z / 09:59:20Z (audit 1745/1747), before the 10:23:40Z deadline |
+| Apply saga | `business_recovered` 09:59:44Z (audit 1756); 3× `track_shipping` 200 on order-mcp |
+| Alerts | 3 of 4 R11 (+5 R3 children) closed 09:59:43Z by `tool:track_shipping`; **R11 `get_order` (09:53:50Z) never closed** |
+| Incident resolved | **no** — still open |
+| `finish` (agent chat before restore, strict verdict) | **not run** before the TTL |
+| Restore | watchdog, TTL expired, 10:23:59Z (audit 1766), attested |
+
+Why it isn't a pass, both causes recorded:
+
+1. The operator agent did not run `finish` between the apply and the TTL. A chat now would hit the
+   restored lab (port 8101 from the restore commit) and succeed regardless of the patch, so it was not run.
+2. Even with `finish` in time, the incident would most likely not have resolved: the third fault chat
+   called `get_order`, and R9 recovery needs a success on the same operation. The runner's
+   business-recovery replay only exercises `mcp:track_shipping`, and the shipping question normally
+   makes the agent call `track_shipping` only. This is a gap in the GT-F002 recovery path, not a timing issue.
+
+Side effects: this run's `track_shipping` successes closed the older GT-F002 incidents (11-12 and the two
+11-22 rehearsals), which resolved at 10:00:53Z after the 60 s window — the gate works when every alert's
+operation recovers.
+
+Separate gap: the support-agent R3 incident (50ff3912…, open since 11-12) can never recover — support-agent
+server spans are `/chat` with no tool name, so nothing matches `tool:<name>`. It did not block 3e9cfc17.

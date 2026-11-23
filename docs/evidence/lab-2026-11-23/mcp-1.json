@@ -1,0 +1,258 @@
+{
+ "kind": "mcp",
+ "run": "1",
+ "started_at": "2026-11-23T09:53:38.508730+00:00",
+ "steps": [
+  {
+   "step": "baseline_chat",
+   "at": "2026-11-23T09:53:40.046004+00:00",
+   "status": "succeeded",
+   "task_id": "task_69369fd8020947819f76760120d3d74f",
+   "trace_id": "b556aeaf3c62c4325436b758d7425953",
+   "reply": "Same answer as before \u2014 order **1001** is **in transit**:\n\n- **Carrier:** Example Post\n- **Estimated delivery:** November 3, 2026 (09:00 UTC)\n- **Last tracking update:** November 1, 2026 (09:00 UTC)\n\n"
+  },
+  {
+   "step": "inject",
+   "at": "2026-11-23T09:53:45.225599+00:00",
+   "experiment": "d00adf9f-1da7-4c5a-9d50-65e5ca4520f2",
+   "status": "running",
+   "mode": "real",
+   "attested": true,
+   "faulty_commit": "5206246cf197a4a10cbd98626c21a8cc738562bf",
+   "checks": [
+    {
+     "ok": true,
+     "name": "deployed",
+     "detail": {
+      "error": null,
+      "commit": "5206246cf197a4a10cbd98626c21a8cc738562bf",
+      "running": true,
+      "image_id": "sha256:7608783fb5674cb1b28d87ea2e5869f1ea86719b7ed8f769bc7a54289a38b033",
+      "container_id": "51237a2864edffffd445e564313f89876d0ab6d3e2af53790ab7b9421016ded4",
+      "built_image_id": "sha256:7608783fb5674cb1b28d87ea2e5869f1ea86719b7ed8f769bc7a54289a38b033"
+     }
+    },
+    {
+     "ok": true,
+     "name": "config_applied",
+     "detail": {
+      "keys": 3,
+      "missing": []
+     }
+    }
+   ],
+   "failure": null
+  },
+  {
+   "step": "fault_chats",
+   "at": "2026-11-23T09:53:54.244052+00:00",
+   "chats": [
+    {
+     "status": "failed",
+     "task_id": "task_2fa99f88fb7a4b8d921ccc4f5f6fd509",
+     "trace_id": "4138a329f15f5df16510f0acea9ed696",
+     "reply": "I'm sorry, but I still can't get through \u2014 the order service is unreachable, so I'm unable to check the shipping status for order 1001 right now. I don't want to guess at an answer, so please try agai"
+    },
+    {
+     "status": "failed",
+     "task_id": "task_950b0ad3193340ac85a37192753fd876",
+     "trace_id": "b4425c1793a11c51ae424f4699c6b26f",
+     "reply": "I'm sorry, but I still can't retrieve the shipping status for order 1001. Both the shipping lookup and the order lookup are failing because the order service is unreachable (connection refused) \u2014 this"
+    },
+    {
+     "status": "failed",
+     "task_id": "task_dde2ddafa5a54ef09704db12c0911fb9",
+     "trace_id": "05f22c86e734ad15e55e34579a3746c2",
+     "reply": "I'm sorry \u2014 I retried, and the order service is still unreachable, so I still can't look up the shipping status for order 1001. I won't guess at a status without being able to see the actual data.\n\nPl"
+    }
+   ]
+  },
+  {
+   "step": "incident",
+   "at": "2026-11-23T09:53:54.257967+00:00",
+   "id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0",
+   "category": "dependency.connection_refused",
+   "title": "R11 Dependency connection refused",
+   "workflow": "detected",
+   "first_seen": "2026-11-23T09:53:46.534882Z"
+  },
+  {
+   "step": "diagnosis",
+   "at": "2026-11-23T09:54:24.316259+00:00",
+   "id": "7f09d1cb-398e-4116-a424-d28d0e3f2efa",
+   "assessment": "supported",
+   "category": "dependency.connection_refused",
+   "generated_by": "rules_and_llm",
+   "rule": "R11",
+   "location": {
+    "file": "deploy/lab.env",
+    "line": 2,
+    "source": "config_declaration",
+    "matched": "order-api:8199",
+    "function": null,
+    "authorized": true,
+    "repository": "support-agent-lab"
+   },
+   "llm": {
+    "status": "ok",
+    "model": "deepseek-flash",
+    "finish_reason": "stop",
+    "completion_tokens": 4950
+   },
+   "hypotheses": [
+    {
+     "source": "rules",
+     "rule_id": "R11",
+     "support_level": "high",
+     "accepted": null
+    },
+    {
+     "source": "rules",
+     "rule_id": "R3",
+     "support_level": "low",
+     "accepted": null
+    },
+    {
+     "source": "llm",
+     "rule_id": null,
+     "support_level": "llm_inference",
+     "accepted": true
+    },
+    {
+     "source": "llm",
+     "rule_id": null,
+     "support_level": "llm_inference",
+     "accepted": true
+    },
+    {
+     "source": "llm",
+     "rule_id": null,
+     "support_level": "llm_inference",
+     "accepted": true
+    }
+   ]
+  },
+  {
+   "step": "reproduction",
+   "at": "2026-11-23T09:54:44.367352+00:00",
+   "id": "94441768-a5cb-4886-81f7-99c78ce41977",
+   "result": "reproduced",
+   "mode": "real",
+   "source_commit": "5206246cf197a4a10cbd98626c21a8cc738562bf",
+   "input": {
+    "kind": "mcp_tool",
+    "tool": "track_shipping",
+    "service": "order-mcp",
+    "arguments": {
+     "order_id": 1001,
+     "customer_key": "demo-ada"
+    },
+    "identity_ref": "seed:demo-ada"
+   },
+   "runs": [
+    [
+     "mcp:track_shipping",
+     null,
+     "connection_refused"
+    ],
+    [
+     "mcp:track_shipping",
+     null,
+     "connection_refused"
+    ],
+    [
+     "mcp:track_shipping",
+     null,
+     "connection_refused"
+    ]
+   ]
+  },
+  {
+   "step": "patch",
+   "at": "2026-11-23T09:54:49.404781+00:00",
+   "id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+   "version": 1,
+   "status": "proposed",
+   "digest": "sha256:861cd226b6d575ca3ab125e4ae69e9ec3ff2e0b183bd3c556ee50bf0787ef387",
+   "generated_by": "llm",
+   "model": "deepseek-flash",
+   "prompt": "patch-v2",
+   "files": [
+    "deploy/lab.env"
+   ],
+   "risk": "none",
+   "violations": [],
+   "feedback": [],
+   "basis": {
+    "source": "llm",
+    "summary": "The effective order-api URL used by order-mcp is http://order-api:8199, while deploy/lab.env line 2 configures http://order-api:8101; this port mismatch likely causes the connection refusals.",
+    "agreement": "agrees_with_rules",
+    "frame_role": null,
+    "code_location": {
+     "file": "deploy/lab.env",
+     "line": 2,
+     "function": null,
+     "authorized": true
+    },
+    "hypothesis_id": "llm_001",
+    "recommended_action": "Align order-mcp's order-api URL with the actual order-api port (likely 8101 from deploy/lab.env) and restart/redeploy order-mcp.",
+    "diagnosis_generated_by": "rules_and_llm"
+   },
+   "attempts": [
+    {
+     "attempt": 1,
+     "accepted": true,
+     "finish_reason": "stop",
+     "errors": []
+    }
+   ],
+   "rationale": "The order-mcp service is attempting connections to http://order-api:8199 (the value set in deploy/lab.env), but the real order-api port is 8101. The smallest safe fix is to update SUPPORT_ORDER_API_URL in deploy/lab.env to point at http://order-api:8101, eliminating the connection-refused failures.",
+   "diff": "diff --git a/deploy/lab.env b/deploy/lab.env\nindex c1465ed..578a2d0 100644\n--- a/deploy/lab.env\n+++ b/deploy/lab.env\n@@ -1,4 +1,4 @@\n # Support lab service wiring (part of the authorized lab repository; config faults patch this file)\n-SUPPORT_ORDER_API_URL=http://order-api:8199\n+SUPPORT_ORDER_API_URL=http://order-api:8101\n SUPPORT_MCP_URL=http://order-mcp:8102/mcp\n SUPPORT_AGENT_URL=http://support-agent:8103\n"
+  },
+  {
+   "step": "verification",
+   "at": "2026-11-23T09:55:34.465666+00:00",
+   "patch": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+   "version": 1,
+   "id": "080d7759-a608-4485-9f48-5562e8b41727",
+   "result": "PASSED",
+   "verified": true,
+   "mode": "real",
+   "reasons": [],
+   "before": [
+    1,
+    0
+   ],
+   "after": [
+    1,
+    0
+   ],
+   "regression": [
+    5,
+    0
+   ],
+   "attestation": {
+    "status": "verified",
+    "key_fingerprint": "ed25519:5b83747d2ead801aa8303d084547aee134bd50291bbc4cc5fab94189a759ca2d",
+    "manifest_digest": "sha256:7e70b6efbd7c67671ef0ffffca29e293fe20da8954f303707366be908b4df40a"
+   }
+  },
+  {
+   "step": "awaiting_approval",
+   "at": "2026-11-23T09:55:34.476242+00:00",
+   "incident": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0",
+   "workflow": "awaiting_approval",
+   "patch": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+   "version": 1,
+   "digest": "sha256:861cd226b6d575ca3ab125e4ae69e9ec3ff2e0b183bd3c556ee50bf0787ef387"
+  }
+ ],
+ "experiment": "d00adf9f-1da7-4c5a-9d50-65e5ca4520f2",
+ "incident": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0",
+ "diagnosis": "7f09d1cb-398e-4116-a424-d28d0e3f2efa",
+ "patch": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+ "awaiting_since": "2026-11-23T09:55:34.476209+00:00",
+ "result": "AWAITING_APPROVAL",
+ "ended_at": "2026-11-23T09:55:34.476659+00:00",
+ "next": "owner: approve and apply this patch in the console, then run `finish`"
+}

@@ -1,0 +1,64 @@
+{
+  "run": "mcp-1",
+  "scenario": "GT-F002",
+  "result": "NOT_COMPLETED",
+  "recorded_at": "2026-11-23T12:05:00Z",
+  "recorded_from": "server records (postgres audit_events, alerts, events, incidents, lab_experiments, lab_applies) read 11:55-12:05 UTC; mcp-1.json (AWAITING_APPROVAL) left unchanged",
+  "why_not_completed": [
+    "finish was never run before the TTL: the operator agent (Claude) did not run it between the owner's apply (09:59:20) and the watchdog restore (10:23:44). The lab now runs the restored commit, so a post-hoc agent chat would succeed regardless of the patch; it was deliberately not run.",
+    "the incident never resolved: one R11 alert (order-mcp get_order, 09:53:50.636) and its correlated R3 child stayed firing, because nothing called get_order successfully after the apply - the runner's business-recovery replay only exercises mcp:track_shipping."
+  ],
+  "owner_steps_in_time": {
+    "approved": {"audit_seq": 1745, "at": "2026-11-23T09:59:12.443Z", "actor": "approver"},
+    "apply_requested": {"audit_seq": 1747, "at": "2026-11-23T09:59:20.861Z", "actor": "approver"},
+    "deadline": "2026-11-23T10:23:40.161Z"
+  },
+  "apply_saga": {
+    "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+    "status": "business_recovered",
+    "applied_commit": "6efe7600a0ad61949461a147bd8441a7c83f8b2d",
+    "audit": {"committed": 1748, "deployed": 1754, "health_verified": 1755, "business_recovered": 1756, "patch_applied_to_lab": 1757},
+    "business_recovered_at": "2026-11-23T09:59:44.186Z",
+    "patch_status": "applied_to_lab"
+  },
+  "post_apply_successes": [
+    {"at": "09:59:40.170576", "service": "order-mcp", "tool": "track_shipping", "http_status": 200, "span": "server"},
+    {"at": "09:59:41.980818", "service": "order-mcp", "tool": "track_shipping", "http_status": 200, "span": "server"},
+    {"at": "09:59:43.77807", "service": "order-mcp", "tool": "track_shipping", "http_status": 200, "span": "server"}
+  ],
+  "alerts_this_incident": {
+    "incident": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0",
+    "closed_at_09_59_43_by_tool_track_shipping": "R11 x3 (09:53:46, :48, :53) + R3 children x5",
+    "still_firing": [
+      {"rule": "R11", "starts_at": "09:53:50.63595", "resource": "order-mcp@51237a2864ed", "operation": "tool:get_order", "trigger_trace": "b4425c1793a11c51ae424f4699c6b26f"},
+      {"rule": "R3", "starts_at": "09:53:50.63595", "correlated_by": "trace_id", "child_of": "the get_order R11 alert"}
+    ],
+    "incident_state_at_record": {"state": "open", "workflow_status": "awaiting_approval", "resolved_at": null}
+  },
+  "side_effects_of_this_run": {
+    "older_incidents_resolved_at_10_00_53": ["ff8fad74...", "27e25d67...", "7a9c6467...", "4ec97995... (11-22 rehearsal 1)", "11bba890... (11-22 rehearsal 2)"],
+    "note": "these older GT-F002 incidents had only track_shipping alerts; this run's track_shipping successes closed them and they resolved after the 60 s window, showing the recovery gate works when every alert's operation succeeds"
+  },
+  "separate_gap_found": {
+    "support_agent_r3_incident": "50ff3912... (open since 2026-11-12, 11 alerts)",
+    "finding": "primary R3 alerts on support-agent (tool.failed) have never closed (10 firing, 0 resolved ever): support-agent's server spans are /chat without tool_name, so no span matches operation tool:<name>. This incident is separate from 3e9cfc17 and did not block it."
+  },
+  "lab_restore": {
+    "by": "ghosttrace:watchdog", "reason": "TTL expired",
+    "requested": {"audit_seq": 1758, "at": "2026-11-23T10:23:44.131Z"},
+    "restored": {"audit_seq": 1766, "at": "2026-11-23T10:23:59.101Z"},
+    "attested": true, "experiment_status": "restored"
+  },
+  "strict_checks_assessment": {
+    "1_fault_injected_real": "ok (signed injection, faulty commit 5206246)",
+    "1_agent_tool_calls_failed": "ok (3/3 chats failed, connection refused)",
+    "2_alerts_fired_and_incident_open_until_apply": "ok",
+    "3_llm_root_cause_and_patch": "ok (R11, deploy/lab.env:2, LLM agrees_with_rules, patch files [deploy/lab.env])",
+    "4_sandbox_reproduction_and_verification": "ok (3/3 reproduced; verification PASSED real, attested)",
+    "5_owner_approved_and_applied_before_deadline": "ok (09:59:12 / 09:59:20)",
+    "6_mcp_tool_and_agent_task_succeed_after_fix": "partial - runner replay of mcp:track_shipping succeeded (3x 200); no agent chat was made before the restore",
+    "7_alerts_closed_by_business_route_not_health": "partial - 3 of 4 R11 alerts closed by tool:track_shipping after the apply; the get_order alert never closed",
+    "8_resolved_after_recovery_and_stable_window": "FAIL - incident never resolved",
+    "8_lab_restored_verified_signed": "ok (TTL restore, attested) - but by the watchdog, not by finish"
+  }
+}
