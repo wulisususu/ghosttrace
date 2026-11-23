@@ -170,9 +170,12 @@ owner counted run 6 as strict; this is recorded for the owner to confirm.
 |---|---|---|---|
 | `ai-9.json` | **PASS** | **STRICT_PASS** (all 10 checks) | Driver `0e34a20`. GT-F001 injected 08:28:50Z (faulty commit `a9cb3d3`, attested; deadline 08:58:51Z) → probes: 1 `ConnectError` while the container restarted, then 2× HTTP 500 → incident R10 (`aa906ca9`), 2 alerts on `order-api@2b3ee609d0d0` → diagnosis rules + LLM (`partial`, `agrees_with_rules`) → reproduction real 3/3 `KeyError` → LLM patch v1 right first time (line 79, digest `sha256:749bb4c2…bed91`) → real verification PASSED (attested) 1/0, 2/0, 5/0 → `awaiting_approval` → owner checked the Runner page (no restore since 08:28Z) and the deadline line, approved v1 08:34:47Z (audit 1566), Lab apply requested 08:34:58Z → patched container `order-api@cd3517c9c72d` first seen 08:35:12Z; both alerts resolved 08:35:15Z by `/orders/1001` from it → apply `business_recovered` (attested; audit 1575–1578 at 08:35:20Z; runner replays 3×200) → incident `resolved` 08:36:15.18Z (audit 1579), 60.10 s after the last alert closed → `finish` 08:38:05Z: driver probe `/orders/1001` 200 at 08:38:05.74Z, restore requested 08:38:07.67Z → restored, `restore_verified`, attested. |
 | `ai-10.json` | **PASS** | **STRICT_PASS** (all 10 checks) | GT-F001 injected 09:00:23Z (faulty commit `da97b28`, attested; deadline 09:30:23Z) → probes: 1 `ConnectError`, then 2× HTTP 500 → incident R10 (`10603918`), 2 alerts → diagnosis rules + LLM (`partial`, `agrees_with_rules`) → reproduction real 3/3 `KeyError` → **LLM patch v1 renamed the public field again** (`"tracking_status": row["tracking_status"]`, digest `sha256:f75e4b62…` = run 6's v1 text) → **real verification FAILED** (attested): after 1/1, regression 4/1 → v1 `superseded` → **v2 generated with v1's failure as feedback** (`verification_feedback: [v1 FAILED, 45790a67…]`; model hunk header `@@ -77` stored as git's `@@ -76`, `corrected_hunks: [77 → 76]`) → real verification PASSED (attested) 1/0, 2/0, 5/0 → owner approved v2 09:07:29Z (audit 1632), apply requested 09:07:37Z → both alerts resolved 09:07:54Z by `/orders/1001` from the patched container → apply `business_recovered` (attested; audit 1641–1644 at 09:08:00Z) → incident `resolved` 09:08:55.96Z (audit 1645), 61.4 s after the last alert closed → `finish` 09:24:42Z: driver probe 200 at 09:24:42.45Z, restore requested 09:24:44.04Z → restored, `restore_verified`, attested. |
+| `ai-11.json` | **PASS** | **STRICT_PASS** (all 10 checks) | GT-F001 injected 09:29:13Z (faulty commit `635a762`, attested; deadline 09:59:13Z) → 3 probes HTTP 500 → incident R10 (`ad8c6ee9`), 3 R10 alerts → diagnosis rules + LLM (`partial`, `agrees_with_rules`) → reproduction real 3/3 `KeyError` → LLM patch v1 right first time (model hunk header `@@ -74` stored as git's `@@ -76`, `corrected_hunks: [74 → 76]`; digest `sha256:749bb4c2…bed91`) → real verification PASSED (attested) 1/0, 2/0, 5/0 → owner approved v1 09:33:49Z (audit 1688), apply requested 09:33:57Z (1690), committed/dispatched 09:33:58Z (1691/1693) → all 3 alerts resolved 09:34:15.03Z by `/orders/1001` from the patched container → deployed / health_verified / `business_recovered` / applied 09:34:20Z (1697–1700, attested; runner replays 3×200) → incident `resolved` 09:35:18.53Z (1701), 63.5 s after the alerts closed → `finish` 09:37:02Z: driver probe 200 at 09:37:02.88Z, restore requested 09:37:04.65Z → restored, `restore_verified`, attested. |
 
-Strict count: by the checker **3** (runs 8, 9, 10); by the owner's count **4** (runs 6, 8, 9, 10 — run 6
-misses only the agent's own post-fix probe, see the strict re-check above). One more run planned (11).
+Strict count (task A complete): by the checker **4/5** — runs 8, 9, 10, 11 STRICT_PASS; by the owner's
+count **5/5** — runs 6, 8, 9, 10, 11 (run 6 misses only check 6, the agent's own post-fix probe, which ran
+after the TTL restore; its business recovery is proven by the runner's signed replays). Task A's three
+new runs (9, 10, 11) are all STRICT_PASS.
 
 Recurring timing, same in runs 6, 8 and 9 (not anomalies):
 
@@ -196,3 +199,14 @@ Owner's two questions during run 10, answered from the lab database:
 - `patch.applied_to_lab` actor: audit 1644 (run 10) is `ghosttrace:runner`, as in runs 6, 8, 9
   (1419, 1521, 1578); the timeline API returns `source: ghosttrace:runner` for it. The adjacent
   `patch.apply requested` (audit 1634) is `approver`.
+
+Owner's run 11 observations, answered from the API and audit log:
+
+- Restore jobs: the owner re-read the Runner page (5 restores: 17:24:44, 16:38:08, 16:05:32, 15:22:17,
+  12:53:11 UTC+8) and withdrew the run 10 query; matches the database list above.
+- "Missing apply stages": all present — committed 1691, dispatched 1693, deployed 1697, health_verified
+  1698, `business_recovered` 1699, applied 1700 (`ghosttrace:runner`), resolved 1701; the approval is audit
+  1688 "Patch v1 approved by approver" (source `approver`), apply requested 1690. The owner's reading mapped
+  the numbers 1698–1701 to other entries.
+- "R10, R11, R12": the three closed alerts are all R10 (starts 09:29:19/20/21Z, all ended 09:34:15.03Z,
+  `recovery_route /orders/1001`).
