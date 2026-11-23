@@ -428,7 +428,7 @@ def ts(value: Any) -> datetime | None:
     return datetime.fromisoformat(str(value).replace("Z", "+00:00")) if value else None
 
 
-def strict_checks(facts: dict[str, Any], *, owner_probe_at: str | None) -> dict[str, Any]:
+def strict_checks(facts: dict[str, Any], *, owner_probe_at: str | None, kind: str = "ai") -> dict[str, Any]:
     """The owner's strict closed-loop acceptance (2026-11-23), checked against the live API and this run's
     evidence. Every check records the values it compared; the verdict is STRICT_PASS only if all hold."""
 
@@ -444,9 +444,17 @@ def strict_checks(facts: dict[str, Any], *, owner_probe_at: str | None) -> dict[
     inject = (steps.get("inject") or [{}])[0]
     check("1_fault_injected_real", inject.get("mode") == "real" and inject.get("attested") and inject.get("status") == "running",
           mode=inject.get("mode"), attested=inject.get("attested"), faulty_commit=inject.get("faulty_commit"))
-    probes = last("fault_probes").get("probes") or []
-    failed_route = next((p.get("route") for p in probes if p.get("status") == 500), None)
-    check("1_order_api_http_500", failed_route is not None, probes=[(p.get("route"), p.get("status")) for p in probes])
+    mcp = kind == "mcp"
+    if mcp:  # GT-F002: the agent's tool call is refused; the failed operation is the MCP tool
+        chats = last("fault_chats").get("chats") or []
+        tool = ((last("reproduction").get("input") or {}).get("tool"))
+        failed_route = f"mcp:{tool}" if tool else None
+        check("1_agent_tool_calls_failed", bool(chats) and all(c.get("status") == "failed" for c in chats) and tool,
+              chats=[c.get("status") for c in chats], tool=tool)
+    else:
+        probes = last("fault_probes").get("probes") or []
+        failed_route = next((p.get("route") for p in probes if p.get("status") == 500), None)
+        check("1_order_api_http_500", failed_route is not None, probes=[(p.get("route"), p.get("status")) for p in probes])
 
     patch_id, incident_id = facts.get("patch"), facts.get("incident")
     try:
@@ -473,11 +481,15 @@ def strict_checks(facts: dict[str, Any], *, owner_probe_at: str | None) -> dict[
           alerts=[(a["rule_id"], a["starts_at"], a.get("ends_at")) for a in primary],
           apply_requested=str(requested), incident_resolved_at=str(resolved_at))
     diag = last("diagnosis")
+    location = diag.get("location") or {}
+    config_ok = (not mcp) or (diag.get("rule") == "R11" and location.get("file") == "deploy/lab.env"
+                              and location.get("authorized") and patch.get("files") == ["deploy/lab.env"])
     check("3_llm_root_cause_and_patch",
           "llm" in str(diag.get("generated_by")) and (diag.get("llm") or {}).get("status") == "ok"
-          and (patch.get("model_provenance") or {}).get("generated_by") == "llm",
+          and (patch.get("model_provenance") or {}).get("generated_by") == "llm" and config_ok,
           diagnosis_generated_by=diag.get("generated_by"), llm_status=(diag.get("llm") or {}).get("status"),
-          patch_generated_by=(patch.get("model_provenance") or {}).get("generated_by"))
+          patch_generated_by=(patch.get("model_provenance") or {}).get("generated_by"), rule=diag.get("rule"),
+          location=f"{location.get('file')}:{location.get('line')}", patch_files=patch.get("files"))
     repro = last("reproduction")
     verified = next((v for v in verifications if v.get("verified")), {})
     check("4_sandbox_reproduction_and_verification",
@@ -496,22 +508,36 @@ def strict_checks(facts: dict[str, Any], *, owner_probe_at: str | None) -> dict[
     restore_requested = next((ts(h["at"]) for h in experiment.get("history", []) if h["to"] == "restore_requested"), None)
     owner_probe = ts(owner_probe_at)
     after = last("after_apply")
-    check("6_order_api_http_200_after_fix",
-          apply.get("status") == "business_recovered" and (apply.get("acceptance") or {}).get("attested")
-          and runs and all(r.get("route") == failed_route and r.get("http_status") == 200 for r in runs)
-          and (after.get("order") or {}).get("status") == 200
-          and owner_probe is not None and restore_requested is not None and owner_probe < restore_requested,
-          apply_status=apply.get("status"), attested=(apply.get("acceptance") or {}).get("attested"),
-          runner_replays=[(r.get("route"), r.get("http_status")) for r in runs],
-          driver_probe=(after.get("order") or {}).get("status"), driver_probe_at=owner_probe_at,
-          restore_requested=str(restore_requested))
-    routes = [(a.get("annotations") or {}).get("recovery_route") for a in primary]
-    # Closed by this run's fix: the failed route, after this run's apply was requested (run 7's alerts were later
-    # closed by run 8's patched container — a real recovery of the service, but not run 7's closed loop).
+    applied_ok = apply.get("status") == "business_recovered" and (apply.get("acceptance") or {}).get("attested")
+    if mcp:  # replays of the tool through MCP on the redeployed order-mcp; then the agent task, before any restore
+        after_chat = last("after_chat")
+        chat_at = ts(after_chat.get("chat_at") or after_chat.get("at"))
+        check("6_mcp_tool_and_agent_task_succeed_after_fix",
+              applied_ok and runs and all(r.get("route") == failed_route and r.get("exit_code") == 0
+                                          and not r.get("exception_type") for r in runs)
+              and after_chat.get("status") == "succeeded"
+              and chat_at is not None and restore_requested is not None and chat_at < restore_requested,
+              apply_status=apply.get("status"), attested=(apply.get("acceptance") or {}).get("attested"),
+              runner_replays=[(r.get("route"), r.get("exit_code"), r.get("exception_type")) for r in runs],
+              agent_chat=after_chat.get("status"), agent_chat_at=str(chat_at), restore_requested=str(restore_requested))
+    else:
+        check("6_order_api_http_200_after_fix",
+              applied_ok and runs and all(r.get("route") == failed_route and r.get("http_status") == 200 for r in runs)
+              and (after.get("order") or {}).get("status") == 200
+              and owner_probe is not None and restore_requested is not None and owner_probe < restore_requested,
+              apply_status=apply.get("status"), attested=(apply.get("acceptance") or {}).get("attested"),
+              runner_replays=[(r.get("route"), r.get("http_status")) for r in runs],
+              driver_probe=(after.get("order") or {}).get("status"), driver_probe_at=owner_probe_at,
+              restore_requested=str(restore_requested))
+    notes = [(a.get("annotations") or {}) for a in primary]
+    routes = [n.get("recovery_operation") if mcp else n.get("recovery_route") for n in notes]
+    expected = f"tool:{failed_route.split(':', 1)[1]}" if mcp and failed_route else failed_route
+    # Closed by this run's fix: the failed route (MCP: tool), after this run's apply was requested (run 7's alerts were
+    # later closed by run 8's patched container — a real recovery of the service, but not run 7's closed loop).
     check("7_alerts_closed_by_business_route_not_health",
-          bool(routes) and all(r == failed_route for r in routes)
+          bool(routes) and all(r == expected for r in routes)
           and requested is not None and all(e is not None and e >= requested for e in ends),
-          recovery_routes=routes, failed_route=failed_route, alert_ends=[str(e) for e in ends], apply_requested=str(requested),
+          recovery=routes, expected=expected, alert_ends=[str(e) for e in ends], apply_requested=str(requested),
           recovered_by_other_instance=[(a.get("annotations") or {}).get("recovery_resource_id") != a.get("resource_id")
                                        for a in primary])
     window = (resolved_at - max(e for e in ends if e)).total_seconds() if resolved_at and ends and all(ends) else None
@@ -552,18 +578,18 @@ def finish(r: Run) -> None:
     health = probe("/health")
     r.step("after_apply", probe_at=probe_at, patch_status=patch["status"], service_recovered=(patch.get("risk") or {}).get("lab_apply", {})
            .get("service_recovered"), health=health, order=probe())
+    if r.kind == "mcp":  # before any restore: a restored lab has the right port and would answer regardless of the patch
+        r.step("after_chat", chat_at=now(), **chat(MCP_QUESTION, f"mcp-{r.run}-after"))
     if a["status"] == "business_recovered":
         inc = wait("incident resolved", lambda: call("GET", f"/incidents/{previous['incident']}"),
                    lambda i: i.get("workflow_status") == "resolved", 600, 15)
         r.step("incident", workflow=inc.get("workflow_status"))
     e = restore(r, previous["experiment"])
-    if r.kind == "mcp":
-        r.step("after_chat", **chat(MCP_QUESTION, f"mcp-{r.run}-after"))
     ok = (a["status"] == "business_recovered" and patch["status"] == "applied_to_lab") if r.kind in ("ai", "mcp") else (
         a["status"] == "rolled_back" and patch["status"] == "failed" and health.get("status") == 200
         and (patch.get("risk") or {}).get("lab_apply", {}).get("service_recovered") is True)
-    if r.kind == "ai":
-        r.facts["strict"] = strict_checks(r.facts, owner_probe_at=probe_at)
+    if r.kind in ("ai", "mcp"):
+        r.facts["strict"] = strict_checks(r.facts, owner_probe_at=probe_at, kind=r.kind)
         print(f"[{r.kind} #{r.run}] STRICT {r.facts['strict']['verdict']}: "
               + ", ".join(f"{c['name']}={'ok' if c['ok'] else 'FAIL'}" for c in r.facts["strict"]["checks"]), flush=True)
     r.finish("PASS" if ok and e["status"] == "restored" else "FAIL")
@@ -575,7 +601,7 @@ def strict_report(kind: str, run: str) -> None:
 
     facts = json.loads((STATE / f"{kind}-{run}.json").read_text())
     after = next((s for s in reversed(facts.get("steps", [])) if s["step"] == "after_apply"), {})
-    report = strict_checks(facts, owner_probe_at=after.get("probe_at") or after.get("at"))
+    report = strict_checks(facts, owner_probe_at=after.get("probe_at") or after.get("at"), kind=kind)
     report["source"] = f"{kind}-{run}.json (unchanged) + live API"
     (STATE / f"{kind}-{run}-strict.json").write_text(json.dumps(report, indent=1, default=str))
     print(f"[{kind} #{run}] STRICT {report['verdict']}: "
