@@ -97,14 +97,23 @@ class SqlIncidentRepository:
                 "first_seen": res.first_seen.isoformat(), "attributes": res.attributes}
 
     async def alerts(self, incident: Incident) -> builtins.list[dict[str, Any]]:
+        from ghosttrace.incidents.detection import (
+            failed_operation,  # detection imports this module's package
+        )
+
         rows = (await self.session.execute(
             select(Alert).where(Alert.project_id == incident.project_id, Alert.fingerprint == incident.fingerprint)
             .order_by(Alert.starts_at))).scalars().all()
-        return [{"id": str(a.id), "rule_id": a.rule_id, "state": a.state, "severity": a.severity,
-                 "starts_at": a.starts_at.isoformat(), "ends_at": a.ends_at.isoformat() if a.ends_at else None,
-                 "resource_id": str(a.resource_id) if a.resource_id else a.annotations.get("resource_id"),
-                 "event": a.source_alert_id, "correlated": bool(a.parent_alert_id),
-                 "annotations": a.annotations} for a in rows]
+        out = []
+        for a in rows:
+            op = await failed_operation(self.session, a)  # the operation whose success recovers it (R9 / ADR-0017)
+            out.append({"id": str(a.id), "rule_id": a.rule_id, "state": a.state, "severity": a.severity,
+                        "starts_at": a.starts_at.isoformat(), "ends_at": a.ends_at.isoformat() if a.ends_at else None,
+                        "resource_id": str(a.resource_id) if a.resource_id else a.annotations.get("resource_id"),
+                        "event": a.source_alert_id, "correlated": bool(a.parent_alert_id),
+                        "failed_service": op[0] if op else None, "failed_operation": f"{op[1]}:{op[2]}" if op else None,
+                        "annotations": a.annotations})
+        return out
 
     async def transitions(self, incident_id: uuid.UUID) -> builtins.list[dict[str, Any]]:
         rows = (await self.session.execute(select(IncidentTransition).where(

@@ -113,7 +113,7 @@ class SupportAgentRuntime:
             self.security, self.policy, context_getter=self._guard_context,
             sink=self.sink, pending=self.pending,
         )
-        tools = build_tools(self.backend, on_tool_error=self._on_tool_error)
+        tools = build_tools(self.backend, on_tool_error=self._on_tool_error, on_tool_success=self._on_tool_success)
         self.agent = build_support_agent(self.model, tools, [self.guard]) if self.model else None
 
     def _guard_context(self) -> GuardContext:
@@ -135,6 +135,12 @@ class SupportAgentRuntime:
                 pass
         self.tool_errors.append((name, error_class))
         self.events.emit("tool.failed", ctx.task_id, attrs, trace_id=ctx.trace_id, span_id=ctx.span_id)
+
+    def _on_tool_success(self, name: str) -> None:
+        """Symmetric to ``tool.failed`` (spec mcp-recovery-evidence): the tool name only, in the task's trace."""
+
+        ctx = CURRENT.get()
+        self.events.emit("tool.succeeded", ctx.task_id, {"tool_name": name}, trace_id=ctx.trace_id, span_id=ctx.span_id)
 
     async def chat(self, customer_key: str, body: ChatIn) -> dict[str, Any]:
         task_id = "task_" + uuid.uuid4().hex

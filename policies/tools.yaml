@@ -11,6 +11,11 @@
 #   confirm            true → customer confirmation required before execution
 #   degrade_when_unavailable  allow | deny when AI Aegis cannot be evaluated
 #                      (only read-only tools may degrade; default deny)
+#   recovery_probe     optional; lets the lab acceptance replay this tool after an
+#                      approved apply to prove it recovered (spec mcp-recovery-evidence).
+#                      Honoured only for risk: read, transport: mcp, confirm: false tools
+#                      that the Aegis engine allows, and only with idempotent: true and
+#                      side_effects: none. arguments are seeded fictional lab data.
 unregistered: deny
 essential_tools:
   - id: get_order
@@ -27,6 +32,7 @@ essential_tools:
       capabilities: [network_outbound]
       confirm: false
       degrade_when_unavailable: allow
+      recovery_probe: {idempotent: true, side_effects: none, arguments: {order_id: 1001}}
   - id: track_shipping
     provider: support-lab
     category: support
@@ -41,6 +47,7 @@ essential_tools:
       capabilities: [network_outbound]
       confirm: false
       degrade_when_unavailable: allow
+      recovery_probe: {idempotent: true, side_effects: none, arguments: {order_id: 1001}}
   - id: request_refund
     provider: support-lab
     category: payment

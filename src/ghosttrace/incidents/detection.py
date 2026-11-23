@@ -21,7 +21,7 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace._vendor.layertrace.apps.control_plane.incidents import event_alerts as lt_alerts
@@ -199,6 +199,9 @@ async def _trace_settled(session: AsyncSession, project: Project, trace_id: str,
 # ---------------------------------------------------------------- recovery
 
 GT_RECOVERY_RULES = ("R10", "R11", "R12")
+# ADR-0017 (spec mcp-recovery-evidence): R3 (tool failed) recovers per tool, not per resource.
+SPAN_RECOVERY_RULES = (*GT_RECOVERY_RULES, "R3")
+TOOL_SUCCESS_TYPES = frozenset({"tool.succeeded", "tool.completed", "tool.recovered"})
 
 
 async def process_recoveries(session: AsyncSession, events: list[Event]) -> int:
@@ -213,7 +216,10 @@ async def process_recoveries(session: AsyncSession, events: list[Event]) -> int:
     operation is never resolved from spans (fail closed).
     """
 
-    resolved = await lt_alerts.process_event_recoveries(session, events)
+    # The vendored resource-wide R3 rule would close every R3 of an instance on *any* tool's success;
+    # tool successes go to the per-tool linked rule below instead (ADR-0017). The vendored code is unchanged.
+    resolved = await lt_alerts.process_event_recoveries(session, [e for e in events if e.type not in TOOL_SUCCESS_TYPES])
+    resolved += await process_tool_recoveries(session, events)
     operations: dict[uuid.UUID, tuple[str, str, str] | None] = {}
     for event in events:
         if event.type != "span.ended" or not event.service:
@@ -224,7 +230,7 @@ async def process_recoveries(session: AsyncSession, events: list[Event]) -> int:
         if p.get("span_kind") != "server" or not isinstance(status, int) or not 200 <= status < 400 or op_here is None:
             continue
         alerts = (await session.execute(
-            select(Alert).where(Alert.project_id == event.project_id, Alert.rule_id.in_(GT_RECOVERY_RULES),
+            select(Alert).where(Alert.project_id == event.project_id, Alert.rule_id.in_(SPAN_RECOVERY_RULES),
                                 Alert.parent_alert_id.is_(None), Alert.state == "firing",
                                 Alert.starts_at < event.occurred_at)
         )).scalars().all()
@@ -234,20 +240,72 @@ async def process_recoveries(session: AsyncSession, events: list[Event]) -> int:
             op = operations[alert.id]
             if op is None or (event.service, *op_here) != op:
                 continue
-            alert.state = "resolved"
-            alert.ends_at = event.occurred_at
-            recovery = {"recovery_event_id": str(event.id), "recovery_route": p.get("url_path"),
-                        "recovery_operation": f"{op[1]}:{op[2]}", "recovery_service": event.service,
-                        "recovery_resource_id": str(event.resource_id) if event.resource_id else None}
-            alert.annotations = {**(alert.annotations or {}), **recovery}
-            for child in (await session.execute(select(Alert).where(Alert.parent_alert_id == alert.id,
-                                                                     Alert.state == "firing"))).scalars():
-                child.state = "resolved"
-                child.ends_at = event.occurred_at
-                child.annotations = {**(child.annotations or {}), **recovery, "resolved_with": str(alert.id)}
+            await _resolve(session, alert, event, op, {"recovery_route": p.get("url_path")})
             resolved += 1
     if resolved:
         await session.flush()
+    return resolved
+
+
+async def _resolve(session: AsyncSession, alert: Alert, event: Event, op: tuple[str, str, str],
+                   extra: dict[str, Any]) -> None:
+    alert.state = "resolved"
+    alert.ends_at = event.occurred_at
+    recovery = {"recovery_event_id": str(event.id), "recovery_operation": f"{op[1]}:{op[2]}",
+                "recovery_service": event.service,
+                "recovery_resource_id": str(event.resource_id) if event.resource_id else None, **extra}
+    alert.annotations = {**(alert.annotations or {}), **recovery}
+    for child in (await session.execute(select(Alert).where(Alert.parent_alert_id == alert.id,
+                                                             Alert.state == "firing"))).scalars():
+        child.state = "resolved"
+        child.ends_at = event.occurred_at
+        child.annotations = {**(child.annotations or {}), **recovery, "resolved_with": str(alert.id)}
+
+
+def _tool_span_ok(event: Event) -> bool:
+    p = event.payload or {}
+    status = p.get("http_status")
+    return (event.type == "span.ended" and p.get("span_kind") == "server" and bool(p.get("tool_name"))
+            and isinstance(status, int) and 200 <= status < 400)
+
+
+async def process_tool_recoveries(session: AsyncSession, events: list[Event]) -> int:
+    """Per-tool recovery of R3 alerts raised by a tool's caller (ADR-0017, spec mcp-recovery-evidence).
+
+    A caller (the support agent) reports ``tool.succeeded`` but serves no span naming the tool. Its R3
+    alert for tool T resolves only when, after the alert started, the same service reports T succeeded
+    *and* the same trace holds a 2xx/3xx server span naming T (the tool server's side of that call).
+    Another tool, a ``/chat`` response, a health check, or a success with no linked server span never
+    resolves it. Either half may arrive first; the pair is looked up in the stored trace.
+    """
+
+    traces = {e.trace_id for e in events if e.trace_id and (
+        (e.type in TOOL_SUCCESS_TYPES and (e.payload or {}).get("tool_name")) or _tool_span_ok(e))}
+    resolved = 0
+    for trace_id in sorted(traces):
+        rows = (await session.execute(select(Event).where(Event.trace_id == trace_id, or_(
+            Event.type.in_(TOOL_SUCCESS_TYPES), Event.type == "span.ended")))).scalars().all()
+        served: dict[str, Event] = {}
+        for row in rows:
+            if _tool_span_ok(row):
+                served.setdefault(str(row.payload["tool_name"]), row)
+        for success in sorted((r for r in rows if r.type in TOOL_SUCCESS_TYPES), key=lambda r: r.occurred_at):
+            tool = str((success.payload or {}).get("tool_name") or "")
+            span = served.get(tool)
+            if not tool or not success.service or span is None or span.project_id != success.project_id:
+                continue
+            alerts = (await session.execute(
+                select(Alert).where(Alert.project_id == success.project_id, Alert.rule_id == "R3",
+                                    Alert.parent_alert_id.is_(None), Alert.state == "firing",
+                                    Alert.starts_at < success.occurred_at))).scalars().all()
+            for alert in alerts:
+                op = await failed_operation(session, alert)
+                if op != (success.service, "tool", tool):
+                    continue
+                await _resolve(session, alert, success, op, {
+                    "recovery_trace_id": trace_id, "recovery_linked_span_event_id": str(span.id),
+                    "recovery_linked_service": span.service})
+                resolved += 1
     return resolved
 
 

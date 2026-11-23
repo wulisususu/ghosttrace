@@ -81,7 +81,8 @@ def _injected() -> dict[str, Any]:
     return {"customer_key": ctx.customer_key, "trace_context": inject_headers()}
 
 
-def build_tools(backend: ToolBackend, *, on_tool_error: Callable[[str, str], None] | None = None) -> list[BaseTool]:
+def build_tools(backend: ToolBackend, *, on_tool_error: Callable[[str, str], None] | None = None,
+                on_tool_success: Callable[[str], None] | None = None) -> list[BaseTool]:
     async def run(name: str, args: dict[str, Any]) -> str:
         try:
             data = await backend.call(name, {**args, **_injected()})
@@ -89,6 +90,8 @@ def build_tools(backend: ToolBackend, *, on_tool_error: Callable[[str, str], Non
             if on_tool_error is not None:
                 on_tool_error(name, str(exc))
             return json.dumps({"status": "error", "error": str(exc)})
+        if on_tool_success is not None:  # tool name only: arguments and results stay out of telemetry
+            on_tool_success(name)
         return json.dumps(data, default=str)
 
     async def get_order(order_id: int) -> str:

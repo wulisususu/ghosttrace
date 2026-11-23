@@ -60,6 +60,9 @@ class HttpRequestSpec(_Strict):
 
 
 MAX_TOOL_ARGUMENT_BYTES = 4096
+MAX_RECOVERY_TOOLS = 5  # spec mcp-recovery-evidence: tool replays per lab acceptance
+MAX_RUNS_PER_TOOL = 3
+RECOVERY_REPLAY_BUDGET_SECONDS = 300  # all extra tool replays of one acceptance
 
 
 class McpToolCallSpec(_Strict):
@@ -207,6 +210,21 @@ class LabHealthParams(_Strict):
     services: list[Literal["order-api", "order-mcp", "support-agent"]] = Field(min_length=1)
 
 
+class UnprovenTool(_Strict):
+    tool: str = Field(max_length=64)
+    service: str = Field(max_length=128)
+    reason: str = Field(max_length=300)
+
+
+class RecoveryCalls(_Strict):
+    """Every failed tool operation of the incident (spec ``mcp-recovery-evidence``): the read-only,
+    idempotent ones the runner replays, and the rest, which stay unproven until real traffic."""
+
+    calls: list[McpToolCallSpec] = Field(default_factory=list, max_length=MAX_RECOVERY_TOOLS)
+    unproven: list[UnprovenTool] = Field(default_factory=list, max_length=50)
+    failed_on: dict[str, list[str]] = Field(default_factory=dict)
+
+
 class LabAcceptanceSpec(_Strict):
     """What the runner must prove after deploying a patch to the lab (ADR-0014, P1-04).
 
@@ -219,6 +237,7 @@ class LabAcceptanceSpec(_Strict):
     tests: TestSelection
     manifest: ReproductionManifest | None = None
     replay_runs: int = Field(default=3, ge=1, le=10)
+    recovery: RecoveryCalls = Field(default_factory=RecoveryCalls)
 
 
 class LabApplyPatchParams(_Strict):

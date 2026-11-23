@@ -32,8 +32,12 @@ from typing import Any
 
 from ghosttrace.runner.executors.base import ClaimedJob, ExecutionContext
 from ghosttrace.runner.protocol import (
+    MAX_RECOVERY_TOOLS,
+    MAX_RUNS_PER_TOOL,
+    RECOVERY_REPLAY_BUDGET_SECONDS,
     EnvironmentReport,
     LabAcceptanceReport,
+    McpToolCallSpec,
     RecoveryReport,
     RunnerResult,
     RunOutcome,
@@ -306,6 +310,42 @@ def lab_env_vars(text: str) -> dict[str, str]:
 
 def is_mcp(manifest: dict[str, Any]) -> bool:
     return (manifest.get("input") or {}).get("kind") == "mcp_tool"
+
+
+def recovery_calls(recovery: dict[str, Any], *, primary: dict[str, Any] | None) -> tuple[list[dict[str, Any]], list[str]]:
+    """The incident's other failed tools to replay, re-validated on the runner (spec mcp-recovery-evidence).
+
+    Each call must still be a valid ``McpToolCallSpec``; more than ``MAX_RECOVERY_TOOLS`` is refused,
+    not truncated, and the reproduction's own tool is not replayed twice.
+    """
+
+    raw = recovery.get("calls") or []
+    if not isinstance(raw, list):
+        return [], ["recovery calls are malformed"]
+    if len(raw) > MAX_RECOVERY_TOOLS:
+        return [], [f"{len(raw)} recovery tool calls exceed the limit of {MAX_RECOVERY_TOOLS}"]
+    out: list[dict[str, Any]] = []
+    problems: list[str] = []
+    for item in raw:
+        try:
+            call = McpToolCallSpec.model_validate(item).model_dump()
+        except ValueError as exc:
+            problems.append(f"recovery tool call refused: {str(exc)[:200]}")
+            continue
+        if primary is not None and call["tool"] == primary.get("tool"):
+            continue
+        if all(c["tool"] != call["tool"] for c in out):
+            out.append(call)
+    return out, problems
+
+
+def tool_verdict(tool: str, runs: list[RunOutcome], *, source: str) -> dict[str, Any]:
+    """One failed tool's recovery: every replay exit 0, on ``mcp:<tool>``, with no error class."""
+
+    route = f"mcp:{tool}"
+    bad = [r for r in runs if r.route != route or r.exception_type or r.exit_code != 0]
+    return {"tool": tool, "route": route, "source": source, "runs": len(runs), "failed": len(bad),
+            "ok": bool(runs) and not bad}
 
 
 def network_create_args(name: str) -> list[str]:
@@ -859,7 +899,10 @@ class DockerLabExecutor:
         tests = spec["tests"]
         manifest = spec.get("manifest")
         mcp = isinstance(manifest, dict) and is_mcp(manifest)
-        stack = {"network": network, "base_url": LAB_ORDER_API_URL, **({"mcp_url": LAB_ORDER_MCP_URL} if mcp else {})}
+        recovery = spec.get("recovery") or {}
+        calls, call_problems = recovery_calls(recovery, primary=manifest["input"] if mcp and isinstance(manifest, dict) else None)
+        stack = {"network": network, "base_url": LAB_ORDER_API_URL,
+                 **({"mcp_url": LAB_ORDER_MCP_URL} if mcp or calls else {})}
         catalogue = {str(ctx.catalogue_root / "faults"): "/checks/faults"}
         frozen = {str(src / "regression"): "/checks/regression"}
         verification = await self._pytest(stack, LAB_PROBE_IMAGE, catalogue, ["/checks/" + tests["verification_test"]],
@@ -868,27 +911,40 @@ class DockerLabExecutor:
         regression = await self._pytest(stack, LAB_PROBE_IMAGE, frozen, ["/checks/" + t for t in tests["regression_suite"]],
                                         (self.lab_checkouts,), token=token)
         runs: list[RunOutcome] = []
+        per_run = max(1, min(int(spec.get("replay_runs", 3)), MAX_RUNS_PER_TOOL))
         if manifest:
-            runs = await self._replay(stack, manifest, LAB_PROBE_IMAGE, 0, int(spec.get("replay_runs", 3)), token=token)
+            runs = await self._replay(stack, manifest, LAB_PROBE_IMAGE, 0, per_run, token=token)
+        primary = list(runs)
         problems = [f"{name} tests failed (exit {r.exit_code}, {r.failed} failed, {r.errors} errors)"
                     for name, r in (("verification", verification), ("regression", regression))
                     if r.exit_code != 0 or r.failed or r.errors or not r.passed]
+        problems += call_problems
+        tools: list[dict[str, Any]] = []
         if manifest and mcp:
-            route = f"mcp:{manifest['input']['tool']}"
-            bad = [r for r in runs if r.route != route or r.exception_type or r.exit_code != 0]
-            if bad:
-                problems.append(f"{len(bad)}/{len(runs)} replays of the tool call {route} still fail")
-        elif manifest:
+            tools.append(tool_verdict(manifest["input"]["tool"], primary, source="reproduction"))
+        replays_started = _monotonic()
+        for n, call in enumerate(calls):  # every other failed tool of the incident (spec mcp-recovery-evidence)
+            if _monotonic() - replays_started > RECOVERY_REPLAY_BUDGET_SECONDS:
+                tools.append(tool_verdict(call["tool"], [], source="incident_alerts"))  # not run → not recovered
+                problems.append(f"tool replay budget of {RECOVERY_REPLAY_BUDGET_SECONDS}s used up; mcp:{call['tool']} not replayed")
+                continue
+            extra = await self._replay(stack, {"input": call}, LAB_PROBE_IMAGE, 200 + 10 * n, per_run, token=token)
+            runs += extra
+            tools.append(tool_verdict(call["tool"], extra, source="incident_alerts"))
+        problems += [f"{t['failed']}/{t['runs']} replays of the tool call {t['route']} still fail"
+                     for t in tools if not t["ok"]]
+        if manifest and not mcp:
             path = manifest["input"]["path"]
-            bad = [r for r in runs if r.route != path or r.exception_type or r.http_status is None
+            bad = [r for r in primary if r.route != path or r.exception_type or r.http_status is None
                    or not 200 <= r.http_status < 400]
             if bad:
-                problems.append(f"{len(bad)}/{len(runs)} replays of {manifest['input']['method']} {path} still fail")
-        else:
+                problems.append(f"{len(bad)}/{len(primary)} replays of {manifest['input']['method']} {path} still fail")
+        elif not manifest:
             problems.append("no replayable request from the verification; the failing task was not re-run")
         return StageReport(stage="business_recovered", ok=not problems, duration_ms=_ms(started),
                            tests=[verification, regression], runs=runs, error="; ".join(problems)[:2000] or None,
-                           detail={"base_url": LAB_ORDER_MCP_URL if mcp else LAB_ORDER_API_URL, "replays": len(runs)})
+                           detail={"base_url": LAB_ORDER_MCP_URL if mcp else LAB_ORDER_API_URL, "replays": len(runs),
+                                   "tools": tools, "unproven": list(recovery.get("unproven") or [])[:20]})
 
     async def _lab_recover(self, job: ClaimedJob, ctx: ExecutionContext, service: str, baseline: str,
                            spec: dict[str, Any], network: str, token: str) -> RecoveryReport:

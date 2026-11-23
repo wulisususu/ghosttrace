@@ -12,7 +12,8 @@ library only; tokens are read from /opt/ghosttrace/.env at run time and never pr
     python3 scripts/lab/driver.py ai-prepare --run 1     # GT-F001 → LLM diagnosis → LLM patch → verified; STOPS
     python3 scripts/lab/driver.py mcp-prepare --run 1    # GT-F002 → R11 → MCP replay → LLM config patch → verified; STOPS
     python3 scripts/lab/driver.py drill-prepare --run 1  # GT-F001 → health drill patch → verified; STOPS
-    python3 scripts/lab/driver.py finish --run 1         # after the OWNER approved and applied in the console
+    python3 scripts/lab/driver.py finish --kind ai --run 1  # only with --no-wait: prepare otherwise waits for the
+                                                         # OWNER's apply and runs finish itself, before the TTL
     python3 scripts/lab/driver.py rca-trial --run 1 [--label rca-probe]  # GT-F001 → LLM RCA → restore (usage only)
     python3 scripts/lab/driver.py rca-trial --run 1 --label rca-v4       # same, FAIL if any other location is accepted
 
@@ -301,6 +302,7 @@ def show_patch(r: Run, patch: dict[str, Any]) -> None:
 
 
 REHEARSAL = False  # --rehearsal: stop at awaiting_approval, then restore the experiment (nothing is approved)
+CHAIN_FINISH = True  # --no-wait: stop at awaiting_approval and leave `finish` to a separate call
 
 
 def awaiting(r: Run, inc: dict[str, Any], patch: dict[str, Any]) -> None:
@@ -312,7 +314,10 @@ def awaiting(r: Run, inc: dict[str, Any], patch: dict[str, Any]) -> None:
         restore(r, r.facts["experiment"])
         r.finish("REHEARSAL_OK", note="reached awaiting_approval; not approved; experiment restored")
         return
-    r.finish("AWAITING_APPROVAL", next="owner: approve and apply this patch in the console, then run `finish`")
+    r.finish("AWAITING_APPROVAL", next="owner: approve and apply this patch in the console; this process waits "
+             "for the apply and runs `finish` itself" if CHAIN_FINISH else "owner: approve and apply, then run `finish`")
+    if CHAIN_FINISH:  # no operator step between the owner's apply and the evidence (GT-F002 run 1)
+        finish(r)
 
 
 def ai_prepare(r: Run) -> None:
@@ -512,14 +517,23 @@ def strict_checks(facts: dict[str, Any], *, owner_probe_at: str | None, kind: st
     if mcp:  # replays of the tool through MCP on the redeployed order-mcp; then the agent task, before any restore
         after_chat = last("after_chat")
         chat_at = ts(after_chat.get("chat_at") or after_chat.get("at"))
+        detail = (stages.get("business_recovered") or {}).get("detail") or {}
+        tool_verdicts = detail.get("tools")  # spec mcp-recovery-evidence: one verdict per failed tool
+        failed_tools = sorted({a["failed_operation"].split(":", 1)[1] for a in incident.get("alerts", [])
+                               if str(a.get("failed_operation") or "").startswith("tool:")})
+        if tool_verdicts is None:  # runs before the per-tool verdict: the reproduction's tool only
+            replays_ok = bool(runs) and all(r.get("route") == failed_route and r.get("exit_code") == 0
+                                            and not r.get("exception_type") for r in runs)
+        else:
+            replays_ok = bool(tool_verdicts) and all(v.get("ok") for v in tool_verdicts)
         check("6_mcp_tool_and_agent_task_succeed_after_fix",
-              applied_ok and runs and all(r.get("route") == failed_route and r.get("exit_code") == 0
-                                          and not r.get("exception_type") for r in runs)
-              and after_chat.get("status") == "succeeded"
+              applied_ok and replays_ok and after_chat.get("status") == "succeeded" and after_chat.get("live_patch")
               and chat_at is not None and restore_requested is not None and chat_at < restore_requested,
               apply_status=apply.get("status"), attested=(apply.get("acceptance") or {}).get("attested"),
+              failed_tools=failed_tools, tool_verdicts=tool_verdicts, unproven=detail.get("unproven"),
               runner_replays=[(r.get("route"), r.get("exit_code"), r.get("exception_type")) for r in runs],
-              agent_chat=after_chat.get("status"), agent_chat_at=str(chat_at), restore_requested=str(restore_requested))
+              agent_chat=after_chat.get("status"), agent_chat_live_patch=after_chat.get("live_patch"),
+              agent_chat_at=str(chat_at), restore_requested=str(restore_requested))
     else:
         check("6_order_api_http_200_after_fix",
               applied_ok and runs and all(r.get("route") == failed_route and r.get("http_status") == 200 for r in runs)
@@ -531,11 +545,12 @@ def strict_checks(facts: dict[str, Any], *, owner_probe_at: str | None, kind: st
               restore_requested=str(restore_requested))
     notes = [(a.get("annotations") or {}) for a in primary]
     routes = [n.get("recovery_operation") if mcp else n.get("recovery_route") for n in notes]
-    expected = f"tool:{failed_route.split(':', 1)[1]}" if mcp and failed_route else failed_route
+    # GT-F002: each alert must be closed by a success of *its own* failed tool (run 1: get_order never was).
+    expected = [a.get("failed_operation") for a in primary] if mcp else failed_route
     # Closed by this run's fix: the failed route (MCP: tool), after this run's apply was requested (run 7's alerts were
     # later closed by run 8's patched container — a real recovery of the service, but not run 7's closed loop).
     check("7_alerts_closed_by_business_route_not_health",
-          bool(routes) and all(r == expected for r in routes)
+          bool(routes) and (routes == expected and all(expected) if mcp else all(r == expected for r in routes))
           and requested is not None and all(e is not None and e >= requested for e in ends),
           recovery=routes, expected=expected, alert_ends=[str(e) for e in ends], apply_requested=str(requested),
           recovered_by_other_instance=[(a.get("annotations") or {}).get("recovery_resource_id") != a.get("resource_id")
@@ -554,45 +569,130 @@ def strict_checks(facts: dict[str, Any], *, owner_probe_at: str | None, kind: st
             "checked_at": now()}
 
 
+DEADLINE_MARGIN = 90  # seconds kept before the TTL for the driver's own restore (spec mcp-recovery-evidence)
+
+
+def experiment_state(experiment_id: str) -> dict[str, Any]:
+    return dict(call("GET", f"/lab/experiments/{experiment_id}"))
+
+
+def seconds_left(e: dict[str, Any]) -> float:
+    deadline = ts(e.get("deadline"))
+    return (deadline - datetime.now(UTC)).total_seconds() if deadline else 0.0
+
+
+def live(e: dict[str, Any]) -> bool:
+    """The patched lab is still the one under test: the experiment runs and no restore was requested."""
+
+    return e.get("status") == "running" and not any(h.get("to") == "restore_requested" for h in e.get("history", []))
+
+
+def bounded_wait(r: Run, desc: str, fn: Any, done: Any, cap: float, every: float = 10) -> Any:
+    """``wait`` that ends DEADLINE_MARGIN before the experiment's TTL; returns None when the time is up."""
+
+    experiment = r.facts["experiment"]
+    start = time.time()
+    while True:
+        value = fn()
+        if done(value):
+            return value
+        left = seconds_left(experiment_state(experiment)) - DEADLINE_MARGIN
+        if time.time() - start > cap or left <= 0:
+            r.step("deadline", waiting_for=desc, seconds_left=round(left + DEADLINE_MARGIN), last=json.dumps(value, default=str)[:400])
+            return None
+        time.sleep(min(every, max(1.0, left)))
+
+
+def live_check(r: Run, name: str, fn: Any) -> None:
+    """Run a post-apply business check only on the live patched lab, bracketed by experiment reads.
+
+    A check after the restore (or after the TTL) would see the restored baseline and prove nothing
+    about the patch: it is recorded NOT_RUN instead (GT-F002 run 1)."""
+
+    before = experiment_state(r.facts["experiment"])
+    if not live(before) or seconds_left(before) <= 0:
+        r.step(name, status="NOT_RUN", live_patch=False, reason=f"experiment {before.get('status')}, "
+               f"{round(seconds_left(before))}s to deadline: the lab no longer runs the patch")
+        return
+    at = now()
+    facts = fn()
+    after = experiment_state(r.facts["experiment"])
+    r.step(name, chat_at=at, live_patch=live(after), experiment_status=[before.get("status"), after.get("status")], **facts)
+
+
 def finish(r: Run) -> None:
-    """After the owner approved and applied: wait for the saga, check the service and record everything."""
+    """After the owner approved and applied: collect the business evidence on the live patched lab,
+    within the experiment's TTL, then restore and record everything (spec mcp-recovery-evidence)."""
 
     previous = json.loads(r.path.read_text())
     r.facts = {**previous, "steps": previous["steps"]}
     patch_id = previous["patch"]
-    applies = wait("apply-to-lab by the owner", lambda: call("GET", f"/patches/{patch_id}/lab-applies"), bool, 3600, 20)
-    a = wait("apply saga", lambda: call("GET", f"/lab-applies/{applies[0]['id']}"),
-             lambda x: x["status"] in ("business_recovered", "rolled_back", "aborted", "needs_attention", "simulated"),
-             3600, 15)
+    r.facts.setdefault("experiment", previous.get("experiment"))
+    e = experiment_state(r.facts["experiment"])
+    if not live(e):
+        r.step("finish_started_late", experiment_status=e.get("status"), deadline=e.get("deadline"),
+               note="the experiment is no longer running; no post-apply check can observe the patch")
+    applies = bounded_wait(r, "apply-to-lab by the owner", lambda: call("GET", f"/patches/{patch_id}/lab-applies"), bool, 3600, 10)
+    if not applies:
+        return incomplete(r, "the owner's apply-to-lab was not seen before the deadline")
+    a = bounded_wait(r, "apply saga", lambda: call("GET", f"/lab-applies/{applies[0]['id']}"),
+                     lambda x: x["status"] in ("business_recovered", "rolled_back", "aborted", "needs_attention", "simulated"),
+                     3600, 5)
+    if a is None:
+        return incomplete(r, "the apply saga did not finish before the deadline")
     approval: dict[str, Any] = next((x for x in call("GET", f"/patches/{patch_id}/approvals") if x["id"] == a["approval_id"]), {})
     report = ((a.get("acceptance") or {}).get("report") or {})
+    business = next((s for s in report.get("stages", []) if s.get("stage") == "business_recovered"), {})
     r.step("apply", id=a["id"], status=a["status"], history=[h["to"] for h in a["history"]],
            approved_by=approval.get("actor_id"), approved_at=approval.get("created_at"),
            stages=[{k: s.get(k) for k in ("stage", "ok", "error", "evidence_sha256")} | {
-               "detail": {k: s.get("detail", {}).get(k) for k in ("method", "docker_health", "http_status")}}
+               "detail": {k: s.get("detail", {}).get(k) for k in ("method", "docker_health", "http_status", "tools", "unproven")}}
                for s in report.get("stages", [])],
+           tool_verdicts=(business.get("detail") or {}).get("tools"), unproven=(business.get("detail") or {}).get("unproven"),
            recovery={k: (report.get("recovery") or {}).get(k) for k in ("ok", "commit", "error")},
            attested=(a.get("acceptance") or {}).get("attested"), consistency=a.get("lab"), last_error=a.get("last_error"))
     patch = call("GET", f"/patches/{patch_id}")
     probe_at = now()
-    health = probe("/health")
-    r.step("after_apply", probe_at=probe_at, patch_status=patch["status"], service_recovered=(patch.get("risk") or {}).get("lab_apply", {})
-           .get("service_recovered"), health=health, order=probe())
+    live_check(r, "after_apply", lambda: {"patch_status": patch["status"], "service_recovered": (patch.get("risk") or {})
+                                          .get("lab_apply", {}).get("service_recovered"), "health": probe("/health"),
+                                          "order": probe()})
     if r.kind == "mcp":  # before any restore: a restored lab has the right port and would answer regardless of the patch
-        r.step("after_chat", chat_at=now(), **chat(MCP_QUESTION, f"mcp-{r.run}-after"))
+        live_check(r, "after_chat", lambda: chat(MCP_QUESTION, f"mcp-{r.run}-after"))
+    resolved = None
     if a["status"] == "business_recovered":
-        inc = wait("incident resolved", lambda: call("GET", f"/incidents/{previous['incident']}"),
-                   lambda i: i.get("workflow_status") == "resolved", 600, 15)
-        r.step("incident", workflow=inc.get("workflow_status"))
-    e = restore(r, previous["experiment"])
+        resolved = bounded_wait(r, "incident resolved", lambda: call("GET", f"/incidents/{previous['incident']}"),
+                                lambda i: i.get("workflow_status") == "resolved", 600, 10)
+        inc = resolved or call("GET", f"/incidents/{previous['incident']}")
+        r.step("incident", workflow=inc.get("workflow_status"), state=inc.get("state"), resolved_at=inc.get("resolved_at"),
+               firing=[(x.get("rule_id"), x.get("failed_operation")) for x in inc.get("alerts", [])
+                       if x.get("state") == "firing" and not x.get("correlated")])
+    e = experiment_state(r.facts["experiment"])
+    e = restore(r, r.facts["experiment"]) if e.get("status") in ("running",) else e
+    if e.get("status") == "restored" and not any(s["step"] == "restore" for s in r.facts["steps"]):
+        r.step("restore", status=e["status"], by=e.get("restore_requested_by"), reason=e.get("restore_reason"),
+               verified=e["restore_evidence"].get("restore_verified"), attested=e["restore_evidence"].get("attested"))
     ok = (a["status"] == "business_recovered" and patch["status"] == "applied_to_lab") if r.kind in ("ai", "mcp") else (
-        a["status"] == "rolled_back" and patch["status"] == "failed" and health.get("status") == 200
+        a["status"] == "rolled_back" and patch["status"] == "failed"
+        and ((next((s for s in reversed(r.facts["steps"]) if s["step"] == "after_apply"), {}).get("health") or {})
+             .get("status") == 200)
         and (patch.get("risk") or {}).get("lab_apply", {}).get("service_recovered") is True)
     if r.kind in ("ai", "mcp"):
         r.facts["strict"] = strict_checks(r.facts, owner_probe_at=probe_at, kind=r.kind)
         print(f"[{r.kind} #{r.run}] STRICT {r.facts['strict']['verdict']}: "
               + ", ".join(f"{c['name']}={'ok' if c['ok'] else 'FAIL'}" for c in r.facts["strict"]["checks"]), flush=True)
+    not_run = [s["step"] for s in r.facts["steps"] if s.get("status") == "NOT_RUN"]
+    if not_run or (r.kind in ("ai", "mcp") and ok and resolved is None):
+        return incomplete(r, f"evidence not collected on the live patched lab: {not_run or ['incident resolved']}")
     r.finish("PASS" if ok and e["status"] == "restored" else "FAIL")
+
+
+def incomplete(r: Run, reason: str) -> None:
+    """Record what was not observed; never a PASS (spec mcp-recovery-evidence, requirement 5.3)."""
+
+    e = experiment_state(r.facts["experiment"])
+    if e.get("status") == "running":  # don't leave the fault live until the TTL
+        e = restore(r, r.facts["experiment"])
+    r.finish("NOT_COMPLETED", reason=reason, experiment_status=e.get("status"))
 
 
 def strict_report(kind: str, run: str) -> None:
@@ -616,6 +716,7 @@ def main() -> int:
     parser.add_argument("--label", choices=["rca-probe", "rca-llm", "rca-v3", "rca-v4"], default="rca-llm", help="for rca-trial")
     parser.add_argument("--kind", choices=["ai", "mcp", "drill"], help="for finish")
     parser.add_argument("--rehearsal", action="store_true", help="prepare actions: restore after awaiting_approval")
+    parser.add_argument("--no-wait", action="store_true", help="prepare actions: stop at awaiting_approval (finish separately)")
     args = parser.parse_args()
     if args.action == "strict-check":  # read-only on the evidence file; never constructs a Run (which writes it)
         strict_report(args.kind or "ai", args.run)
@@ -624,8 +725,9 @@ def main() -> int:
             "rca-trial": args.label}.get(args.action, args.action)
     if not kind:
         parser.error("finish needs --kind ai|mcp|drill")
-    global REHEARSAL
+    global REHEARSAL, CHAIN_FINISH
     REHEARSAL = bool(args.rehearsal)
+    CHAIN_FINISH = not args.no_wait
     if REHEARSAL:
         kind = f"rehearsal-{kind}"
     r = Run(kind, args.run)
@@ -636,7 +738,7 @@ def main() -> int:
     except Failed as exc:
         r.finish("FAIL", error=str(exc))
         return 1
-    return 0 if r.facts.get("result") in ("PASS", "AWAITING_APPROVAL", "REHEARSAL_OK") else 1
+    return 0 if r.facts.get("result") in ("PASS", "AWAITING_APPROVAL", "REHEARSAL_OK") else 1  # NOT_COMPLETED → 1
 
 
 if __name__ == "__main__":
