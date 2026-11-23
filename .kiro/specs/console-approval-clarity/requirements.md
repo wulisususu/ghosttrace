@@ -89,9 +89,12 @@ incident `state` to `resolved` (runs 3/4/5 at 01:20:21 / 01:34:47 / 02:08:15) wh
 `/orders/1001` still returned 500. The workflow only reached `resolved` after `business_recovered`,
 because that step also requires the applied patch; the incident `state`/`resolved_at` were wrong.
 
-1. A GhostTrace alert (R10/R11/R12) SHALL resolve only when the same service instance completes the
-   operation named by the alert's source event — its MCP tool, else its HTTP route — with a 2xx/3xx
-   after the alert started. A health check, another route or tool, or a 4xx SHALL NOT resolve it.
+1. A GhostTrace alert (R10/R11/R12) SHALL resolve only when the same service (project + service
+   name) completes the operation named by the alert's source event — its MCP tool, else its HTTP
+   route — with a 2xx/3xx after the alert started. A health check, another route or tool, another
+   service, or a 4xx SHALL NOT resolve it. The instance may differ: Lab apply deploys the fix as a
+   new container (a new instance identity), and its success on the failed operation is the business
+   recovery; the alert keeps the instance that failed and records the recovering one.
 2. An alert whose source event names no operation SHALL NOT be resolved from spans (fail closed).
 3. A resolved alert (and its correlated children) SHALL record the recovering event and operation,
    and the timeline SHALL name it ("resolved (success on /orders/1001)").

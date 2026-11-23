@@ -235,7 +235,7 @@ async def test_apply_to_lab_consumes_once_and_resolves_after_business_success(ap
     success = Event(event_id="manual-success-1", tenant_id=span.tenant_id, project_id=span.project_id, resource_id=span.resource_id,
                     resource_ref=span.resource_ref, type="span.ended", occurred_at=datetime.now(UTC), observed_at=datetime.now(UTC),
                     payload={"span_kind": "server", "http_status": 200, "url_path": "/orders/1001"}, source="otel:order-api",
-                    provenance="observed", trace_id="f" * 32)
+                    provenance="observed", trace_id="f" * 32, service="order-api")
     session.add(success)
     await session.flush()
     await process_recoveries(session, [success])

@@ -187,7 +187,7 @@ async def test_a_refused_tool_recovers_only_when_that_tool_succeeds(api, session
         return Event(event_id=f"mcp-success-{n}", tenant_id=primary[0].tenant_id, project_id=primary[0].project_id,
                      resource_id=primary[0].resource_id, type="span.ended", occurred_at=datetime.now(UTC),
                      observed_at=datetime.now(UTC), payload={"span_kind": "server", "http_status": 200, **payload},
-                     source="otel:order-mcp", provenance="observed", trace_id=f"{n:032x}")
+                     source="otel:order-mcp", provenance="observed", trace_id=f"{n:032x}", service="order-mcp")
 
     other = [span(1, tool_name="get_order"), span(2, url_path="/health")]
     session.add_all(other)

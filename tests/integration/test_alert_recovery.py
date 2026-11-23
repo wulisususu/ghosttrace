@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-from ghosttrace.db.models import Alert, Event, Incident
+from ghosttrace.db.models import Alert, Event, Incident, Resource
 from ghosttrace.incidents.detection import process_recoveries, sweep_incident_recovery
 from tests.conftest import AUTH
 from tests.integration.test_diagnosis import gt_f001_incident
@@ -27,10 +27,11 @@ def lab_db(pg_server) -> str:  # type: ignore[no-untyped-def]
     return pg_server.create_database("gt_alert_recovery_lab")
 
 
-async def _success(session, route: str, status: int = 200, n: int = 0) -> Event:  # type: ignore[no-untyped-def]
+async def _success(session, route: str, status: int = 200, n: int = 0, *, service: str = "order-api",  # type: ignore[no-untyped-def]
+                   resource_id=None) -> Event:
     span = (await session.execute(select(Event).where(Event.type == "span.ended", Event.service == "order-api"))).scalars().first()
-    ev = Event(event_id=f"recovery-probe-{route}-{status}-{n}", tenant_id=span.tenant_id, project_id=span.project_id,
-               resource_id=span.resource_id, resource_ref=span.resource_ref, type="span.ended",
+    ev = Event(event_id=f"recovery-probe-{route}-{status}-{n}-{service}", tenant_id=span.tenant_id, project_id=span.project_id,
+               resource_id=resource_id or span.resource_id, resource_ref=span.resource_ref, type="span.ended", service=service,
                occurred_at=datetime.now(UTC), observed_at=datetime.now(UTC),
                payload={"span_kind": "server", "http_status": status, "url_path": route}, source="otel:order-api",
                provenance="observed", trace_id=f"{n:032x}")
@@ -80,3 +81,26 @@ async def test_a_success_on_the_failing_route_recovers_and_names_it(api, session
     resolved = [i for i in timeline if i["kind"] == "alert" and " resolved" in i["title"]]
     assert all(i["title"].endswith("(success on /orders/1001)") for i in resolved)
     assert resolved and all(i["detail"]["recovered_by"] == "/orders/1001" for i in resolved)
+
+
+async def test_the_redeployed_instance_recovers_the_service_but_another_service_does_not(
+        api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    """Lab apply deploys the fix as a new container (a new instance identity, LayerTrace L10): its
+    success on the failed route is the business recovery. The same route on another service is not."""
+    inc, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
+    alerts = await _primary_alerts(session, inc)
+    old = await session.get(Resource, alerts[0].resource_id)
+    now = datetime.now(UTC)
+    new = Resource(tenant_id=old.tenant_id, project_id=old.project_id, kind=old.kind, provider=old.provider,
+                   provider_instance=old.provider_instance, source_id=old.source_id + "-patched", display_name=old.display_name,
+                   attributes={}, provenance="observed", first_seen=now, last_seen=now)
+    session.add(new)
+    await session.flush()
+    await process_recoveries(session, [await _success(session, "/orders/1001", n=7, service="support-agent")])
+    assert all(a.state == "firing" for a in alerts)
+    ok = await _success(session, "/orders/1001", n=8, resource_id=new.id)
+    await process_recoveries(session, [ok])
+    await session.commit()
+    assert all(a.state == "resolved" and a.annotations["recovery_resource_id"] == str(new.id)
+               and a.annotations["recovery_service"] == "order-api" for a in alerts)
+    assert all(a.resource_id == old.id for a in alerts)  # the alert keeps the instance that failed
