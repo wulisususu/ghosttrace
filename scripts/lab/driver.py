@@ -506,9 +506,12 @@ def strict_checks(facts: dict[str, Any], *, owner_probe_at: str | None) -> dict[
           driver_probe=(after.get("order") or {}).get("status"), driver_probe_at=owner_probe_at,
           restore_requested=str(restore_requested))
     routes = [(a.get("annotations") or {}).get("recovery_route") for a in primary]
+    # Closed by this run's fix: the failed route, after this run's apply was requested (run 7's alerts were later
+    # closed by run 8's patched container — a real recovery of the service, but not run 7's closed loop).
     check("7_alerts_closed_by_business_route_not_health",
-          bool(routes) and all(r == failed_route for r in routes),
-          recovery_routes=routes, failed_route=failed_route,
+          bool(routes) and all(r == failed_route for r in routes)
+          and requested is not None and all(e is not None and e >= requested for e in ends),
+          recovery_routes=routes, failed_route=failed_route, alert_ends=[str(e) for e in ends], apply_requested=str(requested),
           recovered_by_other_instance=[(a.get("annotations") or {}).get("recovery_resource_id") != a.get("resource_id")
                                        for a in primary])
     window = (resolved_at - max(e for e in ends if e)).total_seconds() if resolved_at and ends and all(ends) else None
