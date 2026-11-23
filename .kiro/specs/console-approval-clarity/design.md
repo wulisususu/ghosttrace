@@ -15,3 +15,8 @@
 - **Console** (`apps/web`): a `Digest` component (full value, wraps, copy button with fallback);
   approval rows list decision time, expiry, consumed time and the bound digest with labels; the
   approve confirmation shows the full digest. Timeline tones for the new kinds.
+- **Feedback chain** (R10, `apps/web/src/pages/Repair.tsx::FeedbackChain`): reads
+  `model_provenance.verification_feedback` of the patch (written from) and of the incident's other
+  patches (`GET /incidents/{id}/patches`, read by). Each fed-back verification is loaded with
+  `GET /verifications/{id}` for its result, mode and reasons. No API change; renders nothing when
+  both lists are empty.

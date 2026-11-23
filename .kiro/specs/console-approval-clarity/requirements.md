@@ -100,3 +100,22 @@ because that step also requires the applied patch; the incident `state`/`resolve
    and the timeline SHALL name it ("resolved (success on /orders/1001)").
 4. Consequently the incident recovery gate (vendored LayerTrace `evaluate_recovery`, unchanged) can
    no longer pass on a health check, and a live fault can no longer close as "recovered on its own".
+
+## Requirement added 2026-11-23 after GT-F001 run 6 (owner: core showcase scenario)
+
+### Requirement 10 — The patch page shows which real failed verification a patch was written from
+
+In run 6 the LLM's v1 renamed a public field and failed real verification; v2 was generated with
+v1's failing checks as feedback and passed. The server records this in
+`model_provenance.verification_feedback` (`[{patch_id, version, verification_id, result}]`), but the
+console shows only two unrelated patches, so the correction is invisible to the approver.
+
+1. A patch whose `model_provenance.verification_feedback` is not empty SHALL show, on its page, each
+   earlier patch version it was given, that version's verification result, execution mode and
+   reasons (read from the verification record), with links to both.
+2. A patch whose failed verification was given to a later patch of the same incident SHALL show which
+   version read it, with a link. This is read from the later patch's recorded provenance, never
+   inferred from order, status or time.
+3. Patches with neither SHALL show nothing new. The page SHALL say that only real failed
+   verifications of the same diagnosis are fed back, as untrusted data.
+4. Approval and apply flows SHALL NOT change.

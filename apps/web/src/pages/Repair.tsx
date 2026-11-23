@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
-  useAction, useOverview, usePatch, usePatchApprovals, usePatchVerifications, usePatches, useReproductions, useVerification,
+  useAction, useIncidentPatches, useOverview, usePatch, usePatchApprovals, usePatchVerifications, usePatches, useReproductions,
+  useVerification,
   useVerifications, type Accepted, type Patch, type Verification,
 } from "../api/hooks";
 import { DiffViewer } from "../components/DiffViewer";
@@ -25,6 +26,56 @@ export function basisLabel(basis: DiagnosisBasis | undefined, t: Translate): str
     return t("patches.basisLlm", { id: basis.hypothesis_id ?? "?", role });
   }
   return t("patches.basisRules", { id: basis.hypothesis_id ?? "—" });
+}
+
+type FeedbackRef = { patch_id: string; version: number; verification_id: string; result: string };
+
+const feedbackOf = (p: Patch): FeedbackRef[] =>
+  ((p.model_provenance.verification_feedback as FeedbackRef[] | undefined) ?? []).filter((f) => f && f.patch_id);
+
+function FedBack({ f }: { f: FeedbackRef }) {
+  const { t } = useI18n();
+  const v = useVerification(f.verification_id);
+  return (
+    <li data-testid="feedback-used" className="flex flex-col gap-1 border-b border-hair py-2 text-sm">
+      <span className="flex flex-wrap items-center gap-2">
+        <Link className="font-semibold" to={`/patches/${f.patch_id}`}>{t("patches.reviewTitle", { version: f.version })}</Link>
+        <StatusBadge status={v.data?.result ?? f.result} />
+        {v.data && <SourceTag executionMode={v.data.execution_mode} />}
+        <Link className="ml-auto font-mono text-xs" to={`/verifications/${f.verification_id}`}>{t("patches.feedbackVerification", { id: shortId(f.verification_id) })} →</Link>
+      </span>
+      {(v.data?.reasons.length ?? 0) > 0 && <ul className="list-disc pl-5 text-xs">{v.data?.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
+    </li>
+  );
+}
+
+/** Spec console-approval-clarity R10: the real failed verifications this patch was written from, and the later
+ *  patch that read this one's failure. Both come from recorded `model_provenance.verification_feedback`. */
+export function FeedbackChain({ p }: { p: Patch }) {
+  const { t } = useI18n();
+  const siblings = useIncidentPatches(p.incident_id);
+  const used = feedbackOf(p);
+  const readBy = (siblings.data ?? []).filter((o) => o.id !== p.id && feedbackOf(o).some((f) => f.patch_id === p.id));
+  if (!used.length && !readBy.length) return null;
+  return (
+    <div data-testid="feedback-chain">
+      <Card variant="boxed" title={used.length ? t("patches.feedbackUsedTitle") : t("patches.feedbackReadByTitle")}>
+        {used.length > 0 && (
+          <>
+            <p className="text-sm">{t("patches.feedbackUsed", { version: p.version })}</p>
+            <ul className="flex flex-col">{used.map((f) => <FedBack key={f.verification_id} f={f} />)}</ul>
+          </>
+        )}
+        {readBy.map((o) => (
+          <p key={o.id} data-testid="feedback-read-by" className="mt-2 text-sm">
+            {t("patches.feedbackReadBy")} <Link className="font-semibold" to={`/patches/${o.id}`}>{t("patches.reviewTitle", { version: o.version })}</Link>
+            {" "}<StatusBadge status={o.status} />
+          </p>
+        ))}
+        <p className="mt-2 font-mono text-[11px] opacity-70">{t("patches.feedbackHint")}</p>
+      </Card>
+    </div>
+  );
 }
 
 function riskTone(level: string) {
@@ -153,6 +204,7 @@ export function PatchReviewPage() {
           {violations.length > 0 && (
             <Card variant="signal" title={t("patches.blocked")}><ul className="list-disc space-y-1 pl-5 text-sm">{violations.map((v) => <li key={v}>{v}</li>)}</ul></Card>
           )}
+          <FeedbackChain p={p} />
           <div className="grid gap-7 xl:grid-cols-12">
             <div className="flex min-w-0 flex-col gap-7 xl:col-span-8">
               <Card index="01" title={t("patches.diff")}><DiffViewer diff={p.diff_text} /></Card>
