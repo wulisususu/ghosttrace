@@ -204,7 +204,7 @@ async def test_agent_tools_report_success_by_name_only() -> None:
             return {"status": "in_transit", "secret_detail": "x"}
 
     seen: list[tuple[str, str]] = []
-    tools = {t.name: t for t in build_tools(Backend(), on_tool_error=lambda n, m: seen.append(("failed", n)),
+    tools = {t.name: t for t in build_tools(Backend(), on_tool_error=lambda n, m, **_: seen.append(("failed", n)),
                                             on_tool_success=lambda n: seen.append(("succeeded", n)))}
     token = CURRENT.set(RequestContext("s", "demo-ada", "task_1"))
     try:

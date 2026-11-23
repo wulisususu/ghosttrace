@@ -15,6 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+import httpx
 from langchain_core.tools import BaseTool, StructuredTool
 from mcp.client import Client
 from mcp.server.mcpserver import MCPServer
@@ -40,7 +41,42 @@ class ToolBackend(Protocol):
 
 
 class ToolCallFailed(RuntimeError):
-    pass
+    """The tool ran and reported an error (the MCP result has ``isError``), e.g. its own dependency failed."""
+
+    error_class: str | None = None
+
+
+class ToolBackendUnavailable(ToolCallFailed):
+    """The agent could not reach the MCP server at all, so the tool never ran (GT-F002 run 2, chat 1).
+
+    Distinct from a tool that ran and failed: ``error_class`` is ``mcp_unreachable``, never the tool's
+    own failure class, so an unreachable MCP server cannot pass for an injected downstream fault.
+    """
+
+    error_class = "mcp_unreachable"
+
+
+def _transport_errors() -> tuple[type[BaseException], ...]:
+    errors: list[type[BaseException]] = [httpx.TransportError, OSError]
+    try:  # the MCP SDK's streamable HTTP client uses httpx2 (a transitive dependency of ``mcp``)
+        import httpx2
+
+        errors.append(httpx2.TransportError)
+    except ImportError:
+        pass
+    return tuple(errors)
+
+
+_TRANSPORT_ERRORS = _transport_errors()
+
+
+def _transport_failure(exc: BaseException) -> BaseException | None:
+    """The transport error behind ``exc`` when every leaf of it is one (anyio wraps them in groups)."""
+
+    if isinstance(exc, BaseExceptionGroup):
+        leaves = [_transport_failure(e) for e in exc.exceptions]
+        return leaves[0] if leaves and all(leaf is not None for leaf in leaves) else None
+    return exc if isinstance(exc, _TRANSPORT_ERRORS) else None
 
 
 class MCPToolBackend:
@@ -51,8 +87,15 @@ class MCPToolBackend:
         self.timeout_seconds = timeout_seconds
 
     async def call(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
-        async with Client(self.server, read_timeout_seconds=self.timeout_seconds) as client:
-            result = await client.call_tool(name, arguments)
+        try:
+            async with Client(self.server, read_timeout_seconds=self.timeout_seconds) as client:
+                result = await client.call_tool(name, arguments)
+        except BaseException as exc:
+            cause = _transport_failure(exc)
+            if cause is None:
+                raise  # anything but a transport failure is a real bug: it still propagates
+            raise ToolBackendUnavailable(
+                f"MCP server unreachable: {type(cause).__name__}: {str(cause)[:200]}") from exc
         text = "".join(getattr(c, "text", "") for c in result.content)
         if result.is_error:
             raise ToolCallFailed(text or f"tool {name} failed")
@@ -81,15 +124,18 @@ def _injected() -> dict[str, Any]:
     return {"customer_key": ctx.customer_key, "trace_context": inject_headers()}
 
 
-def build_tools(backend: ToolBackend, *, on_tool_error: Callable[[str, str], None] | None = None,
+def build_tools(backend: ToolBackend, *, on_tool_error: Callable[..., None] | None = None,
                 on_tool_success: Callable[[str], None] | None = None) -> list[BaseTool]:
+    """``on_tool_error(name, message, error_class=...)``: ``error_class`` is the failure's own class when the
+    exception carries one (``mcp_unreachable``), else None and the callback classifies the message."""
+
     async def run(name: str, args: dict[str, Any]) -> str:
         try:
             data = await backend.call(name, {**args, **_injected()})
         except ToolCallFailed as exc:
             if on_tool_error is not None:
-                on_tool_error(name, str(exc))
-            return json.dumps({"status": "error", "error": str(exc)})
+                on_tool_error(name, str(exc), error_class=exc.error_class)
+            return json.dumps({"status": "error", "error_class": exc.error_class, "error": str(exc)})
         if on_tool_success is not None:  # tool name only: arguments and results stay out of telemetry
             on_tool_success(name)
         return json.dumps(data, default=str)

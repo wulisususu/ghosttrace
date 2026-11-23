@@ -33,8 +33,9 @@ class Lab:
 
     def __init__(self, *, health: str = "healthy", running: bool = True, image: str = IMAGE,
                  env: list[str] | None = None, fault_active: list[bool] | None = None, file_present: bool = False,
-                 cp_rc: int = 0) -> None:
+                 cp_rc: int = 0, accepting: list[bool] | None = None) -> None:
         self.health, self.running, self.image = health, running, image
+        self.accepting = list(accepting or [True])  # successive answers of the in-container port probe
         self.env = env if env is not None else ["PATH=/usr/bin", *LAB_ENV.splitlines()[1:]]
         self.fault_active = list(fault_active or [True])
         self.file_present, self.cp_rc = file_present, cp_rc
@@ -65,6 +66,9 @@ class Lab:
             self.copied_mode = Path(args[2]).stat().st_mode & 0o777 if Path(args[2]).exists() else None
             return self.cp_rc, "" if self.cp_rc == 0 else "cp failed"
         if verb == "exec":
+            if "socket" in " ".join(args):
+                ok = self.accepting.pop(0) if len(self.accepting) > 1 else self.accepting[0]
+                return (0, "") if ok else (1, "ConnectionRefusedError: [Errno 111] Connection refused")
             if "test" in args:
                 return (1, "") if self.file_present else (0, "")
             return 0, ""
@@ -122,7 +126,7 @@ def names(result: Any) -> dict[str, bool]:
 def test_code_restore_is_verified_by_deploy_and_health(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     r = run(tmp_path, monkeypatch, Lab(), "lab.restore_fault", service="order-api", kind="code_patch", lab_commit=SHA)
     assert r.status == "succeeded" and r.lab["restore_verified"] is True
-    assert names(r) == {"deployed": True, "health": True}
+    assert names(r) == {"deployed": True, "ready": True, "health": True}
 
 
 def test_code_restore_with_unhealthy_service_is_not_verified(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -141,7 +145,8 @@ def test_wrong_image_fails_the_deployed_check(tmp_path: Path, monkeypatch: pytes
 def test_code_inject_does_not_require_health(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     r = run(tmp_path, monkeypatch, Lab(health="unhealthy"), "lab.inject_fault", service="order-api",
             kind="code_patch", lab_commit=SHA)
-    assert r.status == "succeeded" and names(r) == {"deployed": True} and r.lab["restore_verified"] is False
+    assert r.status == "succeeded" and names(r) == {"deployed": True, "ready": True}
+    assert r.lab["restore_verified"] is False
 
 
 # ---------------------------------------------------------------- config fault (GT-F002, order-mcp)
@@ -149,7 +154,37 @@ def test_code_inject_does_not_require_health(tmp_path: Path, monkeypatch: pytest
 def test_config_inject_checks_the_container_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     r = run(tmp_path, monkeypatch, Lab(health="none"), "lab.inject_fault", service="order-mcp", kind="config_patch",
             lab_commit=SHA)
-    assert r.status == "succeeded" and names(r) == {"deployed": True, "config_applied": True}
+    assert r.status == "succeeded" and names(r) == {"deployed": True, "config_applied": True, "ready": True}
+
+
+def test_config_inject_waits_until_the_recreated_service_accepts_connections(tmp_path: Path,
+                                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    """GT-F002 run 2: the experiment was "running" while order-mcp was still starting; the first fault chat
+    then failed on the lab's own recreate. The inject now succeeds only once the port accepts connections."""
+
+    lab = Lab(health="none", accepting=[False, False, False, True])
+    r = run(tmp_path, monkeypatch, lab, "lab.inject_fault", service="order-mcp", kind="config_patch", lab_commit=SHA)
+    assert r.status == "succeeded" and names(r)["ready"] is True
+    ready = next(c for c in r.lab["checks"] if c["name"] == "ready")
+    assert ready["detail"]["port"] == 8102 and ready["detail"]["polls"] == 4
+    probes = [a for a in lab.calls if a[1] == "exec" and "socket" in " ".join(a)]
+    assert len(probes) == 4 and all(a[2] == CID and a[-1] == "8102" for a in probes)
+
+
+def test_inject_fails_closed_when_the_service_never_accepts_connections(tmp_path: Path,
+                                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    r = run(tmp_path, monkeypatch, Lab(health="none", accepting=[False]), "lab.inject_fault", service="order-mcp",
+            kind="config_patch", lab_commit=SHA)
+    assert r.status == "failed" and r.error == {"code": "lab_check_failed", "check": "ready"}
+    ready = next(c for c in r.lab["checks"] if c["name"] == "ready")
+    assert "not accepting connections within 60s" in ready["detail"]["error"]
+
+
+def test_readiness_needs_a_declared_port(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(d, "LAB_SERVICE_PORTS", {})
+    r = run(tmp_path, monkeypatch, Lab(health="none"), "lab.inject_fault", service="order-mcp", kind="config_patch",
+            lab_commit=SHA)
+    assert r.status == "failed" and r.error["check"] == "ready"
 
 
 def test_config_not_applied_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -165,7 +200,7 @@ def test_config_restore_needs_a_stable_running_service(tmp_path: Path, monkeypat
     r = run(tmp_path, monkeypatch, Lab(health="none"), "lab.restore_fault", service="order-mcp", kind="config_patch",
             lab_commit=SHA)
     assert r.status == "succeeded" and r.lab["restore_verified"] is True
-    assert names(r) == {"deployed": True, "config_applied": True, "health": True}
+    assert names(r) == {"deployed": True, "config_applied": True, "ready": True, "health": True}
 
 
 # ---------------------------------------------------------------- fault file (GT-F003, order-api)

@@ -123,10 +123,10 @@ class SupportAgentRuntime:
             trace_id=ctx.trace_id, span_id=ctx.span_id,
         )
 
-    def _on_tool_error(self, name: str, message: str) -> None:
+    def _on_tool_error(self, name: str, message: str, error_class: str | None = None) -> None:
         ctx = CURRENT.get()
-        error_class = "connection_refused" if "connection refused" in message else (
-            "http_5xx" if "HTTP 5" in message else "tool_error")
+        error_class = error_class or ("connection_refused" if "connection refused" in message else (
+            "http_5xx" if "HTTP 5" in message else "tool_error"))
         attrs: dict[str, Any] = {"tool_name": name, "error_class": error_class}
         if "HTTP " in message:
             try:
@@ -189,6 +189,8 @@ class SupportAgentRuntime:
                     "trace_id": trace_id,
                     "reply": reply,
                     "status": "failed" if failed_tools else "succeeded",
+                    # Structured failure: which tool failed and how (mcp_unreachable = the tool never ran).
+                    "failed_tools": [{"tool": n, "error_class": c} for n, c in failed_tools],
                     "pending_actions": [
                         {"action_id": p.action_id, "tool": p.tool_name, "arguments": p.arguments}
                         for p in self.pending.pending_for(body.session_id)

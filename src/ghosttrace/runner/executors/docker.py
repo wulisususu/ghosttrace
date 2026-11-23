@@ -50,6 +50,10 @@ LAB_LABEL = "ghosttrace.lab=true"
 LAB_SERVICE_IMAGE = "ghosttrace-lab/{service}:current"
 LAB_PROBE_IMAGE = "ghosttrace-lab/order-api:current"
 LAB_ORDER_API_URL = "http://order-api:8101"
+# The port each recreated lab service listens on inside its container (compose.lab.yaml / deploy/lab.env).
+LAB_SERVICE_PORTS = {"order-api": 8101, "order-mcp": 8102, "support-agent": 8103}
+LAB_READY_TIMEOUT_SECONDS = 60
+_ACCEPTS = "import socket,sys; socket.create_connection(('127.0.0.1', int(sys.argv[1])), 2).close()"
 LAB_ORDER_MCP_URL = "http://order-mcp:8102/mcp"
 MCP_COMMAND = ["python", "-c", "from support_target.order_mcp.server import main; main()"]
 DOCKER = shutil.which("docker") or "/usr/bin/docker"
@@ -1010,6 +1014,34 @@ class DockerLabExecutor:
             return None, {"exit_code": code, "output": text[-300:]}
         return (data.get("status") if code == 0 else None), dict(data.get("body") or {})
 
+    async def _accepting(self, service: str, cid: str) -> dict[str, Any]:
+        """The recreated service accepts TCP connections on its own port, probed inside its container.
+
+        Readiness only, never business health (a fault may break /health or a dependency on purpose):
+        GT-F002 run 2's first fault chat reached order-mcp while the recreated process was still starting,
+        so the agent failed on the lab's own recreate, not on the injected fault. Fails closed on a stopped
+        container, an undeclared port or the timeout.
+        """
+
+        port = LAB_SERVICE_PORTS.get(service)
+        if port is None:
+            return _check("ready", False, {"error": f"no readiness port declared for {service}"})
+        started = _monotonic()
+        polls, last = 0, ""
+        while _monotonic() - started < LAB_READY_TIMEOUT_SECONDS:
+            polls += 1
+            state = await self._container_state(cid)
+            if not state["running"]:
+                return _check("ready", False, {"port": port, "polls": polls, "error": "container is not running: "
+                                               + (await self._logs(cid))[-400:]})
+            code, out = await _run([DOCKER, "exec", cid, "python", "-c", _ACCEPTS, str(port)], limit_seconds=15)
+            if code == 0:
+                return _check("ready", True, {"port": port, "polls": polls, "waited_ms": _ms(started)})
+            last = out.strip()[-200:]
+            await asyncio.sleep(1)
+        return _check("ready", False, {"port": port, "polls": polls, "waited_ms": _ms(started),
+                                       "error": f"not accepting connections within {LAB_READY_TIMEOUT_SECONDS}s: {last}"})
+
     async def _config_applied(self, cid: str, src: Path) -> dict[str, Any]:
         """Every ``KEY=VALUE`` of the deployed checkout's ``deploy/lab.env`` is in the container's environment."""
 
@@ -1033,6 +1065,7 @@ class DockerLabExecutor:
         if deployed.ok and cid and src:
             if kind == "config_patch":
                 checks.append(await self._config_applied(cid, src))
+            checks.append(await self._accepting(service, cid))  # inject and restore: no "running" before it listens
             if restore:
                 health = await self._lab_healthy(service, cid, LAB_CHECK_HEALTH, network, token)
                 checks.append(_check("health", health.ok, {**health.detail, "error": health.error}))

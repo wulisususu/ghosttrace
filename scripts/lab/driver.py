@@ -49,7 +49,15 @@ def env_file(path: Path) -> dict[str, str]:
                 and not line.startswith("#"))
 
 
-TOKENS = {g.split(":")[0]: g.split(":", 2)[2] for g in env_file(CP_ENV)["GHOSTTRACE_TOKENS"].split(",")}
+_TOKENS: dict[str, str] = {}
+
+
+def token(who: str) -> str:
+    """Read at first use (not import), so the pure checks below can be tested off the lab host."""
+
+    if not _TOKENS:
+        _TOKENS.update({g.split(":")[0]: g.split(":", 2)[2] for g in env_file(CP_ENV)["GHOSTTRACE_TOKENS"].split(",")})
+    return _TOKENS[who]
 
 
 class Failed(RuntimeError):
@@ -93,7 +101,7 @@ def call(method: str, path: str, who: str = "operator", body: Any = None, key: s
                                  data=None if body is None else json.dumps(body).encode())
     req.add_header("Content-Type", "application/json")
     if base == API:
-        req.add_header("Authorization", f"Bearer {TOKENS[who]}")
+        req.add_header("Authorization", f"Bearer {token(who)}")
     for k, v in (headers or {}).items():
         req.add_header(k, v)
     if key:
@@ -147,7 +155,33 @@ def probe(path: str = "/orders/1001") -> dict[str, Any]:
 def chat(text: str, session: str) -> dict[str, Any]:
     out = call("POST", "/chat", body={"session_id": session, "message": text}, base=AGENT,
                headers={"X-Demo-Customer": "demo-ada"}, ok=(200, 500, 502, 503))
-    return {k: out.get(k) for k in ("status", "task_id", "trace_id")} | {"reply": str(out.get("reply", ""))[:200]}
+    # failed_tools: the agent's structured failure ({tool, error_class}); None when it gave none (e.g. HTTP 500).
+    return ({k: out.get(k) for k in ("status", "task_id", "trace_id", "failed_tools")}
+            | {"reply": str(out.get("reply", ""))[:200]})
+
+
+def fault_chats_check(chats: list[dict[str, Any]], tool: str | None, category: str | None) -> tuple[bool, dict[str, Any]]:
+    """Strict check 1b (GT-F002): every fault chat failed, and failed because of the injected fault.
+
+    The failure class must be the incident's (``dependency.connection_refused`` → ``connection_refused``) on
+    the reproduced tool. A chat that failed for another reason — the agent unable to reach the MCP server
+    (``mcp_unreachable``), an HTTP 500 without a task — does not count. Records written before the agent
+    reported ``failed_tools`` (no chat carries the key) keep the original status-only check, marked legacy.
+    """
+
+    expected = category.rsplit(".", 1)[-1] if category else None
+    if chats and not any("failed_tools" in c for c in chats):
+        ok = all(c.get("status") == "failed" for c in chats) and bool(tool)
+        return ok, {"chats": [c.get("status") for c in chats], "tool": tool, "legacy_record": True}
+
+    def by_fault(c: dict[str, Any]) -> bool:
+        failed = c.get("failed_tools") or []
+        return (c.get("status") == "failed" and bool(failed) and all(f.get("error_class") == expected for f in failed)
+                and any(f.get("tool") == tool for f in failed))
+
+    ok = bool(chats) and bool(tool) and expected is not None and all(by_fault(c) for c in chats)
+    return ok, {"chats": [[c.get("status"), [(f.get("tool"), f.get("error_class")) for f in c.get("failed_tools") or []]]
+                          for c in chats], "tool": tool, "expected_error_class": expected}
 
 
 def experiments() -> list[dict[str, Any]]:
@@ -454,8 +488,9 @@ def strict_checks(facts: dict[str, Any], *, owner_probe_at: str | None, kind: st
         chats = last("fault_chats").get("chats") or []
         tool = ((last("reproduction").get("input") or {}).get("tool"))
         failed_route = f"mcp:{tool}" if tool else None
-        check("1_agent_tool_calls_failed", bool(chats) and all(c.get("status") == "failed" for c in chats) and tool,
-              chats=[c.get("status") for c in chats], tool=tool)
+        detected = (steps.get("incident") or [{}])[0]  # the detection step (finish records a later one)
+        ok, values = fault_chats_check(chats, tool, detected.get("category"))
+        check("1_agent_tool_calls_failed", ok, **values)
     else:
         probes = last("fault_probes").get("probes") or []
         failed_route = next((p.get("route") for p in probes if p.get("status") == 500), None)
