@@ -142,3 +142,24 @@ kept as they are; a new run (run 8) is needed for the fifth closed loop.
   (e.g. `Asia/Shanghai`), like every other time in the console.
 - Commit `c18588a` added the two run 8 files without this summary (a failed edit script); this commit
   adds the summary.
+
+## Strict re-check of runs 3–8 (driver `strict-check`, `0e34a20`, owner's 8 criteria)
+
+`ai-N-strict.json` (one per run) were written by `driver.py strict-check` from each run's evidence
+file (unchanged; sha256 compared before and after) and the live API, 2026-11-23 ~08:40Z.
+
+| Run | Verdict | Failed checks |
+|---|---|---|
+| 3, 4, 5 | STRICT_FAIL | 2 (alerts closed ~18 s after firing, incident `resolved_at` before the apply), 7 (closed by `/health`), 8 (resolved before `business_recovered`) |
+| 6 | STRICT_FAIL | 6 only: the runner's business replays on the patched container are 3×200 and signed, but the driver's own probe (06:04:48Z) came after the TTL restore (04:53:10Z), because `finish` ran late |
+| 7 | STRICT_FAIL | no apply (2, 5, 6, 7, 8); restore not in its evidence (`finish` never ran; the watchdog restore itself was verified and attested) |
+| 8 | **STRICT_PASS** | — |
+
+Found while validating: run 7's three alerts, still firing after its timeout, were closed at
+08:03:12Z by run 8's patched container (same service and route; the rule allows another instance)
+and run 7's incident `state` became `resolved` 08:04:14Z while its workflow stays
+`awaiting_approval`. The run 7 row above describes the state when it was recorded. Check 7 now
+requires the closure to come after that run's own apply.
+
+By the checker, run 6 misses criterion 6 as worded (the agent's own probe of the fixed endpoint). The
+owner counted run 6 as strict; this is recorded for the owner to confirm.
