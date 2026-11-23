@@ -267,7 +267,7 @@ async def test_apply_to_lab_consumes_once_and_resolves_after_business_success(ap
     assert {"none → detected", "awaiting_approval → resolved"} <= {i["title"] for i in lifecycle}
     alerts = [i for i in timeline if i["kind"] == "alert"]
     fired = [i for i in alerts if i["title"].endswith(" fired")]
-    resolved = [i for i in alerts if i["title"].endswith(" resolved")]
+    resolved = [i for i in alerts if " resolved" in i["title"]]
     assert fired and resolved and all("(resolved)" not in i["title"] for i in alerts)
     assert min(i["at"] for i in fired) < min(i["at"] for i in resolved)
 

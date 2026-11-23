@@ -128,9 +128,13 @@ class SqlIncidentRepository:
             items.append({"at": datetime.fromisoformat(a["starts_at"]), "kind": "alert", "title": f"Alert {a['rule_id']} fired",
                           "source": "ghosttrace:detector", "ref": a["event"], "detail": {"correlated": a["correlated"]}})
             if a["ends_at"]:
+                notes = a["annotations"] or {}
+                by = notes.get("recovery_route") or notes.get("recovery_operation")
                 items.append({"at": datetime.fromisoformat(a["ends_at"]), "kind": "alert",
-                              "title": f"Alert {a['rule_id']} resolved", "source": "ghosttrace:detector", "ref": a["event"],
-                              "detail": {"correlated": a["correlated"]}})
+                              "title": f"Alert {a['rule_id']} resolved" + (f" (success on {by})" if by else ""),
+                              "source": "ghosttrace:detector", "ref": a["event"],
+                              "detail": {"correlated": a["correlated"], "recovered_by": by,
+                                         "recovery_event": notes.get("recovery_event_id")}})
         items.extend(await self._audit_items(incident))
         if incident.trace_id:
             for s in (await self.session.execute(select(SecurityEvent).where(SecurityEvent.trace_id == incident.trace_id))).scalars():

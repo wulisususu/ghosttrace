@@ -78,3 +78,22 @@ and a diff displayed line 76 for a change on line 79 because the model's hunk he
    top rule's missing evidence) separately from the LLM result (`agrees_with_rules`,
    `different_location`, `rules_insufficient`, or the model status), and say that `partial` grades
    the rule evidence, not the model.
+
+## Requirement added 2026-11-23 after the owner noticed run 5's alert closing during the fault
+
+### Requirement 9 — An alert recovers only on a business success of the operation that failed
+
+Found on the lab host: every R10 alert of GT-F001 runs 3–5 was resolved ~18 s after firing by a
+`/health` 200 of the same service (`recovery_route: "/health"`), and the recovery gate then set the
+incident `state` to `resolved` (runs 3/4/5 at 01:20:21 / 01:34:47 / 02:08:15) while
+`/orders/1001` still returned 500. The workflow only reached `resolved` after `business_recovered`,
+because that step also requires the applied patch; the incident `state`/`resolved_at` were wrong.
+
+1. A GhostTrace alert (R10/R11/R12) SHALL resolve only when the same service instance completes the
+   operation named by the alert's source event — its MCP tool, else its HTTP route — with a 2xx/3xx
+   after the alert started. A health check, another route or tool, or a 4xx SHALL NOT resolve it.
+2. An alert whose source event names no operation SHALL NOT be resolved from spans (fail closed).
+3. A resolved alert (and its correlated children) SHALL record the recovering event and operation,
+   and the timeline SHALL name it ("resolved (success on /orders/1001)").
+4. Consequently the incident recovery gate (vendored LayerTrace `evaluate_recovery`, unchanged) can
+   no longer pass on a health check, and a live fault can no longer close as "recovered on its own".
