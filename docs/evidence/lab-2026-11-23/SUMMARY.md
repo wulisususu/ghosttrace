@@ -49,3 +49,11 @@ Owner observations during run 5 (new console):
 8. "Diagnosis rev 1: partial" is the rule-based assessment (R10 support `medium`, customer impact
    through the agent not observed in the same trace), not the LLM/rule agreement; the console does
    not say so.
+
+Observations 5–8 are addressed on `feat/console-approval-clarity` (`5762004`, CI PASS), deployed
+before run 6: timeline lifecycle items come only from `audit_events` and show the state recorded at
+the time, with `audit:<seq>` displayed; the LLM fusion writes `diagnosis.llm_fused`; alerts show
+"fired" and "resolved" at their recorded times; the patch diff has a raw view of the stored text;
+the diagnosis view separates rule evidence from LLM agreement. Run 5's signed evidence (`ai-5.json`,
+attestations, audit rows 1313–1349) is unchanged; its timeline now reads "Patch v1 proposed" at
+02:07:45. Run 5 predates `diagnosis.llm_fused`, so it has no fusion item.
