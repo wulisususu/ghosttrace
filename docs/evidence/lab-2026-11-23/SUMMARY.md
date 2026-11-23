@@ -57,3 +57,29 @@ the time, with `audit:<seq>` displayed; the LLM fusion writes `diagnosis.llm_fus
 the diagnosis view separates rule evidence from LLM agreement. Run 5's signed evidence (`ai-5.json`,
 attestations, audit rows 1313–1349) is unchanged; its timeline now reads "Patch v1 proposed" at
 02:07:45. Run 5 predates `diagnosis.llm_fused`, so it has no fusion item.
+
+## Finding after run 5: incident `state` resolved during the live fault (runs 3–5)
+
+The owner noticed run 5's R10 alert ending at 02:07:09 while `/orders/1001` still failed. Cause
+(read from the alert rows on the lab host): every R10 alert of runs 3, 4 and 5 was resolved by a
+`/health` 200 of the same Order API instance (`recovery_route: "/health"`), about 18 s after firing.
+`process_recoveries` documented "same route" but only checked the instance and `status < 500`. With
+all alerts resolved, the vendored recovery gate set the incident `state` to `resolved`:
+
+| Run | incident `resolved_at` (wrong) | approval | apply `business_recovered` | workflow `resolved` |
+|---|---|---|---|---|
+| 3 | 01:20:21Z | 01:27:07Z | 01:27:47Z | 01:27:56Z |
+| 4 | 01:34:47Z | 01:39:48Z | 01:40:27Z | 01:40:30Z |
+| 5 | 02:08:15Z | 02:11:38Z | 02:12:20Z | 02:12:28Z |
+
+What still holds: each workflow `resolved` came only after the patch was `applied_to_lab`, which
+requires the attested Lab apply acceptance (the runner replays the original failing request
+`GET /orders/1001` against the deployed patch and gets 200, plus health and the verification tests).
+What does not hold: the incident `state`/`resolved_at` of runs 3–5 claimed a recovery before the fix,
+and a run whose workflow had still been `detected` would have been closed as "recovered on its own".
+These records are kept as they are. Whether runs 3–5 count toward the five closed loops is the
+owner's call; this file does not change their PASS label.
+
+Fixed on `feat/console-approval-clarity` (`fb2fdb0`, spec requirement 9): an alert resolves only on a
+2xx/3xx of the operation that failed (its route or MCP tool), on the same instance, after it started;
+the timeline names the recovering operation.
