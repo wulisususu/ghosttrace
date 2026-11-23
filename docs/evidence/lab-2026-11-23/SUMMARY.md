@@ -13,6 +13,26 @@ Every file here is `mode: real`. Earlier records are kept where they were writte
 | `ai-3.json` | **PASS** | GT-F001 injected 01:18:53Z (attested) → 3 probes HTTP 500 → incident R10 → diagnosis rules + LLM, location `repository.py:79` `build_order_view`, basis `llm_001` agrees with the rules → reproduction real 3/3 `KeyError` → LLM patch v1 (one line, `row["shipping_status"]` → `row["tracking_status"]`, risk none) → real verification PASSED, before 1/0, after 2/0, regression 5/0, attestation `verified` → `awaiting_approval` 01:20:31Z → **owner approved v1 and started Lab apply in the console** (approved_at 01:27:07Z; approval bound to digest `sha256:e7d14c1e…`, consumed by the apply) → apply `requested → committed → dispatched → deployed → health_verified → business_recovered` → `/health` 200, `/orders/1001` 200 → incident `resolved` → experiment restored, verified, attested. 10 min 49 s end to end. |
 | `ai-4.json` | **PASS** | GT-F001 injected 01:33:14Z (new faulty commit `4eb65f2`, attested) → 3 probes HTTP 500 → incident R10 → diagnosis rules + LLM, `repository.py:79` `build_order_view`, basis `llm_001` agrees with the rules → reproduction real 3/3 `KeyError` → LLM patch v1 written afresh (same one-line change, risk none) → real verification PASSED, before 1/0, after 2/0, regression 5/0, attestation `verified` → `awaiting_approval` → **owner approved v1 and started Lab apply** (approved_at 01:39:48Z; owner checked the digest prefix `2992666fb9203e80` — the full value could not be shown, see observation 3) → apply `business_recovered` → `/health` 200, `/orders/1001` 200 → incident `resolved` → experiment restored, verified, attested. 9 min 12 s end to end. |
 | `ai-5.json` | **PASS** | First run on the console-clarity deploy (`b1f608e`). Pre-flight: no live experiment, API/worker/runner up, LLM and AI Aegis connected, lab `/health` and `/orders/1001` 200. GT-F001 injected 02:06:44Z (faulty commit `4f6830c`, attested) → probes: 1 `ConnectError` while the container restarted, then 2× HTTP 500 → incident R10 → diagnosis rules + LLM, `repository.py:79` `build_order_view`, basis `llm_001` agrees with the rules (rule assessment `partial`: R10 support `medium`, missing "same-trace upstream failure confirming customer impact", because the probes call the Order API directly) → reproduction real 3/3 `KeyError` → LLM patch v1 (model text identical to run 4's, submitted digest `sha256:2992666f…`) stored as git's rendering (adds the `index` line; `corrected_hunks: []`), digest `sha256:749bb4c2f15f93ad0e77f93d984a4bf5662239f51b69d26ac4580236e5cbed91` = SHA-256 of the stored text → real verification PASSED, before 1/0, after 2/0, regression 5/0, attestation `verified` → `awaiting_approval` → **owner checked the full 64-digit digest on the risk card and in the approve confirmation, hunk `@@ -76,7 +76,7 @@`, line 79, +1/−1, then approved and started Lab apply** (approval rows: decided 10:11:38, expires 10:26:38, applied 10:11:56 UTC+8; approved_at 02:11:38Z) → apply `business_recovered` (attested, apply commit in lab history) → `/health` 200, `/orders/1001` 200 → incident `resolved` → experiment restored, verified, attested. The incident timeline appended approval (with the full digest), apply request, every apply step and the applied result live. |
+| `ai-6.json` (+ `ai-6-server-records.json`) | **PASS** | First run on the alert-recovery fix (`f8027e7`, branch `feat/console-approval-clarity`). GT-F001 injected 04:23:10Z (faulty commit `a561324`, attested) → probes: 1 `ConnectError` while the container restarted, then 2× HTTP 500 → incident R10 → diagnosis rules + LLM, `repository.py:79` `build_order_view` (rule evidence `partial`, LLM `agrees_with_rules`, audit 1376/1377) → reproduction real 3/3 `KeyError` → **LLM patch v1 renamed the public response field** (`"shipping_status": row["shipping_status"]` → `"tracking_status": row["tracking_status"]`; model hunk header `@@ -74` stored as git's real `@@ -76`, `corrected_hunks: [74 → 76]`, the first live correction) → **real verification FAILED** (attested): before 1/0, after 1/1, regression 4/1 (`test_order_lookup_succeeds_with_correct_shipping_status`); GhostTrace moved the incident back to `patch_proposed` (actor `ghosttrace:verifier`, audit 1394/1395); v1 `superseded` → the driver requested the next generation; the server put v1's real failing checks into the prompt as untrusted data (`verification_feedback: [v1 FAILED, ba071119…]`) → **LLM patch v2** `"shipping_status": row["tracking_status"]` (one line, line 79, risk none, digest `sha256:749bb4c2f15f93ad0e77f93d984a4bf5662239f51b69d26ac4580236e5cbed91`, identical text to run 5's) → **real verification PASSED** (attested): before 1/0, after 2/0, regression 5/0 → `awaiting_approval` 04:25:23Z → **owner approved v2 and started Lab apply** (approved_at 04:30:46Z, expires 04:45:46Z, consumed 04:30:54Z) → apply `business_recovered` 04:31:18Z (attested; new container `af8fd7dd7795` at commit `e623151`; business stage: 3/3 replays of `GET /orders/1001` → 200, verification test 2 passed, regression 5 passed) → workflow and incident `resolved` 04:32:19Z → experiment restored by the TTL watchdog at 04:53:10–04:53:26Z (real, `restore_verified`, attested), because `finish` ran after the deadline (06:04Z). |
+
+Run 6 notes:
+
+- **Incident stayed open during the live fault** (the finding below, fixed): both R10 alerts fired at
+  04:23:17/18Z on the faulty container `order-api@e7b54c0730b1` and stayed `firing` through the lab's
+  `/health` traffic until 04:31:12Z, when the apply saga's own business check got a 200 on
+  `/orders/1001` from the patched container `order-api@af8fd7dd7795` (`recovery_route: /orders/1001`,
+  `recovery_resource_id: 6b4b4625…`). Incident `resolved_at` 04:32:19Z is after the approval
+  (04:30:46Z) and after `business_recovered` (04:31:18Z). Timeline (35 items) in
+  `ai-6-server-records.json`: every lifecycle item has its `audit:<seq>` (1373–1420), the alerts read
+  "fired" then "resolved (success on /orders/1001)".
+- **`finish` ran after the TTL** (06:04Z, deadline 04:53:10Z). The approval and apply were inside
+  the deadline; the apply saga's checks at 04:31Z are the recovery evidence. The `after_apply` probes
+  in `ai-6.json` (`/health` 200, `/orders/1001` 200 at 06:04Z) were taken after the watchdog restore,
+  so they show the restored lab, not the patched container. `finish`'s restore call was a no-op on
+  the already restored experiment.
+- v1's failed patch and verification are kept (patch `6d666362…`, verification `ba071119…`,
+  manifest digest `sha256:25a8b428…`).
+
 
 Owner observations during approval (recorded as found, not yet fixed):
 
@@ -30,7 +50,7 @@ Owner observations during approval (recorded as found, not yet fixed):
    correct); the console derived line 76 from that header. The diff applied because `git apply`
    locates the hunk by its context; the displayed line number comes from model output.
 
-Count toward "GT-F001 ≥ 5 independent real closed loops": **3 PASS, 0 FAIL** so far (runs 3, 4, 5).
+Count toward "GT-F001 ≥ 5 independent real closed loops": **4 PASS, 0 FAIL** so far (runs 3, 4, 5, 6). Runs 3–5 carry the incident-state finding below; run 6 is the first without it.
 
 Observations 1–4 are addressed on branch `feat/console-approval-clarity` (`b1f608e`, CI PASS),
 deployed to the lab host before run 5: full digest with copy on the patch page, in the approve
@@ -80,6 +100,8 @@ and a run whose workflow had still been `detected` would have been closed as "re
 These records are kept as they are. Whether runs 3–5 count toward the five closed loops is the
 owner's call; this file does not change their PASS label.
 
-Fixed on `feat/console-approval-clarity` (`fb2fdb0`, spec requirement 9): an alert resolves only on a
-2xx/3xx of the operation that failed (its route or MCP tool), on the same instance, after it started;
-the timeline names the recovering operation.
+Fixed on `feat/console-approval-clarity` (`fb2fdb0`, then `f8027e7`, spec requirement 9): an alert
+resolves only on a 2xx/3xx server span of the operation that failed (its route or MCP tool), from the
+same service, after it started; the instance may differ, because Lab apply deploys the fix as a new
+container (`fb2fdb0` required the same instance and would never have recovered after an apply; found
+on run 5's rows before run 6). The timeline names the recovering operation. Confirmed live in run 6.
