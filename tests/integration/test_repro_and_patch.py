@@ -313,3 +313,41 @@ async def test_rollback_drill_passes_every_patch_gate_unchanged(api, session, la
     assert p["source_commit"] == faulty and sorted(p["files"]) == [
         "src/support_target/order_api/app.py", "src/support_target/order_api/repository.py"]
     assert p["risk"]["introduced_findings"] == [] and p["model_provenance"]["generated_by"] == "human"
+
+
+# spec console-approval-clarity, requirement 4: the stored diff is the one git renders from the real file.
+WRONG_HEADER = FIX.split("\n", 1)[1].replace("@@ -76,7 +76,7 @@ def build_order_view(row: RowMapping) -> dict[str, Any]:",
+                                             "@@ -73,7 +73,7 @@")  # run 3's shape: no git header, lines off by 3
+
+
+async def test_a_wrong_hunk_header_is_replaced_by_the_real_line_numbers(api, session, lab_db, tmp_path, monkeypatch,
+                                                                         settings) -> None:
+    import hashlib
+
+    inc, diag, repo, baseline, faulty = await diagnosed(api, session, lab_db, tmp_path, monkeypatch, settings)
+    r = await api.post(f"/api/v1/diagnoses/{diag['id']}/patches/manual", headers=AUTH["operator"],
+                       json={"diff": WRONG_HEADER, "rationale": "reviewed fix with a wrong hunk header"})
+    p = r.json()
+    assert r.status_code == 201 and p["status"] == "proposed", p.get("risk")
+    assert "@@ -76,7 +76,7 @@" in p["diff_text"] and "@@ -73,7" not in p["diff_text"]
+    changed = [line for line in p["diff_text"].splitlines() if line.startswith(("+ ", "- ", "+\t", "-\t", "+  ", "-  "))]
+    assert changed == ['-        "shipping_status": row["shipping_status"],', '+        "shipping_status": row["tracking_status"],']
+    # The digest the owner approves is the digest of exactly this stored text.
+    assert p["diff_digest"] == "sha256:" + hashlib.sha256(p["diff_text"].encode()).hexdigest()
+    canon = p["model_provenance"]["diff_canonicalization"]
+    assert canon["changed"] is True
+    assert canon["submitted_digest"] == "sha256:" + hashlib.sha256(WRONG_HEADER.encode()).hexdigest()
+    assert canon["corrected_hunks"] == [{"file": "src/support_target/order_api/repository.py",
+                                         "submitted_old_start": 73, "actual_old_start": 76}]
+    # Line 79 of the baseline file is the changed line, as the hunk header now says (76 + 3 context lines).
+    assert repo.show(faulty, "src/support_target/order_api/repository.py").splitlines()[78].strip() == \
+        '"shipping_status": row["shipping_status"],'
+    assert repo.head() == faulty  # canonicalization happens in a throwaway worktree only
+
+
+async def test_a_correct_diff_keeps_its_line_numbers(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
+    inc, diag, *_ = await diagnosed(api, session, lab_db, tmp_path, monkeypatch, settings)
+    p = (await api.post(f"/api/v1/diagnoses/{diag['id']}/patches/manual", headers=AUTH["operator"],
+                        json={"diff": FIX, "rationale": "reviewed fix"})).json()
+    assert p["status"] == "proposed" and "@@ -76,7 +76,7 @@" in p["diff_text"]
+    assert p["model_provenance"]["diff_canonicalization"]["corrected_hunks"] == []

@@ -39,9 +39,16 @@ from ghosttrace.lab.repository import LabRepo
 from ghosttrace.rca.context import UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from ghosttrace.rca.llm import llm_provider
 from ghosttrace.repair.basis import DiagnosisBasis, diagnosis_basis
-from ghosttrace.repair.diff import PatchPolicy, diff_digest, stats, validate_patch
+from ghosttrace.repair.diff import (
+    DiffError,
+    PatchPolicy,
+    diff_digest,
+    parse_unified_diff,
+    stats,
+    validate_patch,
+)
 from ghosttrace.repair.risk import assess_patch_risk
-from ghosttrace.repair.workspace import PatchConflict, file_versions
+from ghosttrace.repair.workspace import PatchConflict, apply_and_render
 from ghosttrace.security.source_scope import path_in_scope
 
 PROMPT_VERSION = "patch-v2"  # v2: failed real verifications of earlier versions are fed back
@@ -188,15 +195,48 @@ async def evaluate_candidate(session: AsyncSession, target: Target, repo: LabRep
     if violations:
         return facts, violations
     try:
-        versions = file_versions(repo, baseline, diff, [f.path for f in files])
+        versions, rendered = apply_and_render(repo, baseline, diff, [f.path for f in files])
     except PatchConflict as exc:
         return facts, [f"patch does not apply cleanly at {baseline[:12]}: {exc}"]
+    mismatch = _rendered_mismatch(files, rendered)
+    if mismatch:
+        return facts, [f"the change git applied differs from the submitted diff: {mismatch}"]
+    facts["canonical_diff"] = rendered
     risk = await assess_patch_risk(versions)
     facts["risk"] = risk
     if risk["blocking"]:
         violations.append(f"AI Aegis skill scanner: patch introduces {risk['risk_level']} risk "
                           f"({', '.join(sorted({f['category'] for f in risk['introduced_findings']}))})")
     return facts, violations
+
+
+def _rendered_mismatch(submitted: list[Any], rendered: str) -> str | None:
+    """Fail closed unless git's rendering changes the same files with the same line counts."""
+
+    try:
+        canonical = parse_unified_diff(rendered)
+    except DiffError as exc:
+        return f"rendered diff is unreadable ({exc})"
+    if stats(canonical)["per_file"] != stats(submitted)["per_file"]:
+        return f"submitted {stats(submitted)['per_file']}, applied {stats(canonical)['per_file']}"
+    return None
+
+
+def canonicalization(submitted: str, canonical: str) -> dict[str, Any]:
+    """Provenance of the stored diff: the submitted digest and the hunk headers git corrected."""
+
+    corrected: list[dict[str, Any]] = []
+    try:
+        pairs = zip(parse_unified_diff(submitted), parse_unified_diff(canonical), strict=False)
+        for sub, can in pairs:
+            for hs, hc in zip(sub.hunks, can.hunks, strict=False):
+                if hs.old_start != hc.old_start or hs.new_start != hc.new_start:
+                    corrected.append({"file": can.path, "submitted_old_start": hs.old_start,
+                                      "actual_old_start": hc.old_start})
+    except DiffError:
+        corrected.append({"file": None, "submitted_old_start": None, "actual_old_start": None})
+    return {"submitted_digest": diff_digest(submitted), "changed": submitted != canonical,
+            "corrected_hunks": corrected}
 
 
 def _parse_model_output(text: str) -> tuple[str, str]:
@@ -227,6 +267,10 @@ async def _prerequisites(session: AsyncSession, diagnosis: Diagnosis) -> tuple[I
 async def _store(session: AsyncSession, *, diagnosis: Diagnosis, incident: Incident, target: Target, baseline: str,
                  diff: str, facts: dict[str, Any], violations: list[str], provenance: dict[str, Any],
                  rationale: str, actor_id: str) -> PatchCandidate:
+    canonical = facts.get("canonical_diff")
+    if canonical and not violations:  # store what git applied, with real hunk headers
+        provenance = {**provenance, "diff_canonicalization": canonicalization(diff, canonical)}
+        diff = canonical
     version = await _next_version(session, diagnosis.id)
     previous = (await session.execute(select(PatchCandidate).where(
         PatchCandidate.diagnosis_id == diagnosis.id, PatchCandidate.status == "proposed"))).scalars().all()

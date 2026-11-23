@@ -1,0 +1,48 @@
+# Requirements Document — Console approval clarity (owner findings from GT-F001 runs 3–4)
+
+> Written in a Claude Code session on 2026-11-23 **before** the implementation, from four problems
+> the owner hit while approving real GT-F001 patches in the console (runs 3 and 4,
+> `docs/evidence/lab-2026-11-23/SUMMARY.md`). `tasks.md` is updated as tasks are done.
+
+## Introduction
+
+The owner approves patches in the console and must be able to check what they approve. During runs
+3 and 4 four things got in the way: the digest was shown truncated (and the patch API answers 401 to
+the console's session, so the full value was unreadable); the only time shown on an approval was its
+expiry, unlabelled; the incident timeline showed nothing between "awaiting approval" and the end;
+and a diff displayed line 76 for a change on line 79 because the model's hunk header was wrong.
+
+## Requirements
+
+### Requirement 1 — The full digest is shown and can be copied
+
+1. The patch page SHALL show the full `sha256:<64 hex>` digest of the patch, selectable and with a
+   copy button, both in the patch facts and in the approve confirmation.
+2. The value shown SHALL be the patch's `diff_digest` from the API — the value the approval request
+   sends and the server binds the approval to; each approval row SHALL show its own bound digest in
+   full, so the owner can compare the two.
+
+### Requirement 2 — Decision time and expiry are distinct
+
+1. Each approval row SHALL show the decision time (`created_at`) labelled as such, and the expiry
+   (`expires_at`) labelled as expiry; a consumed approval SHALL also show when it was consumed.
+2. Times SHALL keep showing the viewer's time zone by name.
+
+### Requirement 3 — The incident timeline shows approval and Lab apply from the audit log
+
+1. The incident timeline SHALL include, for every patch of the incident, the hash-chained audit
+   records of its approval decisions (approved, rejected, cancelled, expired, revoked), its Lab apply
+   request and every Lab apply state change (committed … business_recovered, failed, rolled back),
+   and the apply result.
+2. Each such item SHALL come from an `audit_events` row (its time, actor, action, decision) and
+   carry `ref: "audit:<seq>"`; the console SHALL NOT synthesise any state.
+
+### Requirement 4 — Displayed line numbers come from the real file, not the model's hunk header
+
+1. WHEN a candidate patch passes every gate THEN the stored diff SHALL be the one git renders after
+   applying the candidate in the throwaway worktree at the baseline (real hunk headers); the digest,
+   verification and Lab apply SHALL all use that stored diff.
+2. The rendered diff SHALL change exactly the same files with the same additions and deletions as
+   the submitted one; otherwise the patch SHALL be refused (fail closed).
+3. The submitted diff's digest and any hunk headers that git corrected SHALL be kept in the patch
+   provenance.

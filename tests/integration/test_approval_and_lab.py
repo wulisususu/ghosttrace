@@ -244,6 +244,21 @@ async def test_apply_to_lab_consumes_once_and_resolves_after_business_success(ap
     await session.commit()
     detail = (await api.get(f"/api/v1/incidents/{inc['id']}", headers=AUTH["viewer"])).json()
     assert detail["state"] == "resolved" and detail["workflow_status"] == "resolved"
+    # spec console-approval-clarity, requirement 3: the timeline shows the approval and every apply step,
+    # each item backed by an audit_events row.
+    from ghosttrace.db.models import AuditEvent
+    timeline = (await api.get(f"/api/v1/incidents/{inc['id']}/timeline", headers=AUTH["viewer"])).json()
+    audited = [i for i in timeline if i["kind"] in ("approval", "lab_apply")]
+    assert audited and all(i["ref"].startswith("audit:") for i in audited)
+    seqs = {int(i["ref"].split(":")[1]) for i in audited}
+    rows = {a.seq: a for a in (await session.execute(select(AuditEvent).where(AuditEvent.seq.in_(seqs)))).scalars()}
+    assert set(rows) == seqs and all(rows[int(i["ref"][6:])].action == i["detail"]["action"] for i in audited)
+    actions = [i["detail"]["action"] for i in audited]
+    assert "approval.approved" in actions and "patch.apply_requested" in actions
+    approved = next(i for i in audited if i["detail"]["action"] == "approval.approved")
+    assert approved["source"] == "approver" and approved["detail"]["patch_digest"] == patch["diff_digest"]
+    reached = [i["detail"]["decision"] for i in audited if i["kind"] == "lab_apply" and i["detail"]["action"].startswith("lab_apply")]
+    assert reached[-3:] == ["deployed", "health_verified", "business_recovered"], reached
 
 
 async def test_incident_resolves_when_recovery_passed_before_the_apply_reported(api, session, lab_db, tmp_path,

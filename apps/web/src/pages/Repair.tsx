@@ -8,7 +8,7 @@ import { DiffViewer } from "../components/DiffViewer";
 import { JobStatus } from "../components/JobStatus";
 import { PageTitle, hasRole, useRoles } from "../components/Layout";
 import {
-  AutoKV, Badge, Card, ConfirmButton, EmptyState, JsonBlock, KeyValue, Mono, QueryState, SourceTag, StatusBadge, Table,
+  AutoKV, Badge, Card, ConfirmButton, Digest, EmptyState, JsonBlock, KeyValue, Mono, QueryState, SourceTag, StatusBadge, Table,
 } from "../components/ui";
 import { type I18n, useI18n } from "../i18n";
 import { ms, shortId, timestamp } from "../lib/format";
@@ -164,7 +164,7 @@ export function PatchReviewPage() {
               <Card index="03" title={t("patches.risk")}>
                 <KeyValue rows={[[t("patches.level"), <Badge key="l" tone={riskTone(p.risk_level)} icon="">{p.risk_level}</Badge>],
                   [t("patches.introduced"), findings.length], [t("patches.preexisting"), String(p.risk.preexisting_findings ?? 0)],
-                  [t("patches.digest"), <Mono key="d">{p.diff_digest.slice(0, 23)}…</Mono>]]} />
+                  [t("patches.digest"), <Digest key="d" value={p.diff_digest} />]]} />
                 {findings.length > 0 && <div className="mt-2"><JsonBlock value={findings} /></div>}
               </Card>
               <Card index="04" title={t("patches.provenance")}>
@@ -184,7 +184,8 @@ export function PatchReviewPage() {
                     </label>
                     <div className="flex flex-wrap gap-2">
                       <ConfirmButton label={t("patches.approve")} disabled={!latest?.verified}
-                        description={t("patches.approveHint", { digest: p.diff_digest.slice(7, 15), version: p.version })}
+                        description={<span className="flex flex-col gap-1">{t("patches.approveHint", { version: p.version })}
+                          <Digest value={p.diff_digest} copy={false} />{t("patches.approveExpiry")}</span>}
                         onConfirm={() => decide.mutateAsync({ decision: "approved", comment, patch_digest: p.diff_digest, patch_version: p.version })} />
                       <ConfirmButton label={t("patches.reject")} variant="danger"
                         onConfirm={() => decide.mutateAsync({ decision: "rejected", comment, patch_digest: p.diff_digest, patch_version: p.version })} />
@@ -200,8 +201,12 @@ export function PatchReviewPage() {
                   <QueryState query={approvals} empty={(a) => a.length ? null : <p className="text-sm opacity-80">{t("patches.noDecisions")}</p>}>{(list) => (
                     <ul className="flex flex-col">
                       {list.map((a) => (
-                        <li key={a.id} className="flex flex-wrap items-center gap-2 border-b border-hair py-2 font-mono text-xs">
-                          <span className="font-semibold">{a.decision}</span> · {a.status} · {a.actor_id} · {timestamp(a.expires_at)} · {shortId(a.baseline_sha, 10)}
+                        <li key={a.id} data-testid="approval-row" className="flex flex-col gap-1 border-b border-hair py-2 font-mono text-xs">
+                          <span><span className="font-semibold">{a.decision}</span> · {a.status} · {a.actor_id} · {t("patches.baseline")} {shortId(a.baseline_sha, 10)}</span>
+                          <span>{t("patches.decidedAt")} {timestamp(a.created_at)}</span>
+                          <span className="opacity-80">{t("patches.expiresAt")} {timestamp(a.expires_at)}</span>
+                          {a.consumed_at && <span>{t("patches.consumedAt")} {timestamp(a.consumed_at)}</span>}
+                          <span className="flex flex-wrap items-center gap-1">{t("patches.boundDigest")} <Digest value={a.patch_digest} copy={false} /></span>
                         </li>
                       ))}
                     </ul>

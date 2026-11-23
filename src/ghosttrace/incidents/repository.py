@@ -16,10 +16,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ghosttrace.api.deps import decode_cursor_safe, encode_cursor
 from ghosttrace.db.models import (
     Alert,
+    Approval,
+    AuditEvent,
     Diagnosis,
     Event,
     Incident,
     IncidentTransition,
+    LabApply,
     PatchCandidate,
     Reproduction,
     Resource,
@@ -139,12 +142,47 @@ class SqlIncidentRepository:
             for v in (await self.session.execute(select(VerificationRun).where(VerificationRun.patch_id == p.id))).scalars():
                 items.append({"at": v.created_at, "kind": "verification", "title": f"Verification {v.result} ({v.execution_mode})",
                               "source": "ghosttrace:verifier", "ref": f"verification:{v.id}"})
+            items.extend(await self._approval_audit(p.id))
         if incident.trace_id:
             for s in (await self.session.execute(select(SecurityEvent).where(SecurityEvent.trace_id == incident.trace_id))).scalars():
                 items.append({"at": s.created_at, "kind": "security", "title": f"{s.decision.upper()} {s.tool_name}",
                               "source": s.source, "ref": f"security:{s.id}", "detail": {"executed": s.executed, "rule_id": s.rule_id}})
         items.sort(key=lambda i: i["at"])
         return items
+
+
+    async def _approval_audit(self, patch_id: uuid.UUID) -> builtins.list[dict[str, Any]]:
+        """Approval decisions and Lab apply steps of one patch, straight from the hash-chained audit log."""
+
+        approval_ids = [str(i) for i in (await self.session.execute(
+            select(Approval.id).where(Approval.patch_id == patch_id))).scalars()]
+        apply_ids = [str(i) for i in (await self.session.execute(
+            select(LabApply.id).where(LabApply.patch_id == patch_id))).scalars()]
+        on_patch = and_(AuditEvent.entity_type == "patch", AuditEvent.entity_id == str(patch_id),
+                        or_(*(AuditEvent.action.startswith(p) for p in _PATCH_APPROVAL_ACTIONS)))
+        clauses = [on_patch]
+        if approval_ids:
+            clauses.append(and_(AuditEvent.entity_type == "approval", AuditEvent.entity_id.in_(approval_ids)))
+        if apply_ids:
+            clauses.append(and_(AuditEvent.entity_type == "lab_apply", AuditEvent.entity_id.in_(apply_ids)))
+        rows = (await self.session.execute(select(AuditEvent).where(or_(*clauses)).order_by(AuditEvent.seq))).scalars()
+        return [{"at": a.created_at, "kind": "lab_apply" if a.entity_type == "lab_apply" or a.action.startswith("patch.appl")
+                 else "approval", "title": _audit_title(a), "source": a.actor_id, "ref": f"audit:{a.seq}",
+                 "detail": {"action": a.action, "decision": a.decision,
+                            **{k: (a.details or {})[k] for k in ("patch_digest", "expires_at") if k in (a.details or {})}}}
+                for a in rows]
+
+
+_PATCH_APPROVAL_ACTIONS = ("approval.", "patch.apply", "patch.applied", "patch.rejected")
+
+
+def _audit_title(a: AuditEvent) -> str:
+    details = a.details or {}
+    if a.entity_type == "lab_apply":
+        return f"Lab apply {details.get('from', '?')} → {a.decision}"
+    if a.action in ("approval.approved", "approval.rejected"):
+        return f"Patch v{details.get('patch_version', '?')} {a.decision} by {a.actor_id}"
+    return a.action.replace("_", " ")
 
 
 def _event_title(e: Event) -> str:

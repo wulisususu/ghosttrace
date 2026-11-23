@@ -1,11 +1,11 @@
 import type { TimelineItem } from "../api/hooks";
 import { useI18n } from "../i18n";
 import { timestamp } from "../lib/format";
-import { Badge, toneFor } from "./ui";
+import { Badge, Digest, toneFor } from "./ui";
 
 const KIND_TONE: Record<string, Parameters<typeof Badge>[0]["tone"]> = {
   alert: "hot", transition: "progress", diagnosis: "progress", reproduction: "progress", patch: "progress",
-  verification: "progress", security: "hot",
+  verification: "progress", security: "hot", approval: "done", lab_apply: "progress",
 };
 
 export function Timeline({ items }: { items: TimelineItem[] }) {
@@ -23,6 +23,7 @@ export function Timeline({ items }: { items: TimelineItem[] }) {
             <div className="mt-0.5 font-mono text-xs text-muted">
               {t("timeline.source", { source: item.source })}{item.source_type ? ` · ${status(item.source_type)}` : ""}
             </div>
+            {typeof item.detail?.patch_digest === "string" && <div className="mt-1"><Digest value={item.detail.patch_digest} copy={false} /></div>}
           </div>
         </li>
       ))}
