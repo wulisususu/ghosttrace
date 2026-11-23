@@ -19,7 +19,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
@@ -31,6 +31,7 @@ from ghosttrace.db.models import (
     Approval,
     Incident,
     LabApply,
+    LabExperiment,
     PatchCandidate,
     Target,
     VerificationRun,
@@ -53,6 +54,31 @@ class ApprovalError(PermissionError):
 async def _latest_verification(session: AsyncSession, patch: PatchCandidate) -> VerificationRun | None:
     return (await session.execute(select(VerificationRun).where(VerificationRun.patch_id == patch.id)
                                   .order_by(VerificationRun.created_at.desc()).limit(1))).scalar_one_or_none()
+
+
+async def lab_baseline(session: AsyncSession, patch: PatchCandidate) -> dict[str, Any]:
+    """Whether the lab still runs the commit this patch was verified against (spec console-approval-clarity R11).
+
+    Read from the lab repository HEAD and the Fault Lab experiment that injected that commit; an unreadable
+    repository is reported as not current (fail closed)."""
+
+    state: dict[str, Any] = {"baseline": patch.source_commit, "lab_head": None, "current": False, "experiment": None}
+    target = await session.get(Target, patch.target_id)
+    if target is None or target.environment != "lab" or not target.lab_repo_path:
+        state["error"] = "no lab repository for this target"
+        return state
+    try:
+        state["lab_head"] = LabRepo(Path(target.lab_repo_path)).head()
+    except GitError as exc:
+        state["error"] = f"lab repository unavailable: {exc}"[:300]
+    state["current"] = state["lab_head"] == patch.source_commit
+    experiments = (await session.execute(select(LabExperiment).where(LabExperiment.target_id == target.id)
+                                         .order_by(LabExperiment.created_at.desc()).limit(50))).scalars()
+    found = next((e for e in experiments if (e.inject_result or {}).get("faulty_commit") == patch.source_commit), None)
+    if found is not None:
+        state["experiment"] = {"id": str(found.id), "scenario_id": found.scenario_id, "status": found.status,
+                               "deadline": found.deadline.isoformat(), "restore_reason": found.restore_reason}
+    return state
 
 
 async def _lock_patch(session: AsyncSession, patch_id: uuid.UUID) -> PatchCandidate:
@@ -128,6 +154,15 @@ async def decide(
     assert target is not None
     if target.environment != "lab":
         raise ApprovalError("lab_only", "approvals only authorise application to a lab target", 403)
+    if decision == "approved":  # R11: approve only what the lab still runs; apply checks again (fail closed)
+        baseline = await lab_baseline(session, patch)
+        if not baseline["current"]:
+            restored = baseline["experiment"] and baseline["experiment"]["status"] != "running"
+            raise ApprovalError("baseline_changed", (
+                f"the lab no longer runs this patch's baseline {patch.source_commit[:10]} "
+                f"(lab HEAD {str(baseline['lab_head'] or 'unreadable')[:10]}"
+                + (f"; experiment {baseline['experiment']['status']}" if restored else "") + "); "
+                "nothing to approve against — re-verify on the current lab or start a new run"))
     active = (await session.execute(select(Approval).where(Approval.target_id == target.id,
                                                            Approval.status == "active"))).scalars().all()
     if decision == "approved" and len(active) >= MAX_ACTIVE_PER_TARGET:
@@ -228,9 +263,11 @@ async def apply_to_lab(session: AsyncSession, patch: PatchCandidate, *, actor_id
         raise ApprovalError("lab_repo_unavailable", str(exc)) from exc
     if head != approval.baseline_sha:
         approval.status = "revoked"
+        patch.status, patch.row_version = "proposed", patch.row_version + 1  # R11: no approval, so not approved
         await chain.append(session, actor_id="ghosttrace:apply", action="approval.revoked", entity_type="approval",
                            entity_id=approval.id, decision="revoked",
-                           details={"reason": "baseline changed", "approved_baseline": approval.baseline_sha, "lab_head": head})
+                           details={"reason": "baseline changed", "approved_baseline": approval.baseline_sha, "lab_head": head,
+                                    "patch_status": "proposed"})
         await session.flush()
         raise ApprovalError("baseline_changed", "the lab baseline changed since approval; re-verify and re-approve")
     consumed = await session.execute(

@@ -20,3 +20,10 @@
   patches (`GET /incidents/{id}/patches`, read by). Each fed-back verification is loaded with
   `GET /verifications/{id}` for its result, mode and reasons. No API change; renders nothing when
   both lists are empty.
+- **Baseline guard** (R11, `approval/service.py`): `lab_baseline(session, patch)` reads the target's
+  lab HEAD (`LabRepo.head()`, GitError → not current) and the newest experiment of that target whose
+  `inject_result.faulty_commit` is the patch's `source_commit`. `decide(approved)` refuses when not
+  current; the apply-time revoke also moves the patch `approved_for_lab → proposed`. `PatchOut` gains
+  optional `baseline_state`, filled by the patch detail and incident patch list routes (one HEAD read
+  per request). Console: `BaselineNotice` on the patch page (deadline while running; restored/expired
+  notice + disabled approve/apply otherwise) and on the incident page while awaiting approval.

@@ -7,6 +7,7 @@ import {
 import { JobStatus } from "../components/JobStatus";
 import { PageTitle, hasRole, useRoles } from "../components/Layout";
 import { Timeline } from "../components/Timeline";
+import { BaselineNotice } from "./Repair";
 import {
   AutoKV, Badge, Card, ConfirmButton, EmptyState, JsonBlock, KeyValue, Mono, QueryState, Segmented, Select, SeverityBadge,
   SourceTag, StatusBadge, Table,
@@ -256,6 +257,7 @@ export function IncidentDetailPage() {
               )}
             </> : null} />
           {job && <JobStatus jobId={job} />}
+          {i.workflow_status === "awaiting_approval" && <AwaitingBaseline id={i.id} />}
           <FlowBar current={i.workflow_status} />
 
           <div className="grid gap-7 lg:grid-cols-12">
@@ -378,6 +380,13 @@ function ReproductionsTab({ id }: { id: string }) {
       ])} />
     )}</QueryState>
   );
+}
+
+/** Spec console-approval-clarity R11: the patch awaiting approval can no longer be approved once the lab moved on. */
+function AwaitingBaseline({ id }: { id: string }) {
+  const patches = useIncidentPatches(id);
+  const pending = (patches.data ?? []).find((p) => ["proposed", "approved_for_lab"].includes(p.status));
+  return pending ? <BaselineNotice p={pending} link /> : null;
 }
 
 function PatchesTab({ id }: { id: string }) {

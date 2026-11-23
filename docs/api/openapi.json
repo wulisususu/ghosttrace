@@ -2111,6 +2111,18 @@
       },
       "PatchOut": {
         "properties": {
+          "baseline_state": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline State"
+          },
           "created_at": {
             "title": "Created At"
           },

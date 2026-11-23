@@ -2115,6 +2115,10 @@ export interface components {
         };
         /** PatchOut */
         PatchOut: {
+            /** Baseline State */
+            baseline_state?: {
+                [key: string]: unknown;
+            } | null;
             /** Created At */
             created_at: unknown;
             /**

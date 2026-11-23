@@ -119,3 +119,29 @@ console shows only two unrelated patches, so the correction is invisible to the 
 3. Patches with neither SHALL show nothing new. The page SHALL say that only real failed
    verifications of the same diagnosis are fed back, as untrusted data.
 4. Approval and apply flows SHALL NOT change.
+
+## Requirement added 2026-11-23 after GT-F001 run 7 (owner: approved after the TTL restore)
+
+### Requirement 11 — Approval is offered and accepted only while the lab still runs the patch's baseline
+
+Run 7: the watchdog restored the experiment at its deadline (07:22:16–31Z, audit 1464–1472). Neither
+the patch page nor the incident page said so, the approve button stayed enabled, and
+`decide()` accepted an approval at 07:32:41Z (audit 1473) for a baseline the lab no longer ran. Only
+`apply-to-lab` checked the baseline; it revoked the approval (audit 1474) but left the patch
+`approved_for_lab`, so the patch and incident still read "approved" / "awaiting approval". Nothing was
+applied.
+
+1. `POST /patches/{id}/approvals` with `approved` SHALL be refused (409 `baseline_changed`, no
+   approval row, patch unchanged) when the lab repository HEAD is not the patch's `source_commit`;
+   an unreadable lab repository SHALL refuse it too (fail closed). Rejecting stays allowed.
+2. When apply-to-lab revokes an approval because the baseline changed, the patch SHALL return to
+   `proposed` in the same transaction, as an expired or cancelled approval already does.
+3. `GET /patches/{id}` and `GET /incidents/{id}/patches` SHALL return `baseline_state`: the lab HEAD,
+   whether it is the patch's baseline, and the Fault Lab experiment that injected that baseline
+   (id, status, deadline, restore reason), read from the database and the lab repository.
+4. The patch page SHALL show the experiment deadline while it runs, and, when the baseline is no longer
+   current, say so (experiment restored / expired, lab HEAD vs baseline) and disable approve and
+   apply. The incident page SHALL show the same notice while its workflow awaits approval of such a
+   patch. The server checks (1) and the apply check stay authoritative.
+5. Existing records are not rewritten (run 7's patch stays `approved_for_lab` with a revoked approval;
+   the console shows the notice for it).

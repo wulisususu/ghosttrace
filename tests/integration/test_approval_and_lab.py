@@ -22,6 +22,7 @@ from ghosttrace.db.models import (
     LabApply,
     LabExperiment,
     PatchCandidate,
+    Target,
     VerificationRun,
 )
 from ghosttrace.lab.experiments import enforce_deadlines
@@ -309,6 +310,53 @@ async def test_baseline_change_revokes_approval(api, session, lab_db, tmp_path, 
     assert r.status_code == 409 and r.json()["error"]["code"] == "baseline_changed"
     approval = (await session.execute(select(Approval))).scalar_one()
     assert approval.status == "revoked"
+    # R11 (run 7): without an approval the patch is not "approved_for_lab" any more.
+    p = (await api.get(f"/api/v1/patches/{patch['id']}", headers=AUTH["viewer"])).json()
+    assert p["status"] == "proposed" and p["baseline_state"]["current"] is False
+    assert not (await session.execute(select(LabApply))).scalars().all()
+
+
+def _drift(repo: LabRepo, message: str = "drift") -> str:
+    import subprocess
+    (repo.path / "README.local").write_text(f"{message}\n")
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run([*git, "add", "README.local"], cwd=repo.path, check=True)
+    subprocess.run([*git, "commit", "-qm", message], cwd=repo.path, check=True)
+    return repo.head()
+
+
+async def test_approval_refused_once_the_lab_no_longer_runs_the_baseline(api, session, lab_db, tmp_path, monkeypatch,
+                                                                         settings) -> None:
+    """spec console-approval-clarity R11 (GT-F001 run 7): the TTL restore moved the lab HEAD; approving must fail."""
+    inc, patch, repo, faulty = await verified_patch(api, session, lab_db, tmp_path, monkeypatch, settings)
+    target = (await session.execute(select(Target))).scalar_one()
+    session.add(LabExperiment(target_id=target.id, scenario_id="GT-F001", ttl_seconds=180, status="running",
+                              deadline=datetime.now(UTC) + timedelta(minutes=3), execution_mode="real",
+                              created_by="test-operator", inject_result={"faulty_commit": faulty}))
+    await session.commit()
+    live = (await api.get(f"/api/v1/patches/{patch['id']}", headers=AUTH["viewer"])).json()["baseline_state"]
+    assert live["current"] is True and live["lab_head"] == faulty == live["baseline"]
+    assert live["experiment"]["status"] == "running" and live["experiment"]["deadline"]
+
+    restored_head = _drift(repo, "restore GT-F001")  # what the watchdog restore does to the lab history
+    await session.execute(update(LabExperiment).values(status="restored", restore_reason="TTL expired"))
+    await session.commit()
+    listed = (await api.get(f"/api/v1/incidents/{inc['id']}/patches", headers=AUTH["viewer"])).json()
+    state = listed[0]["baseline_state"]
+    assert state["current"] is False and state["lab_head"] == restored_head
+    assert state["experiment"]["status"] == "restored" and state["experiment"]["restore_reason"] == "TTL expired"
+
+    r = await api.post(f"/api/v1/patches/{patch['id']}/approvals", headers={**AUTH["approver"], "Idempotency-Key": "ap-late-00001"},
+                       json={"decision": "approved", "patch_digest": patch["diff_digest"], "patch_version": patch["version"]})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "baseline_changed", r.text
+    assert "experiment restored" in r.json()["error"]["message"]
+    assert not (await session.execute(select(Approval))).scalars().all()
+    p = (await api.get(f"/api/v1/patches/{patch['id']}", headers=AUTH["viewer"])).json()
+    assert p["status"] == "proposed"
+    # Rejecting stays possible: it authorises nothing.
+    rej = await api.post(f"/api/v1/patches/{patch['id']}/approvals", headers={**AUTH["approver"], "Idempotency-Key": "ap-late-00002"},
+                         json={"decision": "rejected", "patch_digest": patch["diff_digest"], "patch_version": patch["version"]})
+    assert rej.status_code == 201, rej.text
 
 
 async def test_expiry_and_failed_apply_rollback(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:

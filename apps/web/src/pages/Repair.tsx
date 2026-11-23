@@ -28,6 +28,50 @@ export function basisLabel(basis: DiagnosisBasis | undefined, t: Translate): str
   return t("patches.basisRules", { id: basis.hypothesis_id ?? "—" });
 }
 
+type BaselineState = {
+  baseline: string; lab_head: string | null; current: boolean; error?: string;
+  experiment: { id: string; scenario_id: string; status: string; deadline: string; restore_reason: string | null } | null;
+};
+
+const AWAITING = ["proposed", "approved_for_lab"];
+
+/** Spec console-approval-clarity R11: is the lab still running the commit this patch was verified against? Read from
+ *  the server's `baseline_state` (lab HEAD + the Fault Lab experiment that injected the baseline). */
+export function baselineStale(p: Patch): boolean {
+  const state = p.baseline_state as BaselineState | null | undefined;
+  return AWAITING.includes(p.status) && state != null && !state.current;
+}
+
+export function BaselineNotice({ p, link = false }: { p: Patch; link?: boolean }) {
+  const { t, status } = useI18n();
+  const state = p.baseline_state as BaselineState | null | undefined;
+  if (!state || !AWAITING.includes(p.status)) return null;
+  const exp = state.experiment;
+  if (state.current) {
+    if (exp?.status !== "running") return null;
+    return (
+      <p data-testid="baseline-deadline" className="border-2 border-line px-3 py-2 text-sm">
+        {t("patches.baselineRunning", { scenario: exp.scenario_id, deadline: timestamp(exp.deadline) })}
+      </p>
+    );
+  }
+  return (
+    <div data-testid="baseline-stale">
+      <Card variant="signal" title={t("patches.baselineStaleTitle")}>
+        <ul className="flex flex-col gap-1 text-sm">
+          {exp && <li>{t("patches.baselineExperiment", { id: shortId(exp.id), status: status(exp.status),
+            reason: exp.restore_reason ?? "—", deadline: timestamp(exp.deadline) })}</li>}
+          <li className="font-mono text-xs">{t("patches.baselineHeads", { head: state.lab_head ? shortId(state.lab_head, 10) : t("patches.baselineUnreadable"),
+            baseline: shortId(state.baseline, 10) })}</li>
+          {state.error && <li className="font-mono text-xs">{state.error}</li>}
+          <li className="font-semibold">{t("patches.baselineAction")}</li>
+          {link && <li><Link to={`/patches/${p.id}`}>{t("patches.reviewTitle", { version: p.version })} →</Link></li>}
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
 type FeedbackRef = { patch_id: string; version: number; verification_id: string; result: string };
 
 const feedbackOf = (p: Patch): FeedbackRef[] =>
@@ -184,6 +228,7 @@ export function PatchReviewPage() {
       const latest = verifications.data?.[0];
       const violations = (p.risk.violations as string[] | undefined) ?? [];
       const findings = (p.risk.introduced_findings as Record<string, unknown>[] | undefined) ?? [];
+      const stale = baselineStale(p);
       return (
         <>
           <PageTitle
@@ -204,6 +249,7 @@ export function PatchReviewPage() {
           {violations.length > 0 && (
             <Card variant="signal" title={t("patches.blocked")}><ul className="list-disc space-y-1 pl-5 text-sm">{violations.map((v) => <li key={v}>{v}</li>)}</ul></Card>
           )}
+          <BaselineNotice p={p} />
           <FeedbackChain p={p} />
           <div className="grid gap-7 xl:grid-cols-12">
             <div className="flex min-w-0 flex-col gap-7 xl:col-span-8">
@@ -235,7 +281,7 @@ export function PatchReviewPage() {
                       <input value={comment} onChange={(e) => setComment(e.target.value)} className="field-input" />
                     </label>
                     <div className="flex flex-wrap gap-2">
-                      <ConfirmButton label={t("patches.approve")} disabled={!latest?.verified}
+                      <ConfirmButton label={t("patches.approve")} disabled={!latest?.verified || stale}
                         description={<span className="flex flex-col gap-1">{t("patches.approveHint", { version: p.version })}
                           <Digest value={p.diff_digest} copy={false} />{t("patches.approveExpiry")}</span>}
                         onConfirm={() => decide.mutateAsync({ decision: "approved", comment, patch_digest: p.diff_digest, patch_version: p.version })} />
@@ -243,10 +289,11 @@ export function PatchReviewPage() {
                         onConfirm={() => decide.mutateAsync({ decision: "rejected", comment, patch_digest: p.diff_digest, patch_version: p.version })} />
                     </div>
                     {!latest?.verified && <p className="text-xs font-semibold text-accent">{t("patches.needsVerified")}</p>}
+                    {stale && <p data-testid="approve-disabled-baseline" className="text-xs font-semibold text-accent">{t("patches.baselineDisabled")}</p>}
                   </div>
                 )}
                 {hasRole(roles, "approver") && p.status === "approved_for_lab" && (
-                  <div className="mt-3"><ConfirmButton label={t("patches.apply")} description={t("patches.applyHint")}
+                  <div className="mt-3"><ConfirmButton label={t("patches.apply")} description={t("patches.applyHint")} disabled={stale}
                     onConfirm={async () => setJob((await apply.mutateAsync({})).job_id)} /></div>
                 )}
                 <div className="mt-4">
