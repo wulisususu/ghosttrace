@@ -91,13 +91,13 @@ Same mistake, same correction, on a fresh fault (faulty commit `da97b28`), with 
 chain live (spec console-approval-clarity R10). Evidence: `docs/evidence/lab-2026-11-23/ai-10.json`
 (PASS, STRICT_PASS on all 10 owner criteria).
 
-| Time | Step |
+| Time (audit) | Step |
 |---|---|
 | 09:00:23 | GT-F001 injected (attested); `/orders/1001` → HTTP 500 |
-| ~09:01 | Patch v1 (LLM): `"tracking_status": row["tracking_status"]` — digest `sha256:f75e4b62…`, the same text as run 6's v1 |
-| ~09:02 | Verification FAILED (real, attested): after 1/1, regression 4/1; v1 `superseded` |
-| ~09:02 | Patch v2 (LLM, feedback: v1 FAILED, verification `45790a67…`); model hunk header 77 corrected to 76 by git |
-| ~09:03 | Verification PASSED (real, attested): 1/0, 2/0, 5/0 |
+| 09:01:25 (1611) | Patch v1 (LLM): `"tracking_status": row["tracking_status"]` — digest `sha256:f75e4b62…`, the same text as run 6's v1 |
+| 09:01:54 (1619) | Verification FAILED (real, attested): after 1/1, regression 4/1; v1 `superseded` |
+| 09:02:12 (1622) | Patch v2 (LLM, feedback: v1 FAILED, verification `45790a67…`); model hunk header 77 corrected to 76 by git |
+| 09:02:43 (1629) | Verification PASSED (real, attested): 1/0, 2/0, 5/0 |
 | 09:07:29 | Owner approves v2 (audit 1632) |
 | 09:07:54 | Alerts resolved by `/orders/1001` from the patched container |
 | 09:08:00 | Lab apply `business_recovered` (audit 1641–1644) |
