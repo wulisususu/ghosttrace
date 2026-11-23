@@ -169,9 +169,10 @@ owner counted run 6 as strict; this is recorded for the owner to confirm.
 | File | Result | Strict | What happened |
 |---|---|---|---|
 | `ai-9.json` | **PASS** | **STRICT_PASS** (all 10 checks) | Driver `0e34a20`. GT-F001 injected 08:28:50Z (faulty commit `a9cb3d3`, attested; deadline 08:58:51Z) → probes: 1 `ConnectError` while the container restarted, then 2× HTTP 500 → incident R10 (`aa906ca9`), 2 alerts on `order-api@2b3ee609d0d0` → diagnosis rules + LLM (`partial`, `agrees_with_rules`) → reproduction real 3/3 `KeyError` → LLM patch v1 right first time (line 79, digest `sha256:749bb4c2…bed91`) → real verification PASSED (attested) 1/0, 2/0, 5/0 → `awaiting_approval` → owner checked the Runner page (no restore since 08:28Z) and the deadline line, approved v1 08:34:47Z (audit 1566), Lab apply requested 08:34:58Z → patched container `order-api@cd3517c9c72d` first seen 08:35:12Z; both alerts resolved 08:35:15Z by `/orders/1001` from it → apply `business_recovered` (attested; audit 1575–1578 at 08:35:20Z; runner replays 3×200) → incident `resolved` 08:36:15.18Z (audit 1579), 60.10 s after the last alert closed → `finish` 08:38:05Z: driver probe `/orders/1001` 200 at 08:38:05.74Z, restore requested 08:38:07.67Z → restored, `restore_verified`, attested. |
+| `ai-10.json` | **PASS** | **STRICT_PASS** (all 10 checks) | GT-F001 injected 09:00:23Z (faulty commit `da97b28`, attested; deadline 09:30:23Z) → probes: 1 `ConnectError`, then 2× HTTP 500 → incident R10 (`10603918`), 2 alerts → diagnosis rules + LLM (`partial`, `agrees_with_rules`) → reproduction real 3/3 `KeyError` → **LLM patch v1 renamed the public field again** (`"tracking_status": row["tracking_status"]`, digest `sha256:f75e4b62…` = run 6's v1 text) → **real verification FAILED** (attested): after 1/1, regression 4/1 → v1 `superseded` → **v2 generated with v1's failure as feedback** (`verification_feedback: [v1 FAILED, 45790a67…]`; model hunk header `@@ -77` stored as git's `@@ -76`, `corrected_hunks: [77 → 76]`) → real verification PASSED (attested) 1/0, 2/0, 5/0 → owner approved v2 09:07:29Z (audit 1632), apply requested 09:07:37Z → both alerts resolved 09:07:54Z by `/orders/1001` from the patched container → apply `business_recovered` (attested; audit 1641–1644 at 09:08:00Z) → incident `resolved` 09:08:55.96Z (audit 1645), 61.4 s after the last alert closed → `finish` 09:24:42Z: driver probe 200 at 09:24:42.45Z, restore requested 09:24:44.04Z → restored, `restore_verified`, attested. |
 
-Strict count: by the checker **2** (runs 8, 9); by the owner's count **3** (runs 6, 8, 9 — run 6 misses
-only the agent's own post-fix probe, see the strict re-check above). Two more runs planned (10, 11).
+Strict count: by the checker **3** (runs 8, 9, 10); by the owner's count **4** (runs 6, 8, 9, 10 — run 6
+misses only the agent's own post-fix probe, see the strict re-check above). One more run planned (11).
 
 Recurring timing, same in runs 6, 8 and 9 (not anomalies):
 
@@ -182,3 +183,16 @@ Recurring timing, same in runs 6, 8 and 9 (not anomalies):
   (run 9: 08:35:15.08Z → 08:36:15.18Z = 60.10 s; run 8: 61.8 s; run 6: 66.5 s), plus up to one
   sweep interval. Measured from `business_recovered` it looks like ~55 s only because the alert closed
   ~5 s before that stage was reported. It is the stable window, not a once-a-minute poll.
+
+Owner's two questions during run 10, answered from the lab database:
+
+- Restore jobs: the owner read `lab.restore_fault` entries at 16:22:24, 16:27:43, 16:31:34 and 16:34:40
+  (UTC+8). No job of any kind was created within ±10 s of those times. Today's `lab.restore_fault`
+  jobs (UTC+8): 09:29, 09:42, 10:19, 12:53 (watchdog, run 6), 15:22 (watchdog, run 7), 16:05:32 (run 8
+  finish), 16:38:08 (run 9 finish), 17:24:44 (run 10 finish). Runner jobs 16:20–16:40: inject 16:28:52,
+  repro 16:29:34, verify 16:29:59, apply 16:34:59, restore 16:38:08 — none between run 9's injection and
+  its apply. Run 9's strict check 5/6 read the experiment history itself (restore requested 08:38:07Z,
+  after the apply and the driver probe).
+- `patch.applied_to_lab` actor: audit 1644 (run 10) is `ghosttrace:runner`, as in runs 6, 8, 9
+  (1419, 1521, 1578); the timeline API returns `source: ghosttrace:runner` for it. The adjacent
+  `patch.apply requested` (audit 1634) is `approver`.
