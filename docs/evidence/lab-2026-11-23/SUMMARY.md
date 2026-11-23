@@ -30,3 +30,10 @@ Owner observations during approval (recorded as found, not yet fixed):
    locates the hunk by its context; the displayed line number comes from model output.
 
 Count toward "GT-F001 ≥ 5 independent real closed loops": **2 PASS, 0 FAIL** so far (runs 3, 4).
+
+Observations 1–4 are addressed on branch `feat/console-approval-clarity` (`b1f608e`, CI PASS),
+deployed to the lab host before run 5: full digest with copy on the patch page, in the approve
+confirmation and on each approval row; decision time, expiry and consumption labelled separately;
+approval and Lab apply steps on the incident timeline from `audit_events`; candidate patches stored
+as the diff git renders after applying them (real hunk headers; submitted digest and corrected hunks
+kept in provenance). Runs 3 and 4 above ran before that deploy; their stored patches are unchanged.
