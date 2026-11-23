@@ -67,7 +67,8 @@ So the accurate claim is "the AI corrected its patch from the real verification 
 
 1. Incident timeline: audit 1386 → 1394 → 1397 → 1404 (v1 proposed, FAILED, v2 proposed, PASSED).
 2. Patch v1 page: `superseded`, its verification FAILED with the failing regression test, Raw diff.
-3. Patch v2 page: one-line diff at line 79, verification PASSED, full digest, approval row.
+3. Patch v2 page: "Written after a failed real verification" (v1, FAILED, real, reasons), one-line diff
+   at line 79, verification PASSED, full digest, approval row.
 4. The recovery: alerts resolved by `/orders/1001`, not by `/health`; incident resolved after apply.
 
 Use the run 6 records or a fresh real run in which it happens. The model's first patch is correct in
@@ -75,11 +76,11 @@ most runs (runs 3, 4, 5 had no failed version), so this cannot be scheduled for 
 stage it: a human-written wrong patch goes through `/patches/manual` and is labelled
 `generated_by: human`; it must never be presented as an AI mistake.
 
-## Gaps to close before recording (not done)
+## Gaps to close before recording
 
-1. The patch page does not show `verification_feedback`, so "v2 was written from v1's failure" is
-   visible only in the API and the audit order. Showing it on v2 ("written after v1 FAILED,
-   verification ba071119…") makes the scenario legible.
+1. ~~The patch page does not show `verification_feedback`.~~ Done on `feat/console-approval-clarity`
+   (`65b2255`, CI 45123864509, deployed 2026-11-23): v2's page lists v1 with its real FAILED verification
+   and reasons; v1's page says its failure was given to v2. Rendered-page check on the live site: owner.
 2. Regeneration is triggered by a client. A server-side policy (bounded versions, real FAILED only,
    never simulated) would let the claim say "automatic" — owner decision.
 3. Occurrence rate: 1 of 4 owner-approved runs (run 6). Report it as it is.
