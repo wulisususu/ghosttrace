@@ -16,6 +16,8 @@ Every file here is `mode: real`. Earlier records are kept where they were writte
 | `ai-6.json` (+ `ai-6-server-records.json`) | **PASS** | First run on the alert-recovery fix (`f8027e7`, branch `feat/console-approval-clarity`). GT-F001 injected 04:23:10Z (faulty commit `a561324`, attested) → probes: 1 `ConnectError` while the container restarted, then 2× HTTP 500 → incident R10 → diagnosis rules + LLM, `repository.py:79` `build_order_view` (rule evidence `partial`, LLM `agrees_with_rules`, audit 1376/1377) → reproduction real 3/3 `KeyError` → **LLM patch v1 renamed the public response field** (`"shipping_status": row["shipping_status"]` → `"tracking_status": row["tracking_status"]`; model hunk header `@@ -74` stored as git's real `@@ -76`, `corrected_hunks: [74 → 76]`, the first live correction) → **real verification FAILED** (attested): before 1/0, after 1/1, regression 4/1 (`test_order_lookup_succeeds_with_correct_shipping_status`); GhostTrace moved the incident back to `patch_proposed` (actor `ghosttrace:verifier`, audit 1394/1395); v1 `superseded` → the driver requested the next generation; the server put v1's real failing checks into the prompt as untrusted data (`verification_feedback: [v1 FAILED, ba071119…]`) → **LLM patch v2** `"shipping_status": row["tracking_status"]` (one line, line 79, risk none, digest `sha256:749bb4c2f15f93ad0e77f93d984a4bf5662239f51b69d26ac4580236e5cbed91`, identical text to run 5's) → **real verification PASSED** (attested): before 1/0, after 2/0, regression 5/0 → `awaiting_approval` 04:25:23Z → **owner approved v2 and started Lab apply** (approved_at 04:30:46Z, expires 04:45:46Z, consumed 04:30:54Z) → apply `business_recovered` 04:31:18Z (attested; new container `af8fd7dd7795` at commit `e623151`; business stage: 3/3 replays of `GET /orders/1001` → 200, verification test 2 passed, regression 5 passed) → workflow and incident `resolved` 04:32:19Z → experiment restored by the TTL watchdog at 04:53:10–04:53:26Z (real, `restore_verified`, attested), because `finish` ran after the deadline (06:04Z). |
 | `ai-7.json` (+ `ai-7-server-records.json`) | **NOT_COMPLETED (timeout)** | Pre-flight passed (deploy `65b2255`, 0 live experiments, 0 jobs, LLM / AI Aegis / runner connected, `/health` and `/orders/1001` 200). GT-F001 injected 06:52:13Z (faulty commit `28f0156`, attested; deadline 07:22:13Z) → 3 probes HTTP 500 → incident R10 (`cba93b58`) → diagnosis rules + LLM (rule evidence `partial`, LLM `agrees_with_rules`, audit 1443/1444) → reproduction real 3/3 `KeyError` → LLM patch v1 right first time (one line, line 79, digest `sha256:749bb4c2…bed91`, `corrected_hunks: []`) → real verification PASSED (attested): before 1/0, after 2/0, regression 5/0 → `awaiting_approval` 06:53:55Z. **Not approved before the deadline.** The TTL watchdog restored the experiment 07:22:16–07:22:31Z (audit 1464–1472; real, `restore_verified`, attested; restore commit `a2e0aa7`). The owner then approved v1 at 07:32:41Z (audit 1473) — the console showed no expiry and `decide()` did not check the baseline — and started Lab apply; the server refused it (`baseline_changed`, lab HEAD `a2e0aa7` ≠ approved baseline `28f0156`) and revoked the approval at 07:32:53Z (audit 1474). **No Lab apply was created; nothing was applied.** Left as recorded: patch `approved_for_lab` with a revoked approval (the apply-time revoke did not move the patch back), incident `open` / `awaiting_approval`, 3 R10 alerts firing (no `/orders/1001` request reached the restored container yet). `finish` not run: there is no apply to wait for. |
 
+| `ai-8.json` (+ `ai-8-server-records.json`) | **PASS** | First run on the baseline guard (`0cb670e`). GT-F001 injected 07:52:56Z (faulty commit `d56daa0`, attested; deadline 08:22:56Z) → 3 probes HTTP 500 → incident R10 (`0d32cbfc`) → diagnosis rules + LLM (rule evidence `partial`, LLM `agrees_with_rules`, audit 1489) → reproduction real 3/3 `KeyError` → LLM patch v1 right first time (line 79, digest `sha256:749bb4c2…bed91`, `corrected_hunks: []`) → real verification PASSED (attested): before 1/0, after 2/0, regression 5/0 → `awaiting_approval` 07:54:24Z, patch `baseline_state.current=true`, experiment running → **owner checked the Runner page for restores and the patch page's deadline line, then approved v1** (approved_at 08:02:41Z, audit 1509; expires 08:17:41Z; consumed 08:02:53Z) and started Lab apply → runner job 08:02:54–08:03:17Z; patched container `order-api@354db18623e1` (commit `48b74cf`) first seen 08:03:07Z; business stage 3/3 `GET /orders/1001` → 200, verification test and regression passed; apply `business_recovered` (attested; audit 1518–1521 at 08:03:17Z) → all 3 R10 alerts resolved 08:03:12Z by `/orders/1001` from the patched container (alert instance `order-api@710ff42784b7`) → incident `resolved` 08:04:14Z (audit 1522) → `finish` 08:05:29Z, before the deadline: `/health` 200 and `/orders/1001` 200 at 08:05:31.74Z (the patched container; restore requested 08:05:31.76Z) → experiment restored 08:05:49Z (real, `restore_verified`, attested). |
+
 
 Run 6 notes:
 
@@ -52,7 +54,7 @@ Owner observations during approval (recorded as found, not yet fixed):
    correct); the console derived line 76 from that header. The diff applied because `git apply`
    locates the hunk by its context; the displayed line number comes from model output.
 
-Count toward "GT-F001 ≥ 5 independent real closed loops": **4 PASS, 0 FAIL, 1 NOT_COMPLETED** so far (PASS: runs 3, 4, 5, 6; NOT_COMPLETED: run 7, approval timeout — not a closed loop, not counted as PASS). Runs 3–5 carry the incident-state finding below; run 6 is the first without it.
+Count toward "GT-F001 ≥ 5 independent real closed loops": **5 PASS, 0 FAIL, 1 NOT_COMPLETED** (PASS: runs 3, 4, 5, 6, 8; NOT_COMPLETED: run 7, approval timeout, not a closed loop). Runs 3–5 carry the incident-state finding below (workflow resolution valid, incident `state` resolved during the fault); runs 6 and 8 are the PASS runs without it. Whether 3–5 count is the owner's call.
 
 Observations 1–4 are addressed on branch `feat/console-approval-clarity` (`b1f608e`, CI PASS),
 deployed to the lab host before run 5: full digest with copy on the patch page, in the approve
@@ -119,3 +121,22 @@ baseline. Addressed on `feat/console-approval-clarity` as spec requirement 11 (a
 the lab HEAD is not the baseline; the apply-time revoke returns the patch to `proposed`; experiment
 state, deadline and a disabled approve/apply on the patch and incident pages). Run 7's records are
 kept as they are; a new run (run 8) is needed for the fifth closed loop.
+
+## Run 8 notes (timing the owner asked about)
+
+- **Alerts close a few seconds before the apply stages are audited** (run 8: 08:03:12Z vs 08:03:17Z;
+  run 6: 04:31:12Z vs 04:31:18Z). The runner executes deploy → health → business replays inside one
+  job (08:02:54–08:03:17Z) and reports all stages in one signed result when the job ends; the audit
+  rows carry the report time. The alert closes when the business replay's own server span from the
+  new container (first seen 08:03:07Z) is ingested, i.e. during the job. Same event, two clocks: the
+  span's time and the report time — not recovery before deployment.
+- **business_recovered → resolved takes ~60 s now, 8 s in run 5.** The vendored LayerTrace recovery
+  gate requires every alert resolved for `incident_recovery_stable_seconds = 60` (config default).
+  Run 8: last alert end 08:03:12.19Z + 60 s = 08:04:12.19Z → resolved 08:04:14.00Z (next sweep). Run 6:
+  04:31:12.89Z + 60 s → 04:32:19.39Z. Run 5's 8 s came from the alert-recovery bug: its alerts had been
+  closed by `/health` at 02:07:09Z, so the window had long passed when the apply finished. ~60 s is the
+  intended behaviour.
+- The patch page shows the deadline in the viewer's time zone with the zone named
+  (e.g. `Asia/Shanghai`), like every other time in the console.
+- Commit `c18588a` added the two run 8 files without this summary (a failed edit script); this commit
+  adds the summary.
