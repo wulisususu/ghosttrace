@@ -46,3 +46,35 @@ and a diff displayed line 76 for a change on line 79 because the model's hunk he
    the submitted one; otherwise the patch SHALL be refused (fail closed).
 3. The submitted diff's digest and any hunk headers that git corrected SHALL be kept in the patch
    provenance.
+
+## Requirements added 2026-11-23 after GT-F001 run 5 (owner observations 5–8)
+
+### Requirement 5 — Timeline items show their audit reference
+
+1. Each timeline item with a reference SHALL display it (`audit:<seq>`, `event:<id>`), so the raw
+   audit record can be traced.
+
+### Requirement 6 — Raw diff view
+
+1. The patch diff SHALL offer a raw view showing the stored text exactly (git headers, `index`
+   lines and hunk headers included) — the bytes the SHA-256 digest is computed over — next to the
+   existing table view.
+
+### Requirement 7 — The timeline shows the state at the time of the event
+
+1. GhostTrace's own lifecycle items (incident detected and transitions, diagnosis revisions, LLM
+   fusion, reproductions, patches, verifications, approvals, Lab apply) SHALL each be one
+   `audit_events` row, showing the decision recorded in that row (patch created → `proposed`); the
+   current state of the object SHALL NOT be used for any past item.
+2. The LLM fusion step SHALL write its own audit record (`diagnosis.llm_fused`: status, agreement,
+   resulting rule assessment).
+3. Alerts SHALL appear as "fired" at their recorded start and, when they have a recorded end, as a
+   separate "resolved" item at that end (LayerTrace alert rows carry these times; there is no
+   GhostTrace audit record for alert lifecycle).
+
+### Requirement 8 — Rule evidence level and LLM agreement are told apart
+
+1. The diagnosis view SHALL show the rule evidence level (assessment, top rule support level, the
+   top rule's missing evidence) separately from the LLM result (`agrees_with_rules`,
+   `different_location`, `rules_insufficient`, or the model status), and say that `partial` grades
+   the rule evidence, not the model.

@@ -22,6 +22,7 @@ export function Timeline({ items }: { items: TimelineItem[] }) {
             </div>
             <div className="mt-0.5 font-mono text-xs text-muted">
               {t("timeline.source", { source: item.source })}{item.source_type ? ` · ${status(item.source_type)}` : ""}
+              {item.ref ? <> · <span data-testid="timeline-ref" className="break-all">{item.ref}</span></> : null}
             </div>
             {typeof item.detail?.patch_digest === "string" && <div className="mt-1"><Digest value={item.detail.patch_digest} copy={false} /></div>}
           </div>

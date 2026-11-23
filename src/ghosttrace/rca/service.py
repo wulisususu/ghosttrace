@@ -101,6 +101,7 @@ async def fuse_llm(session: AsyncSession, incident: Incident, diagnosis: Diagnos
     meta["rca_reasoning"] = profile.rca_reasoning if profile else None
     if run.status != "ok" or run.output is None:
         diagnosis.llm = meta  # rules diagnosis stays the result
+        await _audit_fusion(session, diagnosis, meta)
         return
     ctx = contexts[variants[-1]]
     meta.update(context_truncated=ctx.truncated, context_files=ctx.snippet_files)
@@ -141,3 +142,17 @@ async def fuse_llm(session: AsyncSession, incident: Incident, diagnosis: Diagnos
                                           basis={"diagnosis_id": str(diagnosis.id)})
     diagnosis.llm = meta
     await session.flush()
+    await _audit_fusion(session, diagnosis, meta)
+
+
+async def _audit_fusion(session: AsyncSession, diagnosis: Diagnosis, meta: dict[str, Any]) -> None:
+    """Record what the model added to the diagnosis (status, agreement, resulting rule assessment)."""
+
+    from ghosttrace.audit import chain
+
+    await chain.append(session, actor_id="ghosttrace:rca", action="diagnosis.llm_fused", entity_type="diagnosis",
+                       entity_id=diagnosis.id, decision=str(meta.get("agreement") or meta.get("status")),
+                       details={"llm_status": meta.get("status"), "agreement": meta.get("agreement"),
+                                "assessment": diagnosis.assessment, "generated_by": diagnosis.generated_by,
+                                "model": meta.get("model"),
+                                "accepted": sum(1 for v in meta.get("validation", []) if v.get("accepted"))})

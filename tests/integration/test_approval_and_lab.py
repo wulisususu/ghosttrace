@@ -259,6 +259,17 @@ async def test_apply_to_lab_consumes_once_and_resolves_after_business_success(ap
     assert approved["source"] == "approver" and approved["detail"]["patch_digest"] == patch["diff_digest"]
     reached = [i["detail"]["decision"] for i in audited if i["kind"] == "lab_apply" and i["detail"]["action"].startswith("lab_apply")]
     assert reached[-3:] == ["deployed", "health_verified", "business_recovered"], reached
+    # Requirement 7: every GhostTrace lifecycle item is an audit row and shows the state recorded then.
+    lifecycle = [i for i in timeline if i["kind"] in ("transition", "diagnosis", "reproduction", "patch", "verification")]
+    assert lifecycle and all(i["ref"].startswith("audit:") for i in lifecycle)
+    assert "Patch v1 proposed" in [i["title"] for i in timeline if i["kind"] == "patch"]
+    assert not any("applied_to_lab" in i["title"] for i in timeline if i["detail"].get("action") == "patch.created")
+    assert {"none → detected", "awaiting_approval → resolved"} <= {i["title"] for i in lifecycle}
+    alerts = [i for i in timeline if i["kind"] == "alert"]
+    fired = [i for i in alerts if i["title"].endswith(" fired")]
+    resolved = [i for i in alerts if i["title"].endswith(" resolved")]
+    assert fired and resolved and all("(resolved)" not in i["title"] for i in alerts)
+    assert min(i["at"] for i in fired) < min(i["at"] for i in resolved)
 
 
 async def test_incident_resolves_when_recovery_passed_before_the_apply_reported(api, session, lab_db, tmp_path,

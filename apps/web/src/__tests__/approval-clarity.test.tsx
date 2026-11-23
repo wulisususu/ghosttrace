@@ -1,7 +1,10 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
+import { DiffViewer } from "../components/DiffViewer";
 import { Timeline } from "../components/Timeline";
+import { DiagnosisSummary } from "../pages/Incidents";
+import type { Diagnosis } from "../api/hooks";
 import { ME, mockFetch, renderWithProviders } from "./helpers";
 
 // Spec console-approval-clarity: what the owner checks before approving must be fully visible.
@@ -95,5 +98,45 @@ describe("timeline audit items", () => {
     expect(screen.getByText("Patch v1 approved by approver")).toBeInTheDocument();
     expect(screen.getByText("Lab apply health_verified → business_recovered")).toBeInTheDocument();
     expect(screen.getByTestId("digest").textContent).toBe(DIGEST);
+  });
+});
+
+describe("audit refs, raw diff, rule evidence vs LLM agreement", () => {
+  it("shows the audit sequence of each server item", () => {
+    renderWithProviders(<Timeline items={[
+      { at: "2026-11-23T02:07:45Z", kind: "patch", title: "Patch v1 proposed", source: "operator", ref: "audit:1301",
+        detail: { action: "patch.created", decision: "proposed" } },
+    ]} />);
+    expect(screen.getByTestId("timeline-ref").textContent).toBe("audit:1301");
+  });
+
+  it("raw view shows the exact stored text the digest is computed over, git headers included", () => {
+    const stored = DIFF.replace("--- a/", "index 8d443eb..2abae8d 100644\n--- a/");
+    renderWithProviders(<DiffViewer diff={stored} />);
+    expect(screen.queryByTestId("raw-diff")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Raw" }));
+    expect(screen.getByTestId("raw-diff").textContent).toBe(stored);
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    expect(screen.queryByTestId("raw-diff")).toBeNull();
+  });
+
+  it("keeps rule evidence and LLM agreement apart: partial with agreement shows both and the missing evidence", () => {
+    const d = {
+      id: "d1", incident_id: "i1", revision: 1, assessment: "partial", category: "application.code_exception",
+      generated_by: "rules_and_llm", status: "ready_for_reproduction", candidates: [], supporting_evidence_ids: [],
+      contradicting_evidence_ids: [], missing_evidence: [], observed_impact: {}, potential_impact: {}, rule_versions: {},
+      time_confidence: "trusted", context_truncated: false, window_start: null, window_end: null, summary: null,
+      created_at: "2026-11-23T02:07:00Z", llm: { status: "ok", agreement: "agrees_with_rules" },
+      hypotheses: [{ id: "hyp_001", source: "rules", rule_id: "R10", summary: "s", support_level: "medium", code_location: {},
+        supporting_evidence_ids: [], contradicting_evidence_ids: [],
+        missing_evidence: ["same-trace upstream failure (tool/task) confirming customer impact"] }],
+    } as unknown as Diagnosis;
+    renderWithProviders(<DiagnosisSummary d={d} />);
+    const box = screen.getByTestId("evidence-vs-agreement");
+    expect(box.textContent).toContain("Rule evidence");
+    expect(box.textContent).toContain("top rule R10: support");
+    expect(box.textContent).toContain("same-trace upstream failure (tool/task) confirming customer impact");
+    expect(box.textContent).toContain("agrees_with_rules");
+    expect(box.textContent).toContain("points at the same code location");
   });
 });
