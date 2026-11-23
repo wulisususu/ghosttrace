@@ -1820,6 +1820,8 @@ export interface components {
             latest_diagnosis_id?: string | null;
             /** Reopen Count */
             reopen_count: number;
+            /** Resolved At */
+            resolved_at?: string | null;
             /** Row Version */
             row_version: number;
             /** Severity */
@@ -1892,6 +1894,8 @@ export interface components {
             last_seen: string;
             /** Reopen Count */
             reopen_count: number;
+            /** Resolved At */
+            resolved_at?: string | null;
             /** Row Version */
             row_version: number;
             /** Severity */

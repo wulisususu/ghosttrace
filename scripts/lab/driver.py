@@ -420,6 +420,111 @@ def rca_trial(r: Run) -> None:
              restore_ok=restored["status"] == "restored")
 
 
+STABLE_SECONDS = 60  # incident_recovery_stable_seconds (config default; vendored LayerTrace recovery gate)
+AUTOMATED = ("ghosttrace:", "runner:", "agent:", "job-executor:")
+
+
+def ts(value: Any) -> datetime | None:
+    return datetime.fromisoformat(str(value).replace("Z", "+00:00")) if value else None
+
+
+def strict_checks(facts: dict[str, Any], *, owner_probe_at: str | None) -> dict[str, Any]:
+    """The owner's strict closed-loop acceptance (2026-11-23), checked against the live API and this run's
+    evidence. Every check records the values it compared; the verdict is STRICT_PASS only if all hold."""
+
+    steps: dict[str, list[dict[str, Any]]] = {}
+    for s in facts.get("steps", []):
+        steps.setdefault(s["step"], []).append(s)
+    last = lambda name: (steps.get(name) or [{}])[-1]  # noqa: E731
+    checks: list[dict[str, Any]] = []
+
+    def check(name: str, ok: Any, **values: Any) -> None:
+        checks.append({"name": name, "ok": bool(ok), **values})
+
+    inject = (steps.get("inject") or [{}])[0]
+    check("1_fault_injected_real", inject.get("mode") == "real" and inject.get("attested") and inject.get("status") == "running",
+          mode=inject.get("mode"), attested=inject.get("attested"), faulty_commit=inject.get("faulty_commit"))
+    probes = last("fault_probes").get("probes") or []
+    failed_route = next((p.get("route") for p in probes if p.get("status") == 500), None)
+    check("1_order_api_http_500", failed_route is not None, probes=[(p.get("route"), p.get("status")) for p in probes])
+
+    patch_id, incident_id = facts.get("patch"), facts.get("incident")
+    try:
+        incident = call("GET", f"/incidents/{incident_id}")
+        patch = call("GET", f"/patches/{patch_id}")
+        applies = call("GET", f"/patches/{patch_id}/lab-applies")
+        apply = call("GET", f"/lab-applies/{applies[0]['id']}") if applies else {}
+        approvals = call("GET", f"/patches/{patch_id}/approvals")
+        experiment = call("GET", f"/lab/experiments/{facts.get('experiment')}")
+        verifications = call("GET", f"/patches/{patch_id}/verifications")
+    except Failed as exc:
+        check("api_readable", False, error=str(exc)[:300])
+        return {"verdict": "STRICT_FAIL", "checks": checks}
+
+    history = {h["to"]: ts(h["at"]) for h in apply.get("history", [])}
+    requested, recovered = history.get("requested"), history.get("business_recovered")
+    primary = [a for a in incident.get("alerts", []) if not a.get("correlated")]
+    ends = [ts(a.get("ends_at")) for a in primary]
+    resolved_at = ts(incident.get("resolved_at"))
+
+    check("2_alerts_fired_and_incident_open_until_apply",
+          bool(primary) and requested is not None and all(e is not None and e >= requested for e in ends)
+          and resolved_at is not None and resolved_at >= requested,
+          alerts=[(a["rule_id"], a["starts_at"], a.get("ends_at")) for a in primary],
+          apply_requested=str(requested), incident_resolved_at=str(resolved_at))
+    diag = last("diagnosis")
+    check("3_llm_root_cause_and_patch",
+          "llm" in str(diag.get("generated_by")) and (diag.get("llm") or {}).get("status") == "ok"
+          and (patch.get("model_provenance") or {}).get("generated_by") == "llm",
+          diagnosis_generated_by=diag.get("generated_by"), llm_status=(diag.get("llm") or {}).get("status"),
+          patch_generated_by=(patch.get("model_provenance") or {}).get("generated_by"))
+    repro = last("reproduction")
+    verified = next((v for v in verifications if v.get("verified")), {})
+    check("4_sandbox_reproduction_and_verification",
+          repro.get("mode") == "real" and repro.get("result") == "reproduced" and verified.get("execution_mode") == "real"
+          and verified.get("result") == "PASSED",
+          reproduction=(repro.get("result"), repro.get("mode")), verification=(verified.get("result"), verified.get("execution_mode")))
+    approval = next((a for a in approvals if a.get("id") == apply.get("approval_id")), {})
+    deadline = ts(experiment.get("deadline"))
+    check("5_owner_approved_and_applied_before_deadline",
+          approval and not str(approval.get("actor_id", "")).startswith(AUTOMATED) and approval.get("consumed_at")
+          and deadline is not None and requested is not None and ts(approval.get("created_at")) <= deadline and requested <= deadline,
+          approved_by=approval.get("actor_id"), approved_at=approval.get("created_at"), consumed_at=approval.get("consumed_at"),
+          apply_requested=str(requested), deadline=experiment.get("deadline"))
+    stages = {st.get("stage"): st for st in ((apply.get("acceptance") or {}).get("report") or {}).get("stages", [])}
+    runs = (stages.get("business_recovered") or {}).get("runs") or []
+    restore_requested = next((ts(h["at"]) for h in experiment.get("history", []) if h["to"] == "restore_requested"), None)
+    owner_probe = ts(owner_probe_at)
+    after = last("after_apply")
+    check("6_order_api_http_200_after_fix",
+          apply.get("status") == "business_recovered" and (apply.get("acceptance") or {}).get("attested")
+          and runs and all(r.get("route") == failed_route and r.get("http_status") == 200 for r in runs)
+          and (after.get("order") or {}).get("status") == 200
+          and owner_probe is not None and restore_requested is not None and owner_probe < restore_requested,
+          apply_status=apply.get("status"), attested=(apply.get("acceptance") or {}).get("attested"),
+          runner_replays=[(r.get("route"), r.get("http_status")) for r in runs],
+          driver_probe=(after.get("order") or {}).get("status"), driver_probe_at=owner_probe_at,
+          restore_requested=str(restore_requested))
+    routes = [(a.get("annotations") or {}).get("recovery_route") for a in primary]
+    check("7_alerts_closed_by_business_route_not_health",
+          bool(routes) and all(r == failed_route for r in routes),
+          recovery_routes=routes, failed_route=failed_route,
+          recovered_by_other_instance=[(a.get("annotations") or {}).get("recovery_resource_id") != a.get("resource_id")
+                                       for a in primary])
+    window = (resolved_at - max(e for e in ends if e)).total_seconds() if resolved_at and ends and all(ends) else None
+    check("8_resolved_after_recovery_and_stable_window",
+          incident.get("workflow_status") == "resolved" and incident.get("state") == "resolved" and recovered is not None
+          and resolved_at is not None and resolved_at >= recovered and window is not None and window >= STABLE_SECONDS,
+          workflow=incident.get("workflow_status"), state=incident.get("state"), business_recovered=str(recovered),
+          resolved_at=str(resolved_at), seconds_after_last_alert=window, stable_seconds=STABLE_SECONDS)
+    restore = last("restore")
+    check("8_lab_restored_verified_signed",
+          restore.get("status") == "restored" and restore.get("verified") and restore.get("attested"),
+          status=restore.get("status"), restore_verified=restore.get("verified"), attested=restore.get("attested"))
+    return {"verdict": "STRICT_PASS" if all(c["ok"] for c in checks) else "STRICT_FAIL", "checks": checks,
+            "checked_at": now()}
+
+
 def finish(r: Run) -> None:
     """After the owner approved and applied: wait for the saga, check the service and record everything."""
 
@@ -440,8 +545,9 @@ def finish(r: Run) -> None:
            recovery={k: (report.get("recovery") or {}).get(k) for k in ("ok", "commit", "error")},
            attested=(a.get("acceptance") or {}).get("attested"), consistency=a.get("lab"), last_error=a.get("last_error"))
     patch = call("GET", f"/patches/{patch_id}")
+    probe_at = now()
     health = probe("/health")
-    r.step("after_apply", patch_status=patch["status"], service_recovered=(patch.get("risk") or {}).get("lab_apply", {})
+    r.step("after_apply", probe_at=probe_at, patch_status=patch["status"], service_recovered=(patch.get("risk") or {}).get("lab_apply", {})
            .get("service_recovered"), health=health, order=probe())
     if a["status"] == "business_recovered":
         inc = wait("incident resolved", lambda: call("GET", f"/incidents/{previous['incident']}"),
@@ -453,18 +559,38 @@ def finish(r: Run) -> None:
     ok = (a["status"] == "business_recovered" and patch["status"] == "applied_to_lab") if r.kind in ("ai", "mcp") else (
         a["status"] == "rolled_back" and patch["status"] == "failed" and health.get("status") == 200
         and (patch.get("risk") or {}).get("lab_apply", {}).get("service_recovered") is True)
+    if r.kind == "ai":
+        r.facts["strict"] = strict_checks(r.facts, owner_probe_at=probe_at)
+        print(f"[{r.kind} #{r.run}] STRICT {r.facts['strict']['verdict']}: "
+              + ", ".join(f"{c['name']}={'ok' if c['ok'] else 'FAIL'}" for c in r.facts["strict"]["checks"]), flush=True)
     r.finish("PASS" if ok and e["status"] == "restored" else "FAIL")
+
+
+def strict_report(kind: str, run: str) -> None:
+    """Re-check a finished run against the strict acceptance without touching its evidence file
+    (writes <kind>-<run>-strict.json next to it)."""
+
+    facts = json.loads((STATE / f"{kind}-{run}.json").read_text())
+    after = next((s for s in reversed(facts.get("steps", [])) if s["step"] == "after_apply"), {})
+    report = strict_checks(facts, owner_probe_at=after.get("probe_at") or after.get("at"))
+    report["source"] = f"{kind}-{run}.json (unchanged) + live API"
+    (STATE / f"{kind}-{run}-strict.json").write_text(json.dumps(report, indent=1, default=str))
+    print(f"[{kind} #{run}] STRICT {report['verdict']}: "
+          + ", ".join(f"{c['name']}={'ok' if c['ok'] else 'FAIL'}" for c in report["checks"]), flush=True)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["gt-f003", "gt-f002", "ai-prepare", "mcp-prepare", "drill-prepare", "finish",
-                                           "rca-trial"])
+                                           "rca-trial", "strict-check"])
     parser.add_argument("--run", required=True)
     parser.add_argument("--label", choices=["rca-probe", "rca-llm", "rca-v3", "rca-v4"], default="rca-llm", help="for rca-trial")
     parser.add_argument("--kind", choices=["ai", "mcp", "drill"], help="for finish")
     parser.add_argument("--rehearsal", action="store_true", help="prepare actions: restore after awaiting_approval")
     args = parser.parse_args()
+    if args.action == "strict-check":  # read-only on the evidence file; never constructs a Run (which writes it)
+        strict_report(args.kind or "ai", args.run)
+        return 0
     kind = {"ai-prepare": "ai", "mcp-prepare": "mcp", "drill-prepare": "drill", "finish": args.kind or "",
             "rca-trial": args.label}.get(args.action, args.action)
     if not kind:

@@ -145,3 +145,23 @@ applied.
    patch. The server checks (1) and the apply check stay authoritative.
 5. Existing records are not rewritten (run 7's patch stays `approved_for_lab` with a revoked approval;
    the console shows the notice for it).
+
+## Requirement added 2026-11-23 for the owner's strict GT-F001 acceptance (task A: strict 5/5)
+
+### Requirement 12 — Every GT-F001 lab run gets a machine-checked strict verdict
+
+The owner counts a run only if it passes all of: (1) real injected fault with HTTP 500 on the Order
+API; (2) R10 alerts fire and the incident stays open until the apply; (3) LLM root cause and LLM patch;
+(4) real sandbox reproduction and verification; (5) the owner approves and applies before the
+experiment deadline; (6) the Order API answers 200 after the fix (runner replays on the patched
+container, signed, and the driver's own probe before any restore); (7) the alerts are closed by the
+failed business route, not `/health`; (8) the incident resolves after `business_recovered` and after
+the 60 s stable window, and the lab restore is verified and signed. `finish` only checked (5)/(6) and
+the restore.
+
+1. `driver.py finish --kind ai` SHALL compute these checks from the live API and the run's evidence,
+   record each check with the values it compared, and write `strict.verdict` STRICT_PASS / STRICT_FAIL
+   next to the existing PASS/FAIL (unchanged).
+2. `driver.py strict-check --run N` SHALL re-check a finished run without modifying its evidence file
+   (writes `<kind>-<N>-strict.json`).
+3. The incident API SHALL return `resolved_at` (incident state time), which check (2) needs.

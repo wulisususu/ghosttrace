@@ -245,6 +245,7 @@ async def test_apply_to_lab_consumes_once_and_resolves_after_business_success(ap
     await session.commit()
     detail = (await api.get(f"/api/v1/incidents/{inc['id']}", headers=AUTH["viewer"])).json()
     assert detail["state"] == "resolved" and detail["workflow_status"] == "resolved"
+    assert detail["resolved_at"] is not None  # the incident state time the strict lab check compares (driver strict-check)
     # spec console-approval-clarity, requirement 3: the timeline shows the approval and every apply step,
     # each item backed by an audit_events row.
     from ghosttrace.db.models import AuditEvent
