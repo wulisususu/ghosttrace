@@ -44,3 +44,9 @@
     stopped 89 s before the TTL, ran no post-apply check and restored the lab (verified, signed). Fault chat 1 also got
     an unhandled HTTP 500 (agent could not reach the just-recreated MCP server), which fails strict check 1b.
     Records: docs/evidence/lab-2026-11-23/mcp-2*. Task stays open.
+  - Attempt 2 (2026-11-24, run 3): driver verdict STRICT_PASS. Every check ok, the owner applied at 01:22:09Z (deadline
+    01:37:33Z), the incident resolved after the stable window, and the lab was restored (verified, signed). Chat 1 was a
+    structured `connection_refused` failure, and the inject's ready check waited 1.67 s.
+    Audit finding: chat 1's `get_order` alerts were children of `track_shipping` primaries and closed with them before
+    any `get_order` success. That is against requirement 4.1, and check 7 does not cover child alerts.
+    Records: docs/evidence/lab-2026-11-24/mcp-3*. Task stays open until the owner decides how to count it.
