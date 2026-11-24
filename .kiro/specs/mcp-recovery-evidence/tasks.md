@@ -71,7 +71,7 @@
     - 4 alerts are still firing from 2026-11-09 (R12 and 3 × R14, unrelated incidents), all before any run window.
   - Strict re-check in memory (no file written): ai-8..11 STRICT_PASS; mcp-1 and mcp-2 STRICT_FAIL; mcp-3 now
     STRICT_FAIL (checks 6 and 7). Run 3's record and its STRICT_PASS line stay unchanged.
-- [ ] 8. GT-F002 run 2 — only after the owner says 「现在开始」; approval and apply by the owner
+- [x] 8. GT-F002 strict closed loop — only after the owner says 「现在开始」; approval and apply by the owner
   - Attempt 1 (2026-11-23, run 2): NOT_COMPLETED / STRICT_FAIL. Reached awaiting_approval 13:56:45Z (patch v1
     sha256:861cd226…f387 verified in the real sandbox); no approval or apply before the deadline 14:25:07Z; the driver
     stopped 89 s before the TTL, ran no post-apply check and restored the lab (verified, signed). Fault chat 1 also got
@@ -83,3 +83,16 @@
     Audit finding: chat 1's `get_order` alerts were children of `track_shipping` primaries and closed with them before
     any `get_order` success. That is against requirement 4.1, and check 7 does not cover child alerts.
     Records: docs/evidence/lab-2026-11-24/mcp-3*. Task stays open until the owner decides how to count it.
+    Owner (2026-11-24): run 3's real business recovery is acknowledged, but it is not counted as a defect-free strict
+    PASS. Fixed in task 7b.
+  - Attempt 3 (2026-11-24, run 4, GhostTrace 8ee4c8f): STRICT_PASS, all checks ok under the extended check 7.
+    - The owner approved at 02:01:49Z (deadline 02:27:00Z). The apply reached business_recovered with both failed
+      tools replayed 3/3.
+    - Agent chats on the live patch: the shipping question, plus `track_shipping` and `get_order`.
+    - Incident 21431879 resolved after the stable window; the lab was restored (verified, signed).
+    - Independent database audit: all 12 alerts of the run were closed by their own service and tool, after the apply.
+      That includes the correlated `get_order` alerts and the agent's `get_order` child in incident 95dffeea. No
+      cascade.
+    - Side observation outside the criteria: 95dffeea is `state: resolved`, `workflow: investigating`. It was a
+      reopened incident, and the sweep only finishes the workflow from detected or awaiting_approval.
+    Records: docs/evidence/lab-2026-11-24/mcp-4*.
