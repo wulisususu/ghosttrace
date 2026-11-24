@@ -38,6 +38,39 @@
     experiments, 0 open jobs, runner online, lab.env at 8101, in-container port probes ok for order-api:8101,
     order-mcp:8102 and support-agent:8103, one baseline chat `succeeded` with `failed_tools: []`. Strict re-check
     in memory (no file written): ai-8..11 STRICT_PASS; mcp-1 and mcp-2 STRICT_FAIL as before (check 1b legacy).
+- [x] 7b. Run 3 audit finding: correlated alerts closed with their primary. Fixed before run 4 (requirements 4.1a, 4.1b;
+  ADR-0017 amendment 2026-11-24).
+  - Root cause: `detect_incidents` attaches the other alertable events of a trace as children of the most specific
+    one. `_resolve` closed every firing child with its primary, and both recovery queries looked only at primaries.
+    In run 3, chat 1's `get_order` alerts were closed this way, in both incidents (R11 `e3c9be93`, agent R3
+    `95dffeea`), before any `get_order` success.
+  - Fix: no cascade. Span (R9) and linked tool recovery match every firing alert against its own source operation and
+    service. The vendored rule never matched children (`resource_id` NULL), and that is unchanged.
+  - Same class in GT-F001: a harness incident's R10 primary on `/orders/1001` had agent and MCP `get_order` children,
+    and they closed on the route's success (test_approval_and_lab now requires their own success). The live GT-F001
+    runs probe order-api directly and have no children; ai-8..11 re-check STRICT_PASS.
+  - Incident API: each resolved alert has `recovery_evidence` (the stored recovery event, plus the linked span).
+  - Driver:
+    - Check 7 covers every alert of the run, at every level, including other incidents raised between the inject and
+      the restore request. Each is checked against its stored recovery event: own operation and service, server
+      2xx/3xx or linked tool success, closed at the event time, after the apply.
+    - Checks 2 and 8 use every alert.
+    - After the apply, one agent chat per failed tool. The questions are `ghosttrace.agent_prompt` in
+      `policies/tools.yaml`. Check 6 requires each one, live, before the restore.
+  - Tests: tests/unit/test_lab_driver_alert_recovery.py (28, including the negative track_shipping-does-not-close-
+    get_order case and run 3's shape). The integration test in test_mcp_recovery_evidence.py uses one trace with two
+    tools through the real agent and MCP server. test_approval_and_lab was updated.
+  - Full suite 731 passed; ruff and mypy clean. GitHub Actions run 45307758169 success on 8ee4c8f. Deployed
+    2026-11-24 with no live experiment and no open job (api and worker rebuilt, runner synced and restarted). No lab
+    target change.
+  - Read-only pre-flight:
+    - 0 live experiments, 0 open jobs, runner online, no driver running.
+    - lab.env at 8101, and port probes ok for all three services.
+    - The baseline chat succeeded with `failed_tools: []`.
+    - The `get_order` question produced an agent `tool.succeeded` and an order-mcp `get_order` 200 span in one trace.
+    - 4 alerts are still firing from 2026-11-09 (R12 and 3 × R14, unrelated incidents), all before any run window.
+  - Strict re-check in memory (no file written): ai-8..11 STRICT_PASS; mcp-1 and mcp-2 STRICT_FAIL; mcp-3 now
+    STRICT_FAIL (checks 6 and 7). Run 3's record and its STRICT_PASS line stay unchanged.
 - [ ] 8. GT-F002 run 2 — only after the owner says 「现在开始」; approval and apply by the owner
   - Attempt 1 (2026-11-23, run 2): NOT_COMPLETED / STRICT_FAIL. Reached awaiting_approval 13:56:45Z (patch v1
     sha256:861cd226…f387 verified in the real sandbox); no approval or apply before the deadline 14:25:07Z; the driver
