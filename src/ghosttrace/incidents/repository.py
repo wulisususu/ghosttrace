@@ -97,9 +97,24 @@ class SqlIncidentRepository:
                 "first_seen": res.first_seen.isoformat(), "attributes": res.attributes}
 
     async def alerts(self, incident: Incident) -> builtins.list[dict[str, Any]]:
-        from ghosttrace.incidents.detection import (
-            failed_operation,  # detection imports this module's package
+        from ghosttrace.incidents.detection import (  # detection imports this module's package
+            _operation_of,
+            failed_operation,
         )
+
+        async def evidence(ref: object) -> dict[str, Any] | None:
+            """The stored event an alert's recovery cites, as recorded (not the alert's own annotations)."""
+            try:
+                ev = await self.session.get(Event, uuid.UUID(str(ref))) if ref else None
+            except ValueError:
+                ev = None
+            if ev is None:
+                return None
+            p = ev.payload or {}
+            op = _operation_of(p)
+            return {"event_id": str(ev.id), "type": ev.type, "service": ev.service, "trace_id": ev.trace_id,
+                    "occurred_at": ev.occurred_at.isoformat(), "operation": f"{op[0]}:{op[1]}" if op else None,
+                    "span_kind": p.get("span_kind"), "http_status": p.get("http_status")}
 
         rows = (await self.session.execute(
             select(Alert).where(Alert.project_id == incident.project_id, Alert.fingerprint == incident.fingerprint)
@@ -112,6 +127,9 @@ class SqlIncidentRepository:
                         "resource_id": str(a.resource_id) if a.resource_id else a.annotations.get("resource_id"),
                         "event": a.source_alert_id, "correlated": bool(a.parent_alert_id),
                         "failed_service": op[0] if op else None, "failed_operation": f"{op[1]}:{op[2]}" if op else None,
+                        "recovery_evidence": None if a.state != "resolved" else {
+                            "event": await evidence((a.annotations or {}).get("recovery_event_id")),
+                            "linked_span": await evidence((a.annotations or {}).get("recovery_linked_span_event_id"))},
                         "annotations": a.annotations})
         return out
 

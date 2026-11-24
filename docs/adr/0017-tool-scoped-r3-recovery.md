@@ -32,3 +32,26 @@ GT-F002 run 1 (2026-11-23, NOT_COMPLETED). The owner applied a correct config pa
 - **Recovery is linked to the call:** a caller's tool recovery is tied to the server's evidence for that call (same trace). A `/chat` 200 alone, or another tool's success, closes nothing.
 - **Probe arguments are owner-controlled data** in `policies/tools.yaml`, never telemetry. No GhostTrace code names a GT-F002 tool.
 - **Local tools stay unproven.** A tool without an MCP server side cannot be linked, so its caller's R3 alerts close only on a server span of their own operation.
+
+## Amendment 2026-11-24: correlated alerts recover on their own evidence (GT-F002 run 3)
+
+**Found in run 3.** Fault chat 1 failed on `track_shipping` and then on `get_order`, in the same trace. Detection attached the `get_order` alerts as correlated (child) alerts under the `track_shipping` primary. This happened in both incidents of the run: R11 on order-mcp, and the agent's R3 tool.failure.
+
+`_resolve` then closed every firing child with its primary, and the recovery queries looked only at primary alerts. So the `get_order` alerts closed at 01:22:41 and 01:22:58, but the first `get_order` success came at 01:22:46. The agent never reported a `get_order` success at all. Requirement 4.1 was broken one level down, and strict check 7, which looked only at primaries, did not see it.
+
+**Decision.**
+
+1. **No cascade, at any level.** `_resolve` resolves only the alert it was given.
+2. **Children are matched too.** The span rule (R9) and the linked caller-success rule now consider every firing alert, primary and correlated, each against the failed operation and service of its own source event.
+   - A correlated alert whose rule has no business recovery (e.g. R13, R14), or whose source names no operation, stays firing. So its incident stays open (fail closed).
+   - The vendored rule never matched children: they are stored with `resource_id = NULL`. That is unchanged.
+3. **The incident API shows the evidence.** Each resolved alert now carries `recovery_evidence`: the stored recovery event, and for a linked caller success the linked server span. Each gives type, service, trace, time, operation and HTTP status.
+4. **Lab driver strict check 7 covers every alert raised during the run.** That means primary and correlated alerts of the main incident, plus any other incident whose alerts started between the inject and the restore request. Each alert must be closed by its own stored recovery event:
+   - same service and operation;
+   - a 2xx/3xx server span, or a tool success with a linked span of the same tool and trace;
+   - closed at the event's time, after the alert started, and after this run's apply.
+   
+   Checks 2 and 8 also use every alert.
+5. **Check 6 adds a per-tool agent chat.** After the apply, the driver asks the agent one customer question per failed tool. The questions are `ghosttrace.agent_prompt` in `policies/tools.yaml`: owner data, not driver code. Every failed tool must be asked, on the live patched lab and before the restore, and must succeed. A tool with no declared question is `unproven`, and the run cannot pass.
+
+**Consequence.** An incident from a multi-tool trace now resolves only after every tool it names has its own success: the MCP server's side via replay, and the agent's side via real agent traffic. Run 3's records are unchanged. Re-checked under the new check 7, run 3 is STRICT_FAIL.

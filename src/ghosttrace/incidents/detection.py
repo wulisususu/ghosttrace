@@ -214,6 +214,10 @@ async def process_recoveries(session: AsyncSession, events: list[Event]) -> int:
     success. The instance may differ: an approved fix is deployed as a new container, and its
     success on the failed operation is the business recovery. An alert whose source event names no
     operation is never resolved from spans (fail closed).
+
+    Every alert is matched on its own: a trace-correlated (child) alert is not resolved with its primary
+    alert. GT-F002 run 3 (2026-11-24): one trace failed on two tools; the second tool's alerts were
+    children of the first tool's primary and closed with it, before any success of their own tool.
     """
 
     # The vendored resource-wide R3 rule would close every R3 of an instance on *any* tool's success;
@@ -231,8 +235,7 @@ async def process_recoveries(session: AsyncSession, events: list[Event]) -> int:
             continue
         alerts = (await session.execute(
             select(Alert).where(Alert.project_id == event.project_id, Alert.rule_id.in_(SPAN_RECOVERY_RULES),
-                                Alert.parent_alert_id.is_(None), Alert.state == "firing",
-                                Alert.starts_at < event.occurred_at)
+                                Alert.state == "firing", Alert.starts_at < event.occurred_at)
         )).scalars().all()
         for alert in alerts:
             if alert.id not in operations:
@@ -249,17 +252,15 @@ async def process_recoveries(session: AsyncSession, events: list[Event]) -> int:
 
 async def _resolve(session: AsyncSession, alert: Alert, event: Event, op: tuple[str, str, str],
                    extra: dict[str, Any]) -> None:
+    """Resolve exactly this alert. Its correlated (child) alerts are not touched: each one names its own
+    failed operation and is resolved only by a success of that operation (no cascade at any level)."""
+
     alert.state = "resolved"
     alert.ends_at = event.occurred_at
     recovery = {"recovery_event_id": str(event.id), "recovery_operation": f"{op[1]}:{op[2]}",
                 "recovery_service": event.service,
                 "recovery_resource_id": str(event.resource_id) if event.resource_id else None, **extra}
     alert.annotations = {**(alert.annotations or {}), **recovery}
-    for child in (await session.execute(select(Alert).where(Alert.parent_alert_id == alert.id,
-                                                             Alert.state == "firing"))).scalars():
-        child.state = "resolved"
-        child.ends_at = event.occurred_at
-        child.annotations = {**(child.annotations or {}), **recovery, "resolved_with": str(alert.id)}
 
 
 def _tool_span_ok(event: Event) -> bool:
@@ -296,8 +297,7 @@ async def process_tool_recoveries(session: AsyncSession, events: list[Event]) ->
                 continue
             alerts = (await session.execute(
                 select(Alert).where(Alert.project_id == success.project_id, Alert.rule_id == "R3",
-                                    Alert.parent_alert_id.is_(None), Alert.state == "firing",
-                                    Alert.starts_at < success.occurred_at))).scalars().all()
+                                    Alert.state == "firing", Alert.starts_at < success.occurred_at))).scalars().all()
             for alert in alerts:
                 op = await failed_operation(session, alert)
                 if op != (success.service, "tool", tool):

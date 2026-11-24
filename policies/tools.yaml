@@ -16,6 +16,11 @@
 #                      Honoured only for risk: read, transport: mcp, confirm: false tools
 #                      that the Aegis engine allows, and only with idempotent: true and
 #                      side_effects: none. arguments are seeded fictional lab data.
+#   agent_prompt       optional; a customer question about seeded fictional lab data that the lab
+#                      driver asks the support agent after an approved apply, once per failed tool,
+#                      so the agent's own alerts for that tool can close on its own linked success.
+#                      It proves nothing by itself: the alert closes only if the agent really calls
+#                      the tool and the tool server's 2xx span is in the same trace.
 unregistered: deny
 essential_tools:
   - id: get_order
@@ -33,6 +38,7 @@ essential_tools:
       confirm: false
       degrade_when_unavailable: allow
       recovery_probe: {idempotent: true, side_effects: none, arguments: {order_id: 1001}}
+      agent_prompt: "What did I order in order 1001?"
   - id: track_shipping
     provider: support-lab
     category: support
@@ -48,6 +54,7 @@ essential_tools:
       confirm: false
       degrade_when_unavailable: allow
       recovery_probe: {idempotent: true, side_effects: none, arguments: {order_id: 1001}}
+      agent_prompt: "What is the shipping status of order 1001?"
   - id: request_refund
     provider: support-lab
     category: payment

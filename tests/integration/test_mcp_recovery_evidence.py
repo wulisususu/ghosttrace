@@ -185,3 +185,105 @@ async def test_vendored_r3_rule_no_longer_closes_on_another_tools_success(api, s
     await session.flush()
     await process_recoveries(session, [other])
     assert r3.state == "firing"
+
+
+# ------------------------------------------------- correlated (child) alerts recover on their own evidence
+
+def two_tools_one_trace(first: str, second: str, args: dict[str, object]):  # type: ignore[no-untyped-def]
+    """GT-F002 run 3, fault chat 1: the agent called one tool, it failed, then it called another in the same trace."""
+
+    def script(messages):  # type: ignore[no-untyped-def]
+        from langchain_core.messages import AIMessage, ToolMessage
+
+        done = sum(isinstance(m, ToolMessage) for m in messages)
+        if done < 2 and isinstance(messages[-1], ToolMessage) or not done:
+            tool = second if done else first
+            return AIMessage(content="", tool_calls=[{"id": f"call_{done}", "name": tool, "args": args}])
+        return AIMessage(content=f"sorry :: {str(messages[-1].content)[:200]}")
+
+    return script
+
+
+async def all_alerts(session) -> list[tuple[Alert, tuple[str, str, str] | None]]:  # type: ignore[no-untyped-def]
+    session.expire_all()
+    rows = (await session.execute(select(Alert).order_by(Alert.starts_at))).scalars().all()
+    return [(a, await failed_operation(session, a)) for a in rows]
+
+
+async def test_a_correlated_alert_is_not_closed_by_its_primarys_tool(api, session, lab_db, tmp_path, settings) -> None:
+    """Negative (GT-F002 run 3): track_shipping's success does not close the get_order alerts correlated under it."""
+    async with target_harness(lab_db, tmp_path) as target:
+        working = target.mcp
+        target.mcp = refused_server(target)
+        r = await target.chat(two_tools_one_trace("track_shipping", "get_order", {"order_id": 1001}), "where is it?")
+        assert r["status"] == "failed"
+        await push_events_first(api, target)
+        await session.commit()
+        target.mcp = working
+
+        alerts = await all_alerts(session)
+        by_id = {a.id: (a, op) for a, op in alerts}
+        children = [(a, op) for a, op in alerts if a.parent_alert_id and op and op[2] == "get_order"]
+        # The run 3 shape: get_order alerts correlated under a track_shipping primary (MCP server and agent side).
+        assert {op[0] for _, op in children} == {"order-mcp", "support-agent"}
+        assert all(by_id[a.parent_alert_id][1][2] == "track_shipping" for a, _ in children)  # type: ignore[index]
+        incidents = (await session.execute(select(Incident))).scalars().all()
+        assert len(incidents) == 2  # R11 on order-mcp, R3 tool.failure on the agent: both hold a get_order child
+        category = {i.category: i.id for i in incidents}
+
+        # The fix is live; only track_shipping is exercised (linked agent success + MCP server span).
+        await target.chat(tool_then_answer("track_shipping", {"order_id": 1001}), "and now?", session="sess-c2")
+        await push(api, target)
+        await session.commit()
+        alerts = await all_alerts(session)
+        assert all(a.state == "resolved" for a, op in alerts if op and op[2] == "track_shipping")
+        still = [(a, op) for a, op in alerts if op and op[2] == "get_order"]
+        assert still and all(a.state == "firing" for a, _ in still), [(op, a.state, a.annotations) for a, op in still]
+        assert not any("resolved_with" in (a.annotations or {}) for a, _ in alerts)
+        later = datetime.now(UTC) + timedelta(seconds=120)
+        assert await sweep_incident_recovery(session, now=later) == []  # neither incident passes the gate
+        await session.commit()
+
+        # A runner-style MCP replay of get_order (no agent): the MCP server's get_order alerts close on it,
+        # the agent's R3 for get_order does not (it needs the agent's own linked success).
+        mcp_span = next(e for e in (await session.execute(select(Event).where(Event.service == "order-mcp",
+                                                                               Event.type == "span.ended"))).scalars()
+                        if (e.payload or {}).get("tool_name") == "track_shipping" and e.payload.get("http_status") == 200)
+        replay = Event(event_id="runner-replay-get-order", tenant_id=mcp_span.tenant_id, project_id=mcp_span.project_id,
+                       resource_id=mcp_span.resource_id, type="span.ended", occurred_at=datetime.now(UTC),
+                       observed_at=datetime.now(UTC), service="order-mcp", source="otel:order-mcp", provenance="observed",
+                       payload={"span_kind": "server", "http_status": 200, "tool_name": "get_order"},
+                       trace_id=f"{0xabc:032x}")
+        session.add(replay)
+        await session.flush()
+        await process_recoveries(session, [replay])
+        await session.commit()
+        state = {(op[0], a.rule_id): a.state for a, op in await all_alerts(session) if op and op[2] == "get_order"}
+        assert state[("order-mcp", "R11")] == "resolved" and state[("order-mcp", "R3")] == "resolved"
+        assert state[("support-agent", "R3")] == "firing"
+        # Every alert of the order-mcp R11 incident is now proven by its own tool; the agent's incident is not.
+        assert await sweep_incident_recovery(session, now=later) == [category["dependency.connection_refused"]]
+        await session.commit()
+
+        await target.chat(tool_then_answer("get_order", {"order_id": 1001}), "my order?", session="sess-c3")
+        await push(api, target)
+        await session.commit()
+        alerts = await all_alerts(session)
+        assert all(a.state == "resolved" for a, _ in alerts)
+        for a, op in alerts:  # every alert, at every level, names its own operation as its recovery
+            assert op and a.annotations["recovery_operation"] == f"{op[1]}:{op[2]}", (op, a.annotations)
+            assert a.annotations["recovery_service"] == op[0]
+        recovered = await sweep_incident_recovery(session, now=datetime.now(UTC) + timedelta(seconds=120))
+        assert recovered == [category["tool.failure"]]
+        await session.commit()
+
+        # The API serves each alert's stored recovery evidence (what strict check 7 compares).
+        for incident_id in category.values():
+            detail = (await api.get(f"/api/v1/incidents/{incident_id}", headers=AUTH["viewer"])).json()
+            for a in detail["alerts"]:
+                ev = a["recovery_evidence"]["event"]
+                assert ev["operation"] == a["failed_operation"] and ev["service"] == a["failed_service"], a
+                assert datetime.fromisoformat(ev["occurred_at"]) == datetime.fromisoformat(a["ends_at"])
+                if ev["type"] == "tool.succeeded":
+                    span = a["recovery_evidence"]["linked_span"]
+                    assert span["operation"] == a["failed_operation"] and span["trace_id"] == ev["trace_id"]

@@ -64,6 +64,13 @@ GT-F002, its tools, its port or its file.
 
 4.1 GT recovery rules (R10/R11/R12) keep closing an alert only on a 2xx/3xx server span of the alert's own
     operation and service (R9). One tool's success never closes another tool's alert.
+4.1a (2026-11-24, run 3) This holds at every level. A correlated (child) alert is never resolved with its
+    primary; it resolves only on a success of its own failed operation and service. A child with no
+    business recovery rule, or whose source names no operation, stays firing (fail closed).
+4.1b The lab driver's strict check 7 covers every alert raised during the run, primary and correlated, in
+    the main incident and in any other incident. Each alert is checked against its stored recovery event:
+    the same operation and service, a successful server span or a linked tool success, closed at the
+    event's time, after this run's apply.
 4.2 The GT-F001 recovery behaviour (route-scoped R10 recovery, `/health` never closes) is unchanged,
     with regression tests.
 

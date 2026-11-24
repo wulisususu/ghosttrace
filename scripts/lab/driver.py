@@ -360,6 +360,41 @@ def ai_prepare(r: Run) -> None:
 
 
 MCP_QUESTION = "What is the shipping status of order 1001?"
+POLICY_FILE = Path(__file__).resolve().parents[2] / "policies" / "tools.yaml"
+
+
+def agent_prompts(path: Path = POLICY_FILE) -> dict[str, str]:
+    """tool -> the owner-declared customer question (``ghosttrace.agent_prompt``) that exercises it end to end."""
+
+    import yaml  # read at first use: the pure checks are tested without the lab host
+
+    doc = yaml.safe_load(path.read_text()) or {}
+    out: dict[str, str] = {}
+    for entry in doc.get("essential_tools") or []:
+        prompt = (entry.get("ghosttrace") or {}).get("agent_prompt")
+        if entry.get("id") and isinstance(prompt, str) and prompt.strip():
+            out[str(entry["id"])] = prompt.strip()
+    return out
+
+
+def failed_tools_of(alerts: list[dict[str, Any]]) -> list[str]:
+    """Every tool named by the incident's alerts, at every level (primary and correlated), by first failure."""
+
+    seen: list[str] = []
+    for a in sorted(alerts, key=lambda x: str(x.get("starts_at"))):
+        op = str(a.get("failed_operation") or "")
+        if op.startswith("tool:") and op[5:] not in seen:
+            seen.append(op[5:])
+    return seen
+
+
+def agent_tool_chats(tools: list[str], prompts: dict[str, str], run: str) -> dict[str, Any]:
+    """After the apply, one real customer chat per failed tool, so the agent's own alerts for that tool can
+    close on its own linked success. A tool with no declared question is left unproven (its alerts stay open)."""
+
+    chats = [{"tool": t, **chat(prompts[t], f"mcp-{run}-tool-{i}")} for i, t in enumerate(tools) if t in prompts]
+    return {"chats": chats, "unproven": [{"tool": t, "reason": "no ghosttrace.agent_prompt declared"}
+                                         for t in tools if t not in prompts]}
 
 
 def mcp_prepare(r: Run) -> None:
@@ -467,6 +502,69 @@ def ts(value: Any) -> datetime | None:
     return datetime.fromisoformat(str(value).replace("Z", "+00:00")) if value else None
 
 
+TOOL_SUCCESS_TYPES = ("tool.succeeded", "tool.completed", "tool.recovered")
+
+
+def related_alerts(incident_id: str | None, since: datetime | None, until: datetime | None) -> list[dict[str, Any]]:
+    """Alerts of *other* incidents that started during this run (from the inject until the restore request)."""
+
+    if since is None:
+        raise Failed("the run records no inject time")
+    out: list[dict[str, Any]] = []
+    for item in call("GET", "/incidents?limit=100")["items"]:
+        if item["id"] == incident_id or (ts(item.get("last_seen")) or since) < since:
+            continue
+        for a in call("GET", f"/incidents/{item['id']}").get("alerts", []):
+            start = ts(a.get("starts_at"))
+            if start is not None and start >= since and (until is None or start < until):
+                out.append({**a, "incident": item["id"]})
+    return out
+
+
+def _ok_server_span(ev: dict[str, Any] | None) -> bool:
+    status = (ev or {}).get("http_status")
+    return bool(ev) and ev.get("type") == "span.ended" and ev.get("span_kind") == "server" \
+        and isinstance(status, int) and 200 <= status < 400
+
+
+def alert_recovery_problems(alert: dict[str, Any], requested: datetime | None) -> list[str]:
+    """Why one alert (primary or correlated, any level) was not closed by a success of its own failed operation
+    after this run's apply. Checked against the stored recovery event, not only the alert's annotations
+    (GT-F002 run 3: correlated get_order alerts closed with their track_shipping primary)."""
+
+    problems: list[str] = []
+    notes = alert.get("annotations") or {}
+    op, service = alert.get("failed_operation"), alert.get("failed_service")
+    starts, ends = ts(alert.get("starts_at")), ts(alert.get("ends_at"))
+    if alert.get("state") != "resolved" or ends is None:
+        return [f"state {alert.get('state')}"]
+    if not op or not service:
+        problems.append("names no failed operation")
+    if notes.get("resolved_with"):
+        problems.append(f"resolved with alert {notes['resolved_with']}, not by its own evidence")
+    if notes.get("recovery_operation") != op or notes.get("recovery_service") != service:
+        problems.append(f"recovery {notes.get('recovery_service')}/{notes.get('recovery_operation')} != {service}/{op}")
+    evidence = alert.get("recovery_evidence") or {}
+    ev, span = evidence.get("event"), evidence.get("linked_span")
+    if not ev:
+        return [*problems, "no stored recovery event"]
+    at = ts(ev.get("occurred_at"))
+    if at != ends:
+        problems.append(f"closed at {ends}, recovery event at {at}")
+    if at is None or starts is None or at <= starts:
+        problems.append("recovery event not after the alert started")
+    if requested is None or at is None or at < requested:
+        problems.append("recovery event before this run's apply")
+    if ev.get("service") != service or ev.get("operation") != op:
+        problems.append(f"recovery event is {ev.get('service')}/{ev.get('operation')}")
+    if ev.get("type") in TOOL_SUCCESS_TYPES:  # a caller's tool success needs the tool server's span in its trace
+        if not _ok_server_span(span) or span.get("operation") != op or span.get("trace_id") != ev.get("trace_id"):
+            problems.append("tool success without a linked 2xx/3xx server span of the same tool and trace")
+    elif not _ok_server_span(ev):
+        problems.append(f"recovery event {ev.get('type')} is not a 2xx/3xx server span")
+    return problems
+
+
 def strict_checks(facts: dict[str, Any], *, owner_probe_at: str | None, kind: str = "ai") -> dict[str, Any]:
     """The owner's strict closed-loop acceptance (2026-11-23), checked against the live API and this run's
     evidence. Every check records the values it compared; the verdict is STRICT_PASS only if all hold."""
@@ -509,16 +607,23 @@ def strict_checks(facts: dict[str, Any], *, owner_probe_at: str | None, kind: st
         check("api_readable", False, error=str(exc)[:300])
         return {"verdict": "STRICT_FAIL", "checks": checks}
 
+    restore_requested = next((ts(h["at"]) for h in experiment.get("history", []) if h["to"] == "restore_requested"), None)
+    try:  # alerts this run's fault raised in other incidents (run 3: the agent's R3 tool.failure incident)
+        others = related_alerts(incident_id, ts(inject.get("at")), restore_requested)
+    except Failed as exc:
+        check("api_readable", False, error=str(exc)[:300])
+        return {"verdict": "STRICT_FAIL", "checks": checks}
     history = {h["to"]: ts(h["at"]) for h in apply.get("history", [])}
     requested, recovered = history.get("requested"), history.get("business_recovered")
-    primary = [a for a in incident.get("alerts", []) if not a.get("correlated")]
-    ends = [ts(a.get("ends_at")) for a in primary]
+    alerts = incident.get("alerts", [])  # every level: primary and correlated (GT-F002 run 3)
+    primary = [a for a in alerts if not a.get("correlated")]
+    ends = [ts(a.get("ends_at")) for a in alerts]
     resolved_at = ts(incident.get("resolved_at"))
 
     check("2_alerts_fired_and_incident_open_until_apply",
           bool(primary) and requested is not None and all(e is not None and e >= requested for e in ends)
           and resolved_at is not None and resolved_at >= requested,
-          alerts=[(a["rule_id"], a["starts_at"], a.get("ends_at")) for a in primary],
+          alerts=[(a["rule_id"], a["starts_at"], a.get("ends_at"), bool(a.get("correlated"))) for a in alerts],
           apply_requested=str(requested), incident_resolved_at=str(resolved_at))
     diag = last("diagnosis")
     location = diag.get("location") or {}
@@ -545,7 +650,6 @@ def strict_checks(facts: dict[str, Any], *, owner_probe_at: str | None, kind: st
           apply_requested=str(requested), deadline=experiment.get("deadline"))
     stages = {st.get("stage"): st for st in ((apply.get("acceptance") or {}).get("report") or {}).get("stages", [])}
     runs = (stages.get("business_recovered") or {}).get("runs") or []
-    restore_requested = next((ts(h["at"]) for h in experiment.get("history", []) if h["to"] == "restore_requested"), None)
     owner_probe = ts(owner_probe_at)
     after = last("after_apply")
     applied_ok = apply.get("status") == "business_recovered" and (apply.get("acceptance") or {}).get("attested")
@@ -554,8 +658,14 @@ def strict_checks(facts: dict[str, Any], *, owner_probe_at: str | None, kind: st
         chat_at = ts(after_chat.get("chat_at") or after_chat.get("at"))
         detail = (stages.get("business_recovered") or {}).get("detail") or {}
         tool_verdicts = detail.get("tools")  # spec mcp-recovery-evidence: one verdict per failed tool
-        failed_tools = sorted({a["failed_operation"].split(":", 1)[1] for a in incident.get("alerts", [])
-                               if str(a.get("failed_operation") or "").startswith("tool:")})
+        failed_tools = sorted(failed_tools_of(alerts))
+        tool_chats = last("agent_tool_chats")
+        asked = {c.get("tool"): c for c in tool_chats.get("chats") or []}
+        chats_ok = (tool_chats.get("live_patch") is True and not tool_chats.get("unproven")
+                    and set(asked) == set(failed_tools)
+                    and all(c.get("status") == "succeeded" and c.get("failed_tools") == [] for c in asked.values())
+                    and ts(tool_chats.get("chat_at")) is not None and restore_requested is not None
+                    and ts(tool_chats.get("chat_at")) < restore_requested)
         if tool_verdicts is None:  # runs before the per-tool verdict: the reproduction's tool only
             replays_ok = bool(runs) and all(r.get("route") == failed_route and r.get("exit_code") == 0
                                             and not r.get("exception_type") for r in runs)
@@ -563,7 +673,9 @@ def strict_checks(facts: dict[str, Any], *, owner_probe_at: str | None, kind: st
             replays_ok = bool(tool_verdicts) and all(v.get("ok") for v in tool_verdicts)
         check("6_mcp_tool_and_agent_task_succeed_after_fix",
               applied_ok and replays_ok and after_chat.get("status") == "succeeded" and after_chat.get("live_patch")
-              and chat_at is not None and restore_requested is not None and chat_at < restore_requested,
+              and chat_at is not None and restore_requested is not None and chat_at < restore_requested and chats_ok,
+              agent_tool_chats=[(t, c.get("status"), c.get("failed_tools")) for t, c in asked.items()],
+              agent_tool_unproven=tool_chats.get("unproven", "no agent_tool_chats step"),
               apply_status=apply.get("status"), attested=(apply.get("acceptance") or {}).get("attested"),
               failed_tools=failed_tools, tool_verdicts=tool_verdicts, unproven=detail.get("unproven"),
               runner_replays=[(r.get("route"), r.get("exit_code"), r.get("exception_type")) for r in runs],
@@ -578,16 +690,23 @@ def strict_checks(facts: dict[str, Any], *, owner_probe_at: str | None, kind: st
               runner_replays=[(r.get("route"), r.get("http_status")) for r in runs],
               driver_probe=(after.get("order") or {}).get("status"), driver_probe_at=owner_probe_at,
               restore_requested=str(restore_requested))
-    notes = [(a.get("annotations") or {}) for a in primary]
-    routes = [n.get("recovery_operation") if mcp else n.get("recovery_route") for n in notes]
-    # GT-F002: each alert must be closed by a success of *its own* failed tool (run 1: get_order never was).
-    expected = [a.get("failed_operation") for a in primary] if mcp else failed_route
-    # Closed by this run's fix: the failed route (MCP: tool), after this run's apply was requested (run 7's alerts were
-    # later closed by run 8's patched container — a real recovery of the service, but not run 7's closed loop).
+    # Every alert, at every level, must be closed by a success of *its own* failed operation (run 1: get_order never
+    # was; run 3: correlated get_order alerts closed with their track_shipping primary), proven by the stored
+    # recovery event, after this run's apply was requested (run 7's alerts were later closed by run 8's patched
+    # container — a real recovery of the service, but not run 7's closed loop). GT-F001: the failed route itself.
+    run_alerts = [*alerts, *others]
+    problems = {a.get("id"): alert_recovery_problems(a, requested) for a in run_alerts}
+    if not mcp:
+        for a in run_alerts:
+            if a.get("failed_operation") != f"route:{failed_route}":
+                problems[a.get("id")].append(f"failed operation {a.get('failed_operation')} is not route:{failed_route}")
     check("7_alerts_closed_by_business_route_not_health",
-          bool(routes) and (routes == expected and all(expected) if mcp else all(r == expected for r in routes))
-          and requested is not None and all(e is not None and e >= requested for e in ends),
-          recovery=routes, expected=expected, alert_ends=[str(e) for e in ends], apply_requested=str(requested),
+          bool(primary) and not any(problems.values()),
+          alerts=[{"incident": a.get("incident", incident_id), "rule": a.get("rule_id"),
+                   "correlated": bool(a.get("correlated")), "failed": a.get("failed_operation"),
+                   "service": a.get("failed_service"), "recovery": (a.get("annotations") or {}).get("recovery_operation"),
+                   "ends_at": a.get("ends_at"), "problems": problems[a.get("id")]} for a in run_alerts],
+          apply_requested=str(requested),
           recovered_by_other_instance=[(a.get("annotations") or {}).get("recovery_resource_id") != a.get("resource_id")
                                        for a in primary])
     window = (resolved_at - max(e for e in ends if e)).total_seconds() if resolved_at and ends and all(ends) else None
@@ -693,14 +812,16 @@ def finish(r: Run) -> None:
                                           "order": probe()})
     if r.kind == "mcp":  # before any restore: a restored lab has the right port and would answer regardless of the patch
         live_check(r, "after_chat", lambda: chat(MCP_QUESTION, f"mcp-{r.run}-after"))
+        tools = failed_tools_of(call("GET", f"/incidents/{previous['incident']}").get("alerts", []))
+        live_check(r, "agent_tool_chats", lambda: agent_tool_chats(tools, agent_prompts(), r.run))
     resolved = None
     if a["status"] == "business_recovered":
         resolved = bounded_wait(r, "incident resolved", lambda: call("GET", f"/incidents/{previous['incident']}"),
                                 lambda i: i.get("workflow_status") == "resolved", 600, 10)
         inc = resolved or call("GET", f"/incidents/{previous['incident']}")
         r.step("incident", workflow=inc.get("workflow_status"), state=inc.get("state"), resolved_at=inc.get("resolved_at"),
-               firing=[(x.get("rule_id"), x.get("failed_operation")) for x in inc.get("alerts", [])
-                       if x.get("state") == "firing" and not x.get("correlated")])
+               firing=[(x.get("rule_id"), x.get("failed_service"), x.get("failed_operation"), bool(x.get("correlated")))
+                       for x in inc.get("alerts", []) if x.get("state") == "firing"])
     e = experiment_state(r.facts["experiment"])
     e = restore(r, r.facts["experiment"]) if e.get("status") in ("running",) else e
     if e.get("status") == "restored" and not any(s["step"] == "restore" for s in r.facts["steps"]):
