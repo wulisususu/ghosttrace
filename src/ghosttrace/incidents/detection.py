@@ -356,6 +356,8 @@ async def sweep_incident_recovery(session: AsyncSession, *, now: datetime | None
         elif incident.workflow_status == "detected":
             await workflow.transition(session, incident, "resolved", actor_id="ghosttrace:recovery",
                                       reason="recovered on its own (transient); alerts resolved and stable, sources fresh")
+        elif incident.workflow_status == "investigating":
+            await _resolve_investigation(session, incident)
     # The gate can pass before the apply job reports back: the business-success spans come from the
     # acceptance replays on the already-deployed patch, and the runner completes the job afterwards.
     # Such an incident is no longer open, so close its workflow once the patch is applied_to_lab.
@@ -370,7 +372,42 @@ async def sweep_incident_recovery(session: AsyncSession, *, now: datetime | None
                                              "approved patch reached business_recovered in the lab",
                                       basis={"patch_id": str(applied[0])})
             recovered.append(incident.id)
+    # Resolved by the gate while the workflow is investigating (GT-F002 run 4: a reopened incident recovered and its
+    # workflow stayed "investigating"). Includes incidents the gate resolved before this sync existed.
+    stuck = (await session.execute(select(Incident).where(Incident.state == "resolved",
+                                                          Incident.workflow_status == "investigating"))).scalars()
+    for incident in stuck:
+        if await _resolve_investigation(session, incident):
+            recovered.append(incident.id)
     return recovered
+
+
+async def _resolve_investigation(session: AsyncSession, incident: Incident) -> bool:
+    """Close the workflow of an incident the recovery gate resolved while it was being investigated: reopened (same
+    fingerprint fired again) or under diagnosis, recovered before any reproduction or patch.
+
+    Only when the investigation began *before* the recovery. An investigation started on an incident that had
+    already recovered (resolved -> investigating by an operator or a diagnosis) is left alone.
+    """
+
+    from ghosttrace.db.models import IncidentTransition
+
+    await session.refresh(incident)  # the workflow may have moved in another session since it was loaded
+    if incident.state != "resolved" or incident.resolved_at is None or incident.workflow_status != "investigating":
+        return False
+    entered = (await session.execute(select(IncidentTransition).where(IncidentTransition.incident_id == incident.id)
+                                     .order_by(IncidentTransition.created_at.desc()).limit(1))).scalar_one_or_none()
+    if entered is None or entered.to_status != "investigating" or entered.created_at > incident.resolved_at:
+        return False
+    reopened = entered.from_status == "resolved"
+    await workflow.transition(
+        session, incident, "resolved", actor_id="ghosttrace:recovery",
+        reason=("recovered after it was reopened, before any reproduction or patch" if reopened else
+                "recovered while under investigation, before any reproduction or patch")
+        + "; alerts resolved and stable, sources fresh",
+        basis={"resolved_at": incident.resolved_at.isoformat(), "investigating_since": entered.created_at.isoformat(),
+               "reopened": reopened})
+    return True
 
 
 async def incident_post_processor(session: AsyncSession, project: Project, fresh: list[Event]) -> None:
