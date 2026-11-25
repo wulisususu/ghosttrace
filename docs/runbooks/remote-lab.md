@@ -36,6 +36,17 @@ make health    # /health/live 与 /health/ready 均为 200
 验收：控制台可登录；*Settings & Audit* 中审计链校验通过；*Runner Status* 为空（尚无 Runner）。
 远程访问必须经 HTTPS 反向代理并保持鉴权；API 端口只绑定 `127.0.0.1`。
 
+**单机部署（控制面与 Lab 同在一台 VM，见 `docs/plan/remote-lab-pending.md`）：** 靶场容器（rootless Docker）通过宿主机内网地址把遥测发到控制面，
+因此该主机另有 `/etc/ghosttrace/compose.override.yaml`，为 api 额外发布 `<宿主机内网 IP>:8080`。在这台主机上**不要用 `make up`**，而是：
+
+```bash
+docker compose --env-file .env -f deploy/compose.yaml -f /etc/ghosttrace/compose.override.yaml up -d --build api worker
+ss -ltnp | grep 8080     # 必须同时看到 127.0.0.1:8080 与 <内网 IP>:8080
+```
+
+2026-11-22 用 `make up` 重部署后漏掉了这个 override：api 只绑定 `127.0.0.1`，靶场遥测全部被拒，两次 RCA 试验（`rca-v4-1/2`）因收不到事故而 FAIL；
+加回 override 后恢复。部署后应从一个靶场容器访问 `http://<内网 IP>:8080/health/live` 确认连通。
+
 ## 3. Lab 主机准备（RL-01）
 
 1. 专用 Linux 主机（cgroup v2），创建用户：`useradd --system --create-home --home-dir /var/lib/ghosttrace-runner ghosttrace-runner`。

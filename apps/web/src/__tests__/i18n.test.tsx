@@ -102,3 +102,18 @@ describe("language switch", () => {
     expect(screen.getByText("API 令牌")).toBeInTheDocument();
   });
 });
+
+describe("patch diagnosis basis label", () => {
+  it("names the validated LLM hypothesis and its frame role, or the rules", async () => {
+    const { basisLabel } = await import("../pages/Repair");
+    const { translate } = await import("../i18n");
+    const en = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) => translate("en", key, vars);
+    const zh = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) => translate("zh", key, vars);
+    expect(basisLabel({ source: "llm", hypothesis_id: "llm_001", frame_role: "raising frame" }, en))
+      .toBe("LLM diagnosis llm_001 · validated, raising frame");
+    expect(basisLabel({ source: "llm", hypothesis_id: "llm_002", frame_role: "direct caller" }, en))
+      .toContain("direct caller of the raising frame");
+    expect(basisLabel({ source: "rules", hypothesis_id: "hyp_r10" }, zh)).toBe("规则诊断 hyp_r10");
+    expect(basisLabel(undefined, en)).toBe("not recorded");
+  });
+});

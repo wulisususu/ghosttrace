@@ -10,9 +10,11 @@ library only; tokens are read from /opt/ghosttrace/.env at run time and never pr
     python3 scripts/lab/driver.py gt-f003 --run 1        # inject → 503 traffic → R12 → restore → 200
     python3 scripts/lab/driver.py gt-f002 --run 1        # inject → agent tool refused → R11 → restore → tool ok
     python3 scripts/lab/driver.py ai-prepare --run 1     # GT-F001 → LLM diagnosis → LLM patch → verified; STOPS
+    python3 scripts/lab/driver.py mcp-prepare --run 1    # GT-F002 → R11 → MCP replay → LLM config patch → verified; STOPS
     python3 scripts/lab/driver.py drill-prepare --run 1  # GT-F001 → health drill patch → verified; STOPS
     python3 scripts/lab/driver.py finish --run 1         # after the OWNER approved and applied in the console
     python3 scripts/lab/driver.py rca-trial --run 1 [--label rca-probe]  # GT-F001 → LLM RCA → restore (usage only)
+    python3 scripts/lab/driver.py rca-trial --run 1 --label rca-v4       # same, FAIL if any other location is accepted
 
 ``ai-prepare`` and ``drill-prepare`` stop at ``awaiting_approval``: approval and apply-to-lab are
 human decisions taken in the console (approver role). This script has no approve command.
@@ -22,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import secrets
 import subprocess
 import sys
 import time
@@ -55,6 +58,9 @@ class Failed(RuntimeError):
 class Run:
     def __init__(self, kind: str, run: str) -> None:
         self.kind, self.run = kind, run
+        # Idempotency keys must be unique per execution: a re-used run number (e.g. a second rehearsal #1)
+        # with the old key would replay or refuse the earlier request (found on 2026-11-22).
+        self.nonce = secrets.token_hex(3)
         self.path = STATE / f"{kind}-{run}.json"
         self.facts: dict[str, Any] = {"kind": kind, "run": run, "started_at": now(), "steps": []}
 
@@ -148,12 +154,13 @@ def experiments() -> list[dict[str, Any]]:
     return list(data.get("items", data) if isinstance(data, dict) else data)
 
 
-def inject(r: Run, scenario: str) -> dict[str, Any]:
+def inject(r: Run, scenario: str, ttl: int | None = None) -> dict[str, Any]:
     live = [e for e in experiments() if e["status"] not in ("restored", "failed", "cancelled")]
     if live:
         raise Failed(f"a live experiment exists ({live[0]['id']} {live[0]['scenario_id']} {live[0]['status']}); "
                      "restore it first")
-    out = call("POST", "/lab/experiments", body={"scenario_id": scenario}, key=f"drv-{r.kind}-{r.run}-inject")
+    body: dict[str, Any] = {"scenario_id": scenario, **({"ttl_seconds": ttl} if ttl else {})}
+    out = call("POST", "/lab/experiments", body=body, key=f"drv-{r.kind}-{r.run}-{r.nonce}-inject")
     e = wait("injection", lambda: call("GET", f"/lab/experiments/{out['resource_id']}"),
              lambda e: e["status"] in ("running", "failed", "needs_attention", "restore_failed", "restored"), 900)
     r.step("inject", experiment=e["id"], status=e["status"], mode=e["execution_mode"],
@@ -189,7 +196,7 @@ def incident_for(r: Run, category: str, since: str) -> dict[str, Any]:
 
 def diagnose(r: Run, incident_id: str, *, use_llm: bool) -> dict[str, Any]:
     d = call("POST", f"/incidents/{incident_id}/diagnoses", body={"use_llm": use_llm, "force": True},
-             key=f"drv-{r.kind}-{r.run}-diag")
+             key=f"drv-{r.kind}-{r.run}-{r.nonce}-diag")
     job = wait("diagnosis job", lambda: call("GET", f"/jobs/{d['job_id']}"),
                lambda j: j["status"] in ("succeeded", "failed", "dead"), 600)
     if job["status"] != "succeeded":
@@ -255,18 +262,24 @@ def gt_f001_to_reproduction(r: Run, *, use_llm: bool) -> tuple[dict[str, Any], d
     r.step("fault_probes", probes=[probe() for _ in range(3)])
     inc = incident_for(r, "application.code_exception", started)
     diag = diagnose(r, inc["id"], use_llm=use_llm)
-    rep = call("POST", f"/incidents/{inc['id']}/reproductions", body={}, key=f"drv-{r.kind}-{r.run}-repro")
-    rep = wait("reproduction", lambda: call("GET", f"/reproductions/{rep['resource_id']}"),
-               lambda x: x["status"] in ("completed", "failed"), 1200, 10)
-    r.step("reproduction", id=rep["id"], result=rep["result"], mode=rep["execution_mode"],
-           source_commit=rep["source_commit"], runs=[(x.get("http_status"), x.get("exception_type")) for x in rep["runs"]])
-    if rep["result"] != "reproduced" or rep["execution_mode"] != "real":
-        raise Failed(f"reproduction {rep['result']}/{rep['execution_mode']}")
+    reproduce(r, inc)
     return inc, diag
 
 
+def reproduce(r: Run, inc: dict[str, Any]) -> dict[str, Any]:
+    rep = call("POST", f"/incidents/{inc['id']}/reproductions", body={}, key=f"drv-{r.kind}-{r.run}-{r.nonce}-repro")
+    rep = wait("reproduction", lambda: call("GET", f"/reproductions/{rep['resource_id']}"),
+               lambda x: x["status"] in ("completed", "failed"), 1200, 10)
+    r.step("reproduction", id=rep["id"], result=rep["result"], mode=rep["execution_mode"],
+           source_commit=rep["source_commit"], input=(rep.get("manifest") or {}).get("input"),
+           runs=[(x.get("route"), x.get("http_status"), x.get("exception_type")) for x in rep["runs"]])
+    if rep["result"] != "reproduced" or rep["execution_mode"] != "real":
+        raise Failed(f"reproduction {rep['result']}/{rep['execution_mode']}")
+    return dict(rep)
+
+
 def verify(r: Run, patch: dict[str, Any]) -> dict[str, Any]:
-    v = call("POST", f"/patches/{patch['id']}/verifications", key=f"drv-{r.kind}-{r.run}-verify-v{patch['version']}")
+    v = call("POST", f"/patches/{patch['id']}/verifications", key=f"drv-{r.kind}-{r.run}-{r.nonce}-verify-v{patch['version']}")
     ver = wait("verification", lambda: call("GET", f"/verifications/{v['resource_id']}"),
                lambda x: x["status"] == "completed", 2400, 15)
     r.step("verification", patch=patch["id"], version=patch["version"], id=ver["id"], result=ver["result"],
@@ -282,7 +295,7 @@ def show_patch(r: Run, patch: dict[str, Any]) -> None:
     r.step("patch", id=patch["id"], version=patch["version"], status=patch["status"], digest=patch["diff_digest"],
            generated_by=prov.get("generated_by"), model=prov.get("model"), prompt=patch.get("prompt_version"),
            files=patch["files"], risk=patch["risk_level"], violations=(patch.get("risk") or {}).get("violations"),
-           feedback=prov.get("verification_feedback"),
+           feedback=prov.get("verification_feedback"), basis=prov.get("diagnosis_basis"),
            attempts=[{k: a.get(k) for k in ("attempt", "accepted", "finish_reason", "errors")} for a in prov.get("attempts", [])],
            rationale=(patch.get("rationale") or "")[:400], diff=patch.get("diff_text"))
 
@@ -304,8 +317,35 @@ def awaiting(r: Run, inc: dict[str, Any], patch: dict[str, Any]) -> None:
 
 def ai_prepare(r: Run) -> None:
     inc, diag = gt_f001_to_reproduction(r, use_llm=True)
+    llm_patch_until_verified(r, inc, diag)
+
+
+MCP_QUESTION = "What is the shipping status of order 1001?"
+
+
+def mcp_prepare(r: Run) -> None:
+    """GT-F002 repair loop (mcp-config-repair spec, task 7): stops at awaiting_approval like ai-prepare."""
+
+    r.step("baseline_chat", **chat(MCP_QUESTION, f"mcp-{r.run}-base"))
+    started = now()
+    e = inject(r, "GT-F002", ttl=1800)  # config faults may run up to the code-fault TTL; approval needs the time
+    try:
+        r.step("fault_chats", chats=[chat(MCP_QUESTION, f"mcp-{r.run}-f{i}") for i in range(3)])
+        inc = incident_for(r, "dependency.connection_refused", started)
+        diag = diagnose(r, inc["id"], use_llm=True)
+        top = (diag.get("hypotheses") or [{}])[0]
+        if diag["category"] != "dependency.connection_refused" or not (top.get("code_location") or {}).get("authorized"):
+            raise Failed(f"expected R11 with an authorized config location, got {diag['category']} {top.get('code_location')}")
+        reproduce(r, inc)
+        llm_patch_until_verified(r, inc, diag)
+    except Failed:
+        restore(r, e["id"])  # never leave a failed run's fault live for the whole TTL
+        raise
+
+
+def llm_patch_until_verified(r: Run, inc: dict[str, Any], diag: dict[str, Any]) -> None:
     for n in range(1, MAX_PATCH_VERSIONS + 1):
-        g = call("POST", f"/diagnoses/{diag['id']}/patches", key=f"drv-{r.kind}-{r.run}-gen{n}")
+        g = call("POST", f"/diagnoses/{diag['id']}/patches", key=f"drv-{r.kind}-{r.run}-{r.nonce}-gen{n}")
         job = wait("patch generation", lambda g=g: call("GET", f"/jobs/{g['job_id']}"),
                    lambda j: j["status"] in ("succeeded", "failed", "dead"), 700)
         if job["status"] != "succeeded":
@@ -368,6 +408,11 @@ def rca_trial(r: Run) -> None:
                                 "file": (h.get("code_location") or {}).get("file"),
                                 "line": (h.get("code_location") or {}).get("line")} for h in llm_h])
         verdict = "PASS" if llm.get("status") == "ok" and GT_F001_FILE in accepted_at else "FAIL"
+        wrong = sorted({str(f) for f in accepted_at if f and f != GT_F001_FILE})
+        if r.kind == "rca-v4" and wrong:
+            # rca-causal-evidence spec: an accepted hypothesis anywhere but the failing frame is a wrong root cause.
+            r.step("wrong_root_cause_accepted", files=wrong)
+            verdict = "FAIL"
     finally:
         restored = restore(r, e["id"])
     r.facts["mode"] = "real"
@@ -385,7 +430,7 @@ def finish(r: Run) -> None:
     a = wait("apply saga", lambda: call("GET", f"/lab-applies/{applies[0]['id']}"),
              lambda x: x["status"] in ("business_recovered", "rolled_back", "aborted", "needs_attention", "simulated"),
              3600, 15)
-    approval = next((x for x in call("GET", f"/patches/{patch_id}/approvals") if x["id"] == a["approval_id"]), {})
+    approval: dict[str, Any] = next((x for x in call("GET", f"/patches/{patch_id}/approvals") if x["id"] == a["approval_id"]), {})
     report = ((a.get("acceptance") or {}).get("report") or {})
     r.step("apply", id=a["id"], status=a["status"], history=[h["to"] for h in a["history"]],
            approved_by=approval.get("actor_id"), approved_at=approval.get("created_at"),
@@ -403,7 +448,9 @@ def finish(r: Run) -> None:
                    lambda i: i.get("workflow_status") == "resolved", 600, 15)
         r.step("incident", workflow=inc.get("workflow_status"))
     e = restore(r, previous["experiment"])
-    ok = (a["status"] == "business_recovered" and patch["status"] == "applied_to_lab") if r.kind == "ai" else (
+    if r.kind == "mcp":
+        r.step("after_chat", **chat(MCP_QUESTION, f"mcp-{r.run}-after"))
+    ok = (a["status"] == "business_recovered" and patch["status"] == "applied_to_lab") if r.kind in ("ai", "mcp") else (
         a["status"] == "rolled_back" and patch["status"] == "failed" and health.get("status") == 200
         and (patch.get("risk") or {}).get("lab_apply", {}).get("service_recovered") is True)
     r.finish("PASS" if ok and e["status"] == "restored" else "FAIL")
@@ -411,23 +458,25 @@ def finish(r: Run) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["gt-f003", "gt-f002", "ai-prepare", "drill-prepare", "finish", "rca-trial"])
+    parser.add_argument("action", choices=["gt-f003", "gt-f002", "ai-prepare", "mcp-prepare", "drill-prepare", "finish",
+                                           "rca-trial"])
     parser.add_argument("--run", required=True)
-    parser.add_argument("--label", choices=["rca-probe", "rca-llm", "rca-v3"], default="rca-llm", help="for rca-trial")
-    parser.add_argument("--kind", choices=["ai", "drill"], help="for finish")
+    parser.add_argument("--label", choices=["rca-probe", "rca-llm", "rca-v3", "rca-v4"], default="rca-llm", help="for rca-trial")
+    parser.add_argument("--kind", choices=["ai", "mcp", "drill"], help="for finish")
     parser.add_argument("--rehearsal", action="store_true", help="prepare actions: restore after awaiting_approval")
     args = parser.parse_args()
-    kind = {"ai-prepare": "ai", "drill-prepare": "drill", "finish": args.kind or "",
+    kind = {"ai-prepare": "ai", "mcp-prepare": "mcp", "drill-prepare": "drill", "finish": args.kind or "",
             "rca-trial": args.label}.get(args.action, args.action)
     if not kind:
-        parser.error("finish needs --kind ai|drill")
+        parser.error("finish needs --kind ai|mcp|drill")
     global REHEARSAL
     REHEARSAL = bool(args.rehearsal)
     if REHEARSAL:
         kind = f"rehearsal-{kind}"
     r = Run(kind, args.run)
     try:
-        {"gt-f003": gt_f003, "gt-f002": gt_f002, "ai-prepare": ai_prepare, "drill-prepare": drill_prepare,
+        {"gt-f003": gt_f003, "gt-f002": gt_f002, "ai-prepare": ai_prepare, "mcp-prepare": mcp_prepare,
+         "drill-prepare": drill_prepare,
          "finish": finish, "rca-trial": rca_trial}[args.action](r)
     except Failed as exc:
         r.finish("FAIL", error=str(exc))

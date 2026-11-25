@@ -181,3 +181,47 @@ def test_patched_replay_failing_differently_is_not_a_fix() -> None:
         assert outcome == "FAILED", broken
         assert facts["after_replays_failing_differently"] == 3 and any("different failure" in r for r in reasons)
     assert verdict(result(runs=with_after(http_status=200)), EXP)[0] == "PASSED"
+
+
+# ------------------------------------------------------------------ MCP tool-call replays (mcp-config-repair)
+TOOL_SIG = FailureSignature(route="mcp:track_shipping", exception_type="connection_refused")
+TOOL_EXP = VerificationExpectation(signature=TOOL_SIG, runs=3, baseline_sha=SHA, lock_digest=LOCK, tests=TESTS)
+
+
+def tool_runs(after: list[dict]) -> list[RunOutcome]:  # type: ignore[type-arg]
+    before = [RunOutcome(run_index=i, route="mcp:track_shipping", exception_type="connection_refused", exit_code=2,
+                         duration_ms=1) for i in range(3)]
+    return before + [RunOutcome(run_index=100 + i, duration_ms=1, **a) for i, a in enumerate(after)]
+
+
+OK = {"route": "mcp:track_shipping", "exception_type": None, "exit_code": 0}
+
+
+def test_a_successful_tool_call_replay_has_no_http_status_and_passes() -> None:
+    """The shape seen on the lab host 2026-11-22: the fixed config made all 3 tool calls succeed,
+    but the HTTP-only rule scored them as 'still error with a different failure'."""
+
+    outcome, reasons, facts = verdict(result(runs=tool_runs([OK, OK, OK])), TOOL_EXP)
+    assert (outcome, reasons) == ("PASSED", []) and facts["after_replays_failing_differently"] == 0
+
+
+def test_tool_call_replays_that_fail_another_way_are_never_a_fix() -> None:
+    for bad in ({**OK, "exception_type": "tool_error", "exit_code": 2},   # a different tool error
+                {**OK, "exit_code": None},                               # no exit code: fail closed
+                {**OK, "exit_code": 1},                                  # the probe failed
+                {**OK, "route": "mcp:get_order"}):                       # another tool answered
+        outcome, reasons, _ = verdict(result(runs=tool_runs([OK, OK, bad])), TOOL_EXP)
+        assert outcome == "FAILED", bad
+        assert any("different failure" in r for r in reasons)
+
+
+def test_tool_call_still_refused_after_the_patch_is_not_passed() -> None:
+    refused = {"route": "mcp:track_shipping", "exception_type": "connection_refused", "exit_code": 2}
+    assert verdict(result(runs=tool_runs([refused] * 3)), TOOL_EXP)[0] == "FAILED"
+    assert verdict(result(runs=tool_runs([OK, OK, refused])), TOOL_EXP)[0] == "FLAKY"
+
+
+def test_http_replays_without_an_answer_still_fail() -> None:
+    no_answer = runs(3, 0)
+    no_answer[-1] = RunOutcome(run_index=102, http_status=None, duration_ms=1)
+    assert verdict(result(runs=no_answer), EXP)[0] == "FAILED"

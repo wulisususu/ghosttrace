@@ -9,6 +9,11 @@ request:
   method: GET
   path: /orders/1001/shipping
   identity_ref: seed:demo-ada
+  # The failing step is an MCP tool call; telemetry redacts tool arguments, so the trusted catalogue
+  # declares them (the customer identity comes from the target's repro_identity).
+  tool_call:
+    name: track_shipping
+    arguments: {order_id: 1001}
 tests:
   failure_test: faults/GT-F002/failure_test.py
   verification_test: faults/GT-F002/verification_test.py

@@ -29,6 +29,7 @@ from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis import service a
 from ghosttrace._vendor.layertrace.apps.control_plane.diagnosis.context import build_context
 from ghosttrace.audit import chain
 from ghosttrace.db.models import Diagnosis, Event, Evidence, Incident, Target
+from ghosttrace.diagnosis.config_location import locate_declaration
 from ghosttrace.incidents import workflow
 from ghosttrace.incidents.detection import RULE_CATEGORY
 from ghosttrace.security.source_scope import resolve_authorized_file, runtime_path_candidates
@@ -155,6 +156,13 @@ class RulesDiagnosisEngine:
                     location = mapped  # deepest frame inside the target's allowed paths
                     break
             location = location or map_code_location(detail.get("code_location"), target)
+            missing = [m for m in cand.get("missing", []) if m]
+            if location is None and cand["rule_id"] in CONFIG_RULES and detail.get("target_addresses"):
+                # Requirement 1 of mcp-config-repair: the authorized line that declares the refused address.
+                location = locate_declaration(target, list(detail["target_addresses"]))
+                if location is None:
+                    missing.append("configuration declaring " + ", ".join(map(str, detail["target_addresses"]))
+                                   + " in the target's authorized files")
             supporting = [e for e in cand.get("supporting", []) if uuid.UUID(e) in persisted]
             contradicting = [e for e in cand.get("contradicting", []) if uuid.UUID(e) in persisted]
             hypotheses.append({
@@ -166,7 +174,7 @@ class RulesDiagnosisEngine:
                 "code_location": location,
                 "supporting_evidence_ids": supporting,
                 "contradicting_evidence_ids": contradicting,
-                "missing_evidence": [m for m in cand.get("missing", []) if m],
+                "missing_evidence": missing,
                 "recommended_next_action": NEXT_ACTION.get(cand["rule_id"], "investigate"),
                 "verification": cand.get("verification", []),
                 "source": "rules",
