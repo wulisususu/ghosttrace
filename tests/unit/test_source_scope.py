@@ -104,10 +104,12 @@ def test_rca_snippet_never_reads_out_of_scope_file(code_root: Path) -> None:
 
 
 def test_llm_hypothesis_outside_scope_is_rejected(code_root: Path) -> None:
-    from ghosttrace.rca.context import RCAContext
+    from ghosttrace.rca.context import FailureFrame, RCAContext
     from ghosttrace.rca.validator import LLMHypothesis, validate
 
-    ctx = RCAContext(incident_id="i", allowed_paths=list(SCOPE), evidence_ids={"e1"}, window=("a", "b"), text="")
+    ctx = RCAContext(incident_id="i", allowed_paths=list(SCOPE), evidence_ids={"e1"}, window=("a", "b"), text="",
+                     failure_evidence_ids={"e1"},
+                     failure_frames=[FailureFrame(file="src/service/repo.py", line=1, function="view", evidence_id="e1")])
     target = _target(code_root)
 
     def hyp(file: str) -> LLMHypothesis:

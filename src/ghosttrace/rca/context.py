@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ghosttrace.config import get_settings
 from ghosttrace.db.models import Diagnosis, Event, Evidence, Incident, Target
 from ghosttrace.ingestion.redact import scrub_text
-from ghosttrace.security.source_scope import resolve_authorized_file
+from ghosttrace.security.source_scope import resolve_authorized_file, runtime_path_candidates
 
 SNIPPET_RADIUS = 20
 COMPACT_SNIPPET_RADIUS = 10
@@ -30,6 +30,28 @@ MAX_MESSAGE_CHARS = 4000  # one untrusted exception message (whole sections are 
 MAX_SECTION_CHARS = 1500
 UNTRUSTED_OPEN = "<<<UNTRUSTED_DATA"
 UNTRUSTED_CLOSE = "UNTRUSTED_DATA>>>"
+# Event types that record the observed failure itself (as opposed to peripheral context). A root-cause
+# hypothesis must cite at least one of these when the incident has any (causal-evidence spec R4).
+FAILURE_EVENT_TYPES = frozenset({
+    "http.request.failed", "http.unavailable", "exception.recorded", "tool.failed", "task.failed", "model.failed",
+    "container.exit", "container.oom", "container.cgroup_oom", "kernel.oom_kill", "dependency.connection_refused",
+    "security.tool_blocked", "agent.tool_loop",
+})
+
+
+@dataclass(frozen=True)
+class FailureFrame:
+    """One frame of a recorded failing stack, mapped to an authorized repository file.
+
+    ``depth`` counts application frames up from where the failure was raised: 0 is the raising frame,
+    1 its direct application caller, 2+ outer frames (middleware, dispatchers) that only pass the call on.
+    """
+
+    file: str
+    line: int | None
+    function: str | None
+    evidence_id: str
+    depth: int = 0
 
 
 @dataclass
@@ -41,6 +63,43 @@ class RCAContext:
     text: str
     snippet_files: list[str] = field(default_factory=list)
     truncated: bool = False
+    failure_evidence_ids: set[str] = field(default_factory=set)
+    failure_frames: list[FailureFrame] = field(default_factory=list)
+
+
+def map_failure_frames(target: Target | None, events: list[Event]) -> list[FailureFrame]:
+    """Every application frame of the cited exceptions, as repository paths (library frames dropped),
+    each with its depth above the raising frame.
+
+    Runtime paths (``/app/src/x.py``) use the same scope rule as the diagnosis engine; a frame counts
+    only if it resolves to an existing authorized file.
+    """
+
+    if target is None:
+        return []
+    scope = list(target.allowed_paths)
+    frames: list[FailureFrame] = []
+    for event in events:
+        if event.type != "exception.recorded":
+            continue
+        mapped: list[FailureFrame] = []
+        for raw in (event.payload or {}).get("stack_frames") or []:
+            if not isinstance(raw, dict) or not str(raw.get("file", "")).endswith(".py"):
+                continue
+            path = str(raw["file"])
+            candidates = list(runtime_path_candidates(path, scope)) if path.startswith("/") else [path]
+            rel = next((c for c in candidates if resolve_authorized_file(target.code_ref, c, scope) is not None), None)
+            if rel is None:
+                continue
+            raw_line = raw.get("line")
+            line = raw_line if isinstance(raw_line, int) else int(str(raw_line)) if str(raw_line).isdigit() else None
+            mapped.append(FailureFrame(file=rel, line=line,
+                                       function=str(raw["function"]) if raw.get("function") else None,
+                                       evidence_id=str(event.id)))
+        # Stack frames are recorded outermost first (Python traceback order): the last one raised.
+        frames += [FailureFrame(f.file, f.line, f.function, f.evidence_id, depth=len(mapped) - 1 - i)
+                   for i, f in enumerate(mapped)]
+    return frames
 
 
 def _untrusted(label: str, value: str) -> str:
@@ -111,11 +170,14 @@ async def build_rca_context(session: AsyncSession, incident: Incident, diagnosis
                                  _untrusted(f"source:{loc['file']}", snippet)]
     text, truncated, snippet_kept = assemble_sections(header, candidates, evidence_groups, snippet_group,
                                                       limit=settings.model_max_context_chars)
+    cited_events = [events[ev.id] for ev in evidence if ev.id in events]
     return RCAContext(
         incident_id=str(incident.id), allowed_paths=list(target.allowed_paths) if target else [],
         evidence_ids={str(e.id) for e in evidence},
         window=(diagnosis.window_start.isoformat(), diagnosis.window_end.isoformat()),
         text=text, snippet_files=[snippet_file] if snippet_file and snippet_kept else [], truncated=truncated,
+        failure_evidence_ids={str(e.id) for e in cited_events if e.type in FAILURE_EVENT_TYPES},
+        failure_frames=map_failure_frames(target, cited_events),
     )
 
 

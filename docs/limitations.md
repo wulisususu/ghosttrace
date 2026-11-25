@@ -86,11 +86,16 @@ this section summarises the gaps (state of 2026-11-12).
   itself has only unit-test evidence. This is one
   fault, one model and five trials; not a reliability figure. Not isolated:
   whether the prompt or the context change removed the token exhaustion.
-- Accepted is not correct: the validator checks evidence ids, allowed paths,
-  line existence and category consistency. In one trial it accepted an extra
-  hypothesis at the GT-F003 fault middleware (`lab_fault.py`), which is in
-  scope and in the stack but not the root cause; this happened in 3 of 10
-  trials. Rules stay authoritative.
+- Accepted is not correct: the validator checked evidence ids, allowed paths,
+  line existence and category consistency. In the 2026-11-20 trials it accepted
+  an extra hypothesis at the GT-F003 fault middleware (`lab_fault.py:56`,
+  `await self.app(...)`), which is in scope and on the stack but only passes the
+  call on; this happened in 3 of 10 trials. Branch `feat/rca-causal-evidence`
+  adds causal checks (spec `rca-causal-evidence`): the hypothesis must cite the
+  observed failure, and a Python location must be precise, self-consistent and
+  be the raising frame or its direct caller on the recorded stack. Unit and
+  integration tests cover the trial shapes; a lab re-run with the new validator
+  is NOT_RUN. Rules stay authoritative.
 - Model spend: the default profile has no unit price, so `llm_usage.cost_usd`
   is 0 and the daily USD budget never fires for it. Hard rolling-24 h caps on
   tokens (`MODEL_DAILY_TOKEN_BUDGET`) and requests

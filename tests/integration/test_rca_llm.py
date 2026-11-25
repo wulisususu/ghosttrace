@@ -434,3 +434,74 @@ async def test_endpoint_rejecting_reasoning_parameter_is_not_retried_without_it(
     assert len(bodies) == 1 and "thinking" in bodies[0]
     assert d["llm"]["status"] == "model_unavailable" and d["llm"]["reason"] == "http_rejected"
     assert_rules_only(d)
+
+
+async def test_only_the_hypothesis_on_the_failing_stack_is_accepted(api, session, lab_db, tmp_path, monkeypatch,
+                                                                     settings) -> None:
+    """Real-trial shape (2026-11-20): the frame location plus two plausible, in-scope, existing lines that the
+    failing request never executed. Only the frame location may be accepted; agreement is by place."""
+    from pathlib import Path
+
+    from ghosttrace.rca.validator import function_spans
+
+    inc, _reply, repo, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
+    repo_file = "src/support_target/order_api/repository.py"
+    other_file = "src/support_target/order_api/lab_fault.py"
+    spans = function_spans((Path(repo.path) / repo_file).read_text())
+    off_path_fn = next(s for s in spans if s[0] != "build_order_view")          # same file, another function
+    other_src = (Path(repo.path) / other_file).read_text()
+    # The real trial's line: the fault middleware's pass-through call (on the stack only if the middleware wraps
+    # the app; either way it must not be accepted as the root cause).
+    pass_through = next(n for n, text in enumerate(other_src.splitlines(), 1) if "await self.app(" in text)
+    other_fn = ("__call__", pass_through - 1, pass_through)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        prompt = json.loads(request.content)["messages"][1]["content"]
+        ids = re.findall(r'"evidence_id": "([0-9a-f-]{36})"', prompt)
+        line = int(re.search(r"lines around (\d+)", prompt).group(1))
+
+        def h(file: str, at: int, fn: str) -> dict:  # type: ignore[type-arg]
+            return {"summary": f"cause in {fn}", "category": "application.code_exception",
+                    "code_location": {"file": file, "line": at, "function": fn}, "supporting_evidence_ids": ids[:2],
+                    "contradicting_evidence_ids": [], "missing_evidence": [], "verification_method": "replay",
+                    "risk_level": "low", "recommended_action": "fix"}
+
+        return completion({"hypotheses": [h(repo_file, line, "build_order_view"),
+                                          h(other_file, other_fn[1] + 1, other_fn[0]),
+                                          h(repo_file, off_path_fn[1] + 1, off_path_fn[0])]})
+
+    with_model(settings, httpx.MockTransport(handler))
+    d = await run_diagnosis(api, inc)
+    llm_h = [h for h in d["hypotheses"] if h["source"] == "llm"]
+    assert [h["validation"]["accepted"] for h in llm_h] == [True, False, False]
+    for rejected in llm_h[1:]:
+        assert any("not on the failing call path" in r or "outer frame on the failing stack" in r
+                   for r in rejected["validation"]["reasons"]), rejected["validation"]["reasons"]
+    assert any("on the failing call path" in n for n in llm_h[0]["validation"]["notes"])
+    assert d["llm"]["agreement"] == "agrees_with_rules" and d["generated_by"] == "rules_and_llm"
+
+
+async def test_off_path_hypothesis_alone_does_not_count_as_agreement(api, session, lab_db, tmp_path, monkeypatch,
+                                                                      settings) -> None:
+    from pathlib import Path
+
+    from ghosttrace.rca.validator import function_spans
+
+    inc, _reply, repo, *_ = await gt_f001_incident(api, session, lab_db, tmp_path, monkeypatch, settings)
+    repo_file = "src/support_target/order_api/repository.py"
+    off = next(s for s in function_spans((Path(repo.path) / repo_file).read_text()) if s[0] != "build_order_view")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        prompt = json.loads(request.content)["messages"][1]["content"]
+        ids = re.findall(r'"evidence_id": "([0-9a-f-]{36})"', prompt)
+        return completion({"hypotheses": [{
+            "summary": "same file, another function", "category": "application.code_exception",
+            "code_location": {"file": repo_file, "line": off[1] + 1, "function": off[0]},
+            "supporting_evidence_ids": ids[:2], "contradicting_evidence_ids": [], "missing_evidence": [],
+            "verification_method": "replay", "risk_level": "low", "recommended_action": "fix"}]})
+
+    with_model(settings, httpx.MockTransport(handler))
+    d = await run_diagnosis(api, inc)
+    llm_h = [h for h in d["hypotheses"] if h["source"] == "llm"]
+    assert [h["validation"]["accepted"] for h in llm_h] == [False]
+    assert d["generated_by"] == "rules_only" and "agreement" not in (d["llm"] or {})
