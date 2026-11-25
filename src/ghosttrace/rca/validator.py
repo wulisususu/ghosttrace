@@ -18,7 +18,11 @@ from pydantic import BaseModel, Field, ValidationError
 
 from ghosttrace.db.models import Target
 from ghosttrace.rca.context import RCAContext
-from ghosttrace.security.source_scope import path_in_scope, resolve_authorized_file
+from ghosttrace.security.source_scope import (
+    path_in_scope,
+    resolve_authorized_file,
+    runtime_path_candidates,
+)
 
 CATEGORY_FAMILIES = {
     "application.code_exception": {"application", "code", "bug", "code_exception", "application.code_exception"},
@@ -57,16 +61,42 @@ class ValidationResult:
     hypothesis: LLMHypothesis
     accepted: bool
     reasons: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)  # non-rejecting facts, e.g. a mapped runtime path
+
+
+class InvalidJSON(ValueError):
+    """The model output holds no decodable JSON object."""
+
+
+class SchemaInvalid(ValueError):
+    """Decodable JSON that does not match ``LLMOutput``; carries field paths only, never values."""
+
+    def __init__(self, paths: list[str]) -> None:
+        self.paths = paths
+        super().__init__("model output does not match the hypothesis schema: " + ", ".join(paths))
+
+
+def _error_paths(exc: ValidationError, limit: int = 5) -> list[str]:
+    paths: list[str] = []
+    for error in exc.errors():
+        path = ".".join(str(part) for part in error.get("loc", ())) or "(root)"
+        if path[:80] not in paths:
+            paths.append(path[:80])
+    return paths[:limit]
 
 
 def parse_output(text: str) -> LLMOutput:
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end <= start:
-        raise ValueError("no JSON object in model output")
+        raise InvalidJSON("no JSON object in model output")
     try:
-        return LLMOutput.model_validate(json.loads(text[start:end + 1]))
-    except (json.JSONDecodeError, ValidationError) as exc:
-        raise ValueError(f"model output does not match the hypothesis schema: {type(exc).__name__}") from exc
+        data = json.loads(text[start:end + 1])
+    except json.JSONDecodeError as exc:
+        raise InvalidJSON("model output is not valid JSON") from exc
+    try:
+        return LLMOutput.model_validate(data)
+    except ValidationError as exc:
+        raise SchemaInvalid(_error_paths(exc)) from exc
 
 
 def _family(category: str) -> set[str]:
@@ -77,6 +107,7 @@ def _family(category: str) -> set[str]:
 def validate(hypothesis: LLMHypothesis, ctx: RCAContext, target: Target | None,
              rule_category: str | None) -> ValidationResult:
     reasons: list[str] = []
+    notes: list[str] = []
     cited = hypothesis.supporting_evidence_ids + hypothesis.contradicting_evidence_ids
     unknown = [e for e in cited if e not in ctx.evidence_ids]
     if unknown:
@@ -84,6 +115,14 @@ def validate(hypothesis: LLMHypothesis, ctx: RCAContext, target: Target | None,
     if not hypothesis.supporting_evidence_ids:
         reasons.append("no supporting evidence cited")
     loc = hypothesis.code_location
+    if loc.file and loc.file.startswith("/") and target is not None:
+        # A container path from a stack frame (e.g. /app/src/x.py): map it with the same deterministic
+        # rule the diagnosis engine uses for frames. The result must still be in scope and a real file.
+        mapped = next((rel for rel in runtime_path_candidates(loc.file, ctx.allowed_paths)
+                       if resolve_authorized_file(target.code_ref, rel, ctx.allowed_paths) is not None), None)
+        if mapped is not None:
+            notes.append(f"runtime path {loc.file[:200]} mapped to repository path {mapped}")
+            loc.file = mapped
     if loc.file:
         if target is None or not path_in_scope(loc.file, ctx.allowed_paths):
             reasons.append(f"code location {loc.file} is outside the target's allowed paths")
@@ -97,4 +136,4 @@ def validate(hypothesis: LLMHypothesis, ctx: RCAContext, target: Target | None,
         family = _family(hypothesis.category)
         if family and rule_category not in family:
             reasons.append(f"category '{hypothesis.category}' contradicts rule result '{rule_category}'")
-    return ValidationResult(hypothesis=hypothesis, accepted=not reasons, reasons=reasons)
+    return ValidationResult(hypothesis=hypothesis, accepted=not reasons, reasons=reasons, notes=notes)

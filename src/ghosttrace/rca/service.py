@@ -19,14 +19,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace.db.models import Diagnosis, Incident, Target
 from ghosttrace.diagnosis.engine import RulesDiagnosisEngine
-from ghosttrace.domain.ports import LLMMessage, LLMUnavailable
-from ghosttrace.rca.context import PROMPT_VERSION, SYSTEM_PROMPT, build_rca_context
+from ghosttrace.domain.ports import LLMMessage, LLMResult
+from ghosttrace.rca.context import PROMPT_VERSION, SYSTEM_PROMPT, RCAContext, build_rca_context
 from ghosttrace.rca.llm import llm_provider
-from ghosttrace.rca.validator import parse_output, validate
+from ghosttrace.rca.outcome import RCA_MAX_ATTEMPTS, RcaRun, run_attempts
+from ghosttrace.rca.validator import validate
 
 # Reasoning models (e.g. deepseek-flash) spend completion tokens before any visible output;
 # 1200 left the answer empty with finish_reason=length on the first real lab run.
 RCA_MAX_TOKENS = 4000
+REPAIR_NOTE = ("\n\nYOUR PREVIOUS ANSWER WAS REJECTED ({status}: {error}). "
+               "Reply with exactly one JSON object matching the schema and nothing else.")
 
 
 async def diagnose_with_optional_llm(
@@ -41,39 +44,71 @@ async def diagnose_with_optional_llm(
         return diagnosis, created
     provider = llm_provider()
     if not provider.available("rca"):
-        diagnosis.llm = {"status": "model_unavailable", "note": "rules-only diagnosis"}
+        diagnosis.llm = {"status": "model_unavailable", "reason": "no_profile", "note": "rules-only diagnosis"}
         return diagnosis, created
     await fuse_llm(session, incident, diagnosis, job_id=job_id)
     return diagnosis, created
 
 
+def _summary(run: RcaRun) -> dict[str, Any]:
+    """Totals over all attempts; keeps the pre-fix keys so existing readers keep working."""
+
+    attempts = run.attempts
+    reasoning = [a["reasoning_tokens"] for a in attempts if a["reasoning_tokens"] is not None]
+    meta: dict[str, Any] = {
+        "status": run.status, "prompt_version": PROMPT_VERSION,
+        "model": run.result.model if run.result else None, "profile": run.result.profile if run.result else None,
+        "max_attempts": RCA_MAX_ATTEMPTS, "attempts": attempts,
+        "prompt_tokens": sum(a["prompt_tokens"] for a in attempts),
+        "completion_tokens": sum(a["completion_tokens"] for a in attempts),
+        "reasoning_tokens": sum(reasoning) if reasoning else None,
+        "reasoning_present": any(a["reasoning_present"] for a in attempts),
+        "latency_ms": sum(a["latency_ms"] for a in attempts),
+        "cost_usd": round(sum(a["cost_usd"] for a in attempts), 6),
+        "finish_reason": attempts[-1]["finish_reason"] if attempts else None,
+    }
+    if run.reason:
+        meta["reason"] = run.reason
+    if run.status != "ok":
+        meta["error"] = run.error
+    return meta
+
+
 async def fuse_llm(session: AsyncSession, incident: Incident, diagnosis: Diagnosis, *, job_id: uuid.UUID | None) -> None:
-    ctx = await build_rca_context(session, incident, diagnosis)
-    target = await session.get(Target, incident.target_id) if incident.target_id else None
-    try:
-        result = await llm_provider().complete(
-            [LLMMessage("system", SYSTEM_PROMPT), LLMMessage("user", ctx.text)],
+    contexts: dict[str, RCAContext] = {"full": await build_rca_context(session, incident, diagnosis)}
+    variants: list[str] = []
+
+    async def call(attempt: int, previous: dict[str, Any] | None) -> LLMResult:
+        # Truncated / empty answers retry with less to read; malformed answers get a fixed repair note
+        # naming the error class and field paths only (the model's earlier output is never sent back).
+        variant = "compact" if previous is not None and previous["status"] in ("truncated", "empty_output") else "full"
+        if variant not in contexts:
+            contexts[variant] = await build_rca_context(session, incident, diagnosis, compact=True)
+        user = contexts[variant].text
+        if previous is not None and previous["status"] in ("invalid_json", "schema_invalid"):
+            user += REPAIR_NOTE.format(status=previous["status"], error=previous["error"] or "")
+        variants.append(variant)
+        return await llm_provider().complete(
+            [LLMMessage("system", SYSTEM_PROMPT), LLMMessage("user", user)],
             purpose="rca", max_tokens=RCA_MAX_TOKENS, response_format_json=True, job_id=job_id,
         )
-    except LLMUnavailable as exc:
-        diagnosis.llm = {"status": "model_unavailable", "error": str(exc)[:300], "prompt_version": PROMPT_VERSION}
+
+    run = await run_attempts(call, max_tokens=RCA_MAX_TOKENS)
+    for record, variant in zip(run.attempts, variants, strict=False):
+        record["context_variant"] = variant
+    meta = _summary(run)
+    profile = llm_provider().profile_for("rca")
+    meta["rca_reasoning"] = profile.rca_reasoning if profile else None
+    if run.status != "ok" or run.output is None:
+        diagnosis.llm = meta  # rules diagnosis stays the result
         return
-    meta: dict[str, Any] = {"status": "ok", "model": result.model, "profile": result.profile,
-                            "prompt_version": PROMPT_VERSION, "prompt_tokens": result.prompt_tokens,
-                            "completion_tokens": result.completion_tokens, "latency_ms": result.latency_ms,
-                            "cost_usd": round(result.cost_usd, 6), "context_truncated": ctx.truncated,
-                            "context_files": ctx.snippet_files, "finish_reason": result.raw_finish_reason}
-    try:
-        output = parse_output(result.text)
-    except ValueError as exc:
-        error = str(exc)
-        if result.raw_finish_reason == "length":
-            error += f" (output truncated at max_tokens={RCA_MAX_TOKENS})"
-        diagnosis.llm = {**meta, "status": "rejected_output", "error": error}
-        return
+    ctx = contexts[variants[-1]]
+    meta.update(context_truncated=ctx.truncated, context_files=ctx.snippet_files)
+    output = run.output
+    target = await session.get(Target, incident.target_id) if incident.target_id else None
     validations = [validate(h, ctx, target, diagnosis.category) for h in output.hypotheses]
-    meta["validation"] = [{"summary": v.hypothesis.summary[:200], "accepted": v.accepted, "reasons": v.reasons}
-                          for v in validations]
+    meta["validation"] = [{"summary": v.hypothesis.summary[:200], "accepted": v.accepted, "reasons": v.reasons,
+                           "notes": v.notes} for v in validations]
     accepted = [v for v in validations if v.accepted]
     rule_top = (diagnosis.hypotheses or [{}])[0].get("code_location") or {}
     hypotheses = list(diagnosis.hypotheses)
@@ -86,7 +121,7 @@ async def fuse_llm(session: AsyncSession, incident: Incident, diagnosis: Diagnos
             "contradicting_evidence_ids": h.contradicting_evidence_ids, "missing_evidence": h.missing_evidence,
             "recommended_next_action": h.recommended_action, "verification": [h.verification_method],
             "risk_level": h.risk_level, "source": "llm", "source_type": "llm_inference",
-            "validation": {"accepted": v.accepted, "reasons": v.reasons},
+            "validation": {"accepted": v.accepted, "reasons": v.reasons, "notes": v.notes},
         })
     diagnosis.hypotheses = hypotheses
     if accepted:
