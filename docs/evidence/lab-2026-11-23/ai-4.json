@@ -1,0 +1,371 @@
+{
+ "kind": "ai",
+ "run": "4",
+ "started_at": "2026-11-23T01:33:14.764957+00:00",
+ "steps": [
+  {
+   "step": "inject",
+   "at": "2026-11-23T01:33:19.826119+00:00",
+   "experiment": "ffafcc0c-fc75-4283-81d8-2591d102876b",
+   "status": "running",
+   "mode": "real",
+   "attested": true,
+   "faulty_commit": "4eb65f20e30d33b8091f394c3df5b99c1448d4db",
+   "checks": [
+    {
+     "ok": true,
+     "name": "deployed",
+     "detail": {
+      "error": null,
+      "commit": "4eb65f20e30d33b8091f394c3df5b99c1448d4db",
+      "running": true,
+      "image_id": "sha256:23b15e73b11c72c31a52b34a48feac02ff33cf11a8830c90044bc08e855f6267",
+      "container_id": "25a31f1762232523c1783c560951141c2aa02009967f8180cc0d5a0e9b6da707",
+      "built_image_id": "sha256:23b15e73b11c72c31a52b34a48feac02ff33cf11a8830c90044bc08e855f6267"
+     }
+    }
+   ],
+   "failure": null
+  },
+  {
+   "step": "fault_probes",
+   "at": "2026-11-23T01:33:22.396595+00:00",
+   "probes": [
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    },
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    },
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    }
+   ]
+  },
+  {
+   "step": "incident",
+   "at": "2026-11-23T01:33:32.413409+00:00",
+   "id": "0f7e546e-0d3d-4790-a1bf-f97242270bf8",
+   "category": "application.code_exception",
+   "title": "R10 Application code exception (HTTP 5xx)",
+   "workflow": "detected",
+   "first_seen": "2026-11-23T01:33:20.620102Z"
+  },
+  {
+   "step": "diagnosis",
+   "at": "2026-11-23T01:33:47.447544+00:00",
+   "id": "280c8985-4ca6-480c-a671-6e6fc0ec9579",
+   "assessment": "partial",
+   "category": "application.code_exception",
+   "generated_by": "rules_and_llm",
+   "rule": "R10",
+   "location": {
+    "file": "src/support_target/order_api/repository.py",
+    "line": 79,
+    "function": "build_order_view",
+    "authorized": true,
+    "repository": "support-agent-lab",
+    "runtime_path": "/app/src/support_target/order_api/repository.py",
+    "exists_in_code_ref": true
+   },
+   "llm": {
+    "status": "ok",
+    "model": "deepseek-flash",
+    "finish_reason": "stop",
+    "completion_tokens": 1659
+   },
+   "hypotheses": [
+    {
+     "source": "rules",
+     "rule_id": "R10",
+     "support_level": "medium",
+     "accepted": null
+    },
+    {
+     "source": "llm",
+     "rule_id": null,
+     "support_level": "llm_inference",
+     "accepted": true
+    },
+    {
+     "source": "llm",
+     "rule_id": null,
+     "support_level": "llm_inference",
+     "accepted": true
+    },
+    {
+     "source": "llm",
+     "rule_id": null,
+     "support_level": "llm_inference",
+     "accepted": false
+    }
+   ]
+  },
+  {
+   "step": "reproduction",
+   "at": "2026-11-23T01:34:07.497633+00:00",
+   "id": "569ad716-dcb6-4e14-a6d1-1b5db15da60e",
+   "result": "reproduced",
+   "mode": "real",
+   "source_commit": "4eb65f20e30d33b8091f394c3df5b99c1448d4db",
+   "input": {
+    "path": "/orders/1001",
+    "method": "GET",
+    "service": "order-api",
+    "json_body": null,
+    "identity_ref": "seed:demo-ada"
+   },
+   "runs": [
+    [
+     "/orders/1001",
+     500,
+     "KeyError"
+    ],
+    [
+     "/orders/1001",
+     500,
+     "KeyError"
+    ],
+    [
+     "/orders/1001",
+     500,
+     "KeyError"
+    ]
+   ]
+  },
+  {
+   "step": "patch",
+   "at": "2026-11-23T01:34:47.560267+00:00",
+   "id": "3240230d-ad41-472d-abcf-3fb7687495cd",
+   "version": 1,
+   "status": "proposed",
+   "digest": "sha256:2992666fb9203e804453864eca4e7f06f4875babd2a5285e4c4f3cdae5d773c7",
+   "generated_by": "llm",
+   "model": "deepseek-flash",
+   "prompt": "patch-v2",
+   "files": [
+    "src/support_target/order_api/repository.py"
+   ],
+   "risk": "none",
+   "violations": [],
+   "feedback": [],
+   "basis": {
+    "source": "llm",
+    "summary": "build_order_view at repository.py:79 reads a row key ('shipping_status'/'tracking_status') that is absent from the RowMapping, raising KeyError on every GET /orders/1001 and producing HTTP 500.",
+    "agreement": "agrees_with_rules",
+    "frame_role": "raising frame",
+    "code_location": {
+     "file": "src/support_target/order_api/repository.py",
+     "line": 79,
+     "function": "build_order_view",
+     "authorized": true
+    },
+    "hypothesis_id": "llm_001",
+    "recommended_action": "Align the SELECT projection alias with the key accessed in build_order_view (use row.get with an explicit fallback) and add a unit test over the row-mapping contract.",
+    "diagnosis_generated_by": "rules_and_llm"
+   },
+   "attempts": [
+    {
+     "attempt": 1,
+     "accepted": false,
+     "finish_reason": "length",
+     "errors": [
+      "model output contains no JSON object (output truncated at max_tokens=4000)"
+     ]
+    },
+    {
+     "attempt": 2,
+     "accepted": true,
+     "finish_reason": "stop",
+     "errors": []
+    }
+   ],
+   "rationale": "build_order_view reads row[\"shipping_status\"], but _order_row selects Shipment.tracking_status, so the mapping key is \"tracking_status\". Keep the public response field name \"shipping_status\" and read the correct row key to stop the KeyError/HTTP 500.",
+   "diff": "diff --git a/src/support_target/order_api/repository.py b/src/support_target/order_api/repository.py\n--- a/src/support_target/order_api/repository.py\n+++ b/src/support_target/order_api/repository.py\n@@ -76,7 +76,7 @@ def build_order_view(row: RowMapping) -> dict[str, Any]:\n         \"status\": row[\"status\"],\n         \"total_amount\": str(row[\"total_amount\"]),\n         \"currency\": row[\"currency\"],\n-        \"shipping_status\": row[\"shipping_status\"],\n+        \"shipping_status\": row[\"tracking_status\"],\n         \"carrier\": row[\"carrier\"],\n         \"updated_at\": row[\"updated_at\"].isoformat() if row[\"updated_at\"] else None,\n     }\n"
+  },
+  {
+   "step": "verification",
+   "at": "2026-11-23T01:35:17.610268+00:00",
+   "patch": "3240230d-ad41-472d-abcf-3fb7687495cd",
+   "version": 1,
+   "id": "ebe4bd07-56b6-4862-8295-7367fc7eb943",
+   "result": "PASSED",
+   "verified": true,
+   "mode": "real",
+   "reasons": [],
+   "before": [
+    1,
+    0
+   ],
+   "after": [
+    2,
+    0
+   ],
+   "regression": [
+    5,
+    0
+   ],
+   "attestation": {
+    "status": "verified",
+    "key_fingerprint": "ed25519:5b83747d2ead801aa8303d084547aee134bd50291bbc4cc5fab94189a759ca2d",
+    "manifest_digest": "sha256:3461204eb75087ac81e1b2da7ab3aee0943dc27b4eedf678b0591300f07892ab"
+   }
+  },
+  {
+   "step": "awaiting_approval",
+   "at": "2026-11-23T01:35:17.619696+00:00",
+   "incident": "0f7e546e-0d3d-4790-a1bf-f97242270bf8",
+   "workflow": "awaiting_approval",
+   "patch": "3240230d-ad41-472d-abcf-3fb7687495cd",
+   "version": 1,
+   "digest": "sha256:2992666fb9203e804453864eca4e7f06f4875babd2a5285e4c4f3cdae5d773c7"
+  },
+  {
+   "step": "apply",
+   "at": "2026-11-23T01:42:05.396589+00:00",
+   "id": "b1e8f5b8-8a7b-4bff-ba0c-9daf2acf0876",
+   "status": "business_recovered",
+   "history": [
+    "requested",
+    "committed",
+    "dispatched",
+    "deployed",
+    "health_verified",
+    "business_recovered"
+   ],
+   "approved_by": "approver",
+   "approved_at": "2026-11-23T01:39:48.986308Z",
+   "stages": [
+    {
+     "stage": "deployed",
+     "ok": true,
+     "error": null,
+     "evidence_sha256": [],
+     "detail": {
+      "method": null,
+      "docker_health": null,
+      "http_status": null
+     }
+    },
+    {
+     "stage": "health_verified",
+     "ok": true,
+     "error": null,
+     "evidence_sha256": [],
+     "detail": {
+      "method": "docker_healthcheck",
+      "docker_health": "healthy",
+      "http_status": 200
+     }
+    },
+    {
+     "stage": "business_recovered",
+     "ok": true,
+     "error": null,
+     "evidence_sha256": [],
+     "detail": {
+      "method": null,
+      "docker_health": null,
+      "http_status": null
+     }
+    }
+   ],
+   "recovery": {
+    "ok": null,
+    "commit": null,
+    "error": null
+   },
+   "attested": true,
+   "consistency": {
+    "lab_head": "0ae89ed3c0cd08cddc8900572abe852282375962",
+    "consistent": true,
+    "detail": "the apply commit is in the lab history"
+   },
+   "last_error": {}
+  },
+  {
+   "step": "after_apply",
+   "at": "2026-11-23T01:42:07.000921+00:00",
+   "patch_status": "applied_to_lab",
+   "service_recovered": null,
+   "health": {
+    "route": "/health",
+    "status": 200
+   },
+   "order": {
+    "route": "/orders/1001",
+    "status": 200
+   }
+  },
+  {
+   "step": "incident",
+   "at": "2026-11-23T01:42:07.010346+00:00",
+   "workflow": "resolved"
+  },
+  {
+   "step": "restore",
+   "at": "2026-11-23T01:42:27.053288+00:00",
+   "status": "restored",
+   "restore_commit": null,
+   "verified": true,
+   "attested": true,
+   "checks": [
+    {
+     "ok": true,
+     "name": "deployed",
+     "detail": {
+      "error": null,
+      "commit": "0ae89ed3c0cd08cddc8900572abe852282375962",
+      "running": true,
+      "image_id": "sha256:b34066859ee8410ad6910c249a902455b8f863db43eb484aa680dca87aa8cd03",
+      "container_id": "495b379ca199d19708d7f975724ab7c64dbb0b7f92a392faba8ec83189e82b59",
+      "built_image_id": "sha256:b34066859ee8410ad6910c249a902455b8f863db43eb484aa680dca87aa8cd03"
+     }
+    },
+    {
+     "ok": true,
+     "name": "health",
+     "detail": {
+      "error": null,
+      "polls": 6,
+      "method": "docker_healthcheck",
+      "http_status": 200,
+      "docker_health": "healthy",
+      "restart_count": 0
+     }
+    }
+   ],
+   "failure": null,
+   "history": [
+    "requested",
+    "fault_committed",
+    "preparing",
+    "running",
+    "restore_requested",
+    "restore_committed",
+    "restoring",
+    "restored"
+   ]
+  }
+ ],
+ "experiment": "ffafcc0c-fc75-4283-81d8-2591d102876b",
+ "incident": "0f7e546e-0d3d-4790-a1bf-f97242270bf8",
+ "diagnosis": "280c8985-4ca6-480c-a671-6e6fc0ec9579",
+ "patch": "3240230d-ad41-472d-abcf-3fb7687495cd",
+ "awaiting_since": "2026-11-23T01:35:17.619664+00:00",
+ "result": "PASS",
+ "ended_at": "2026-11-23T01:42:27.053742+00:00",
+ "next": "owner: approve and apply this patch in the console, then run `finish`"
+}

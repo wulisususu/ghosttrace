@@ -1,0 +1,54 @@
+{
+ "kind": "rehearsal-ai-restore",
+ "run": "1",
+ "started_at": "2026-11-22T17:19:48.520872+00:00",
+ "steps": [
+  {
+   "step": "restore",
+   "at": "2026-11-22T17:20:08.578375+00:00",
+   "status": "restored",
+   "restore_commit": "f9cc6ffb142212160461c7abfe941424785e7369",
+   "verified": true,
+   "attested": true,
+   "checks": [
+    {
+     "ok": true,
+     "name": "deployed",
+     "detail": {
+      "error": null,
+      "commit": "f9cc6ffb142212160461c7abfe941424785e7369",
+      "running": true,
+      "image_id": "sha256:daccbe89f2b8a890208b3acafb90ec744ca719f2061ca26575d71d3018ce83ad",
+      "container_id": "01b007f9717d3ff84fb0b20ae2b606223192fbbd84bfd4aeb398792e5817c5e4",
+      "built_image_id": "sha256:daccbe89f2b8a890208b3acafb90ec744ca719f2061ca26575d71d3018ce83ad"
+     }
+    },
+    {
+     "ok": true,
+     "name": "health",
+     "detail": {
+      "error": null,
+      "polls": 7,
+      "method": "docker_healthcheck",
+      "http_status": 200,
+      "docker_health": "healthy",
+      "restart_count": 0
+     }
+    }
+   ],
+   "failure": null,
+   "history": [
+    "requested",
+    "fault_committed",
+    "preparing",
+    "running",
+    "restore_requested",
+    "restore_committed",
+    "restoring",
+    "restored"
+   ]
+  }
+ ],
+ "result": "RESTORED",
+ "ended_at": "2026-11-22T17:20:08.578790+00:00"
+}

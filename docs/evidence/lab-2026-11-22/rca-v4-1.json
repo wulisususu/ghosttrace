@@ -1,0 +1,107 @@
+{
+ "kind": "rca-v4",
+ "run": "1",
+ "started_at": "2026-11-22T16:51:18.925035+00:00",
+ "steps": [
+  {
+   "step": "inject",
+   "at": "2026-11-22T16:51:34.073499+00:00",
+   "experiment": "adc1d875-d28b-479a-9113-fe218497f952",
+   "status": "running",
+   "mode": "real",
+   "attested": true,
+   "faulty_commit": "fa7f7ec6e9a5f5c10f66ba1e8d4aa2e1c22d62f0",
+   "checks": [
+    {
+     "ok": true,
+     "name": "deployed",
+     "detail": {
+      "error": null,
+      "commit": "fa7f7ec6e9a5f5c10f66ba1e8d4aa2e1c22d62f0",
+      "running": true,
+      "image_id": "sha256:39509d2bc0ab72bc61cf5cfda3f72903f0b1bcfa25f0703f2784877f6c74eaae",
+      "container_id": "b0ad52199a50a5c23e9f5502b98a8089f647ce227782492619df1a27e97548ab",
+      "built_image_id": "sha256:39509d2bc0ab72bc61cf5cfda3f72903f0b1bcfa25f0703f2784877f6c74eaae"
+     }
+    }
+   ],
+   "failure": null
+  },
+  {
+   "step": "fault_probes",
+   "at": "2026-11-22T16:51:36.565577+00:00",
+   "probes": [
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    },
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    },
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    }
+   ]
+  },
+  {
+   "step": "restore",
+   "at": "2026-11-22T16:56:01.915380+00:00",
+   "status": "restored",
+   "restore_commit": "bf1ad057dba7ef1fba5b3bb465a8512d655e3a5d",
+   "verified": true,
+   "attested": true,
+   "checks": [
+    {
+     "ok": true,
+     "name": "deployed",
+     "detail": {
+      "error": null,
+      "commit": "bf1ad057dba7ef1fba5b3bb465a8512d655e3a5d",
+      "running": true,
+      "image_id": "sha256:a11dd09ee0b2113747b58a32fab68bb7572f5f2ee8aa10e913ff24fada78d146",
+      "container_id": "d13de0111e99d2f6b8d9650be23c35f451c39176194d7413e3fb1b46e3e20837",
+      "built_image_id": "sha256:a11dd09ee0b2113747b58a32fab68bb7572f5f2ee8aa10e913ff24fada78d146"
+     }
+    },
+    {
+     "ok": true,
+     "name": "health",
+     "detail": {
+      "error": null,
+      "polls": 6,
+      "method": "docker_healthcheck",
+      "http_status": 200,
+      "docker_health": "healthy",
+      "restart_count": 0
+     }
+    }
+   ],
+   "failure": null,
+   "history": [
+    "requested",
+    "fault_committed",
+    "preparing",
+    "running",
+    "restore_requested",
+    "restore_committed",
+    "restoring",
+    "restored"
+   ]
+  }
+ ],
+ "experiment": "adc1d875-d28b-479a-9113-fe218497f952",
+ "result": "FAIL",
+ "ended_at": "2026-11-22T16:56:01.915733+00:00",
+ "error": "timeout (240s) waiting for application.code_exception incident: []"
+}

@@ -1,0 +1,323 @@
+{
+ "read_at": "2026-11-23T08:07:07.335450+00:00",
+ "source": "GhostTrace API (operator token) and lab Postgres on the lab host, read after finish",
+ "incident_db_row": {
+  "state": "resolved",
+  "workflow_status": "resolved",
+  "resolved_at": "2026-11-23T08:04:13.996939+00:00"
+ },
+ "alerts": [
+  {
+   "rule_id": "R10",
+   "state": "resolved",
+   "starts_at": "2026-11-23T07:53:02.420585+00:00",
+   "ends_at": "2026-11-23T08:03:12.193039+00:00",
+   "resource_id": "d2927714-41b3-4cd1-afc7-54834be46866",
+   "recovery_route": "/orders/1001",
+   "recovery_operation": "route:/orders/1001",
+   "recovery_resource_id": "f7c1c6ea-c8de-4c06-9d3a-2e1763fe8bbf",
+   "recovery_event_id": "4a942593-56e0-4965-b784-a162b73a9264"
+  },
+  {
+   "rule_id": "R10",
+   "state": "resolved",
+   "starts_at": "2026-11-23T07:53:03.220587+00:00",
+   "ends_at": "2026-11-23T08:03:12.193039+00:00",
+   "resource_id": "d2927714-41b3-4cd1-afc7-54834be46866",
+   "recovery_route": "/orders/1001",
+   "recovery_operation": "route:/orders/1001",
+   "recovery_resource_id": "f7c1c6ea-c8de-4c06-9d3a-2e1763fe8bbf",
+   "recovery_event_id": "4a942593-56e0-4965-b784-a162b73a9264"
+  },
+  {
+   "rule_id": "R10",
+   "state": "resolved",
+   "starts_at": "2026-11-23T07:53:04.064749+00:00",
+   "ends_at": "2026-11-23T08:03:12.193039+00:00",
+   "resource_id": "d2927714-41b3-4cd1-afc7-54834be46866",
+   "recovery_route": "/orders/1001",
+   "recovery_operation": "route:/orders/1001",
+   "recovery_resource_id": "f7c1c6ea-c8de-4c06-9d3a-2e1763fe8bbf",
+   "recovery_event_id": "4a942593-56e0-4965-b784-a162b73a9264"
+  }
+ ],
+ "resources": [
+  {
+   "id": "f7c1c6ea-c8de-4c06-9d3a-2e1763fe8bbf",
+   "display_name": "order-api@354db18623e1",
+   "first_seen": "2026-11-23T08:03:07.490257+00:00"
+  },
+  {
+   "id": "d2927714-41b3-4cd1-afc7-54834be46866",
+   "display_name": "order-api@710ff42784b7",
+   "first_seen": "2026-11-23T07:53:02.389028+00:00"
+  }
+ ],
+ "patch": {
+  "id": "95ac12d7-e47e-49ba-bde8-6476bee9c7a6",
+  "version": 1,
+  "status": "applied_to_lab",
+  "diff_digest": "sha256:749bb4c2f15f93ad0e77f93d984a4bf5662239f51b69d26ac4580236e5cbed91",
+  "source_commit": "d56daa0b917a9f90ed4fbff9a64e30ad27caa4a9",
+  "diff_canonicalization": {
+   "changed": true,
+   "corrected_hunks": [],
+   "submitted_digest": "sha256:74c049a09850933e0628ab675cc6f0ec96f2d410feb4c977379a845869ca9927"
+  }
+ },
+ "approvals": [
+  {
+   "id": "9b3e90eb-53ba-44ba-995e-7cb3c089d1f4",
+   "patch_id": "95ac12d7-e47e-49ba-bde8-6476bee9c7a6",
+   "target_id": "624a2720-d4d3-47a4-afa3-1cae396611ad",
+   "verification_id": "dd25bf92-61cb-43a7-aaf8-8f1350e48563",
+   "actor_id": "approver",
+   "decision": "approved",
+   "scope": "apply_to_lab",
+   "baseline_sha": "d56daa0b917a9f90ed4fbff9a64e30ad27caa4a9",
+   "patch_digest": "sha256:749bb4c2f15f93ad0e77f93d984a4bf5662239f51b69d26ac4580236e5cbed91",
+   "patch_version": 1,
+   "comment": null,
+   "expires_at": "2026-11-23T08:17:41.808540Z",
+   "status": "consumed",
+   "consumed_at": "2026-11-23T08:02:53.594803Z",
+   "consumed_by_job": "7933c880-a3cb-4494-b724-974449613e4e",
+   "created_at": "2026-11-23T08:02:41.810036Z"
+  }
+ ],
+ "lab_apply_job": {
+  "created_at": "2026-11-23T08:02:54.206076+00:00",
+  "updated_at": "2026-11-23T08:03:17.676141+00:00",
+  "status": "succeeded"
+ },
+ "recovery_gate": {
+  "incident_recovery_stable_seconds": 60,
+  "source": "src/ghosttrace/config.py; vendored LayerTrace incidents/recovery.py"
+ },
+ "timeline": [
+  {
+   "at": "2026-11-23T07:53:02.420505Z",
+   "kind": "exception.recorded",
+   "title": "KeyError in GET /orders/1001",
+   "source": "otel:order-api",
+   "ref": "event:501ef6ff-f27b-4ae3-bd12-1fbe36cd1419"
+  },
+  {
+   "at": "2026-11-23T07:53:02.420585Z",
+   "kind": "span.ended",
+   "title": "span.ended",
+   "source": "otel:order-api",
+   "ref": "event:ecb263ab-fbdd-4c10-92b9-bc8e3c24daf0"
+  },
+  {
+   "at": "2026-11-23T07:53:02.420585Z",
+   "kind": "http.request.failed",
+   "title": "HTTP 500 GET /orders/1001",
+   "source": "otel:order-api",
+   "ref": "event:a0cecddb-2f51-4a2b-82ef-c48a50ea5d0f"
+  },
+  {
+   "at": "2026-11-23T07:53:02.420585Z",
+   "kind": "alert",
+   "title": "Alert R10 fired",
+   "source": "ghosttrace:detector",
+   "ref": "event:a0cecddb-2f51-4a2b-82ef-c48a50ea5d0f"
+  },
+  {
+   "at": "2026-11-23T07:53:03.220587Z",
+   "kind": "alert",
+   "title": "Alert R10 fired",
+   "source": "ghosttrace:detector",
+   "ref": "event:9c8bbd4f-79d2-4f68-b54a-7a7509342602"
+  },
+  {
+   "at": "2026-11-23T07:53:04.064749Z",
+   "kind": "alert",
+   "title": "Alert R10 fired",
+   "source": "ghosttrace:detector",
+   "ref": "event:ba2078e7-030b-46c2-9e33-a38d3e5a0375"
+  },
+  {
+   "at": "2026-11-23T07:53:12.022272Z",
+   "kind": "transition",
+   "title": "none \u2192 detected",
+   "source": "ghosttrace:detector",
+   "ref": "audit:1485"
+  },
+  {
+   "at": "2026-11-23T07:53:15.350151Z",
+   "kind": "transition",
+   "title": "detected \u2192 investigating",
+   "source": "operator",
+   "ref": "audit:1487"
+  },
+  {
+   "at": "2026-11-23T07:53:15.503948Z",
+   "kind": "diagnosis",
+   "title": "Diagnosis rev 1: rule evidence partial",
+   "source": "operator",
+   "ref": "audit:1488"
+  },
+  {
+   "at": "2026-11-23T07:53:27.642461Z",
+   "kind": "diagnosis",
+   "title": "LLM root cause: agrees_with_rules (rule evidence partial)",
+   "source": "ghosttrace:rca",
+   "ref": "audit:1489"
+  },
+  {
+   "at": "2026-11-23T07:53:29.283141Z",
+   "kind": "reproduction",
+   "title": "reproduction.requested",
+   "source": "operator",
+   "ref": "audit:1492"
+  },
+  {
+   "at": "2026-11-23T07:53:41.816769Z",
+   "kind": "reproduction",
+   "title": "Reproduction reproduced (real)",
+   "source": "ghosttrace:runner",
+   "ref": "audit:1495"
+  },
+  {
+   "at": "2026-11-23T07:53:41.823199Z",
+   "kind": "transition",
+   "title": "investigating \u2192 reproduced",
+   "source": "ghosttrace:runner",
+   "ref": "audit:1496"
+  },
+  {
+   "at": "2026-11-23T07:53:54.049939Z",
+   "kind": "patch",
+   "title": "Patch v1 proposed",
+   "source": "operator",
+   "ref": "audit:1498"
+  },
+  {
+   "at": "2026-11-23T07:53:54.057407Z",
+   "kind": "transition",
+   "title": "reproduced \u2192 patch_proposed",
+   "source": "operator",
+   "ref": "audit:1499"
+  },
+  {
+   "at": "2026-11-23T07:53:54.371724Z",
+   "kind": "transition",
+   "title": "patch_proposed \u2192 verifying",
+   "source": "operator",
+   "ref": "audit:1502"
+  },
+  {
+   "at": "2026-11-23T07:53:54.373833Z",
+   "kind": "verification",
+   "title": "verification.requested",
+   "source": "operator",
+   "ref": "audit:1503"
+  },
+  {
+   "at": "2026-11-23T07:54:24.397129Z",
+   "kind": "verification",
+   "title": "Verification PASSED (real)",
+   "source": "ghosttrace:verifier",
+   "ref": "audit:1506"
+  },
+  {
+   "at": "2026-11-23T07:54:24.401432Z",
+   "kind": "transition",
+   "title": "verifying \u2192 verified",
+   "source": "ghosttrace:verifier",
+   "ref": "audit:1507"
+  },
+  {
+   "at": "2026-11-23T07:54:24.405289Z",
+   "kind": "transition",
+   "title": "verified \u2192 awaiting_approval",
+   "source": "ghosttrace:verifier",
+   "ref": "audit:1508"
+  },
+  {
+   "at": "2026-11-23T08:02:41.817634Z",
+   "kind": "approval",
+   "title": "Patch v1 approved by approver",
+   "source": "approver",
+   "ref": "audit:1509"
+  },
+  {
+   "at": "2026-11-23T08:02:53.609327Z",
+   "kind": "lab_apply",
+   "title": "patch.apply requested",
+   "source": "approver",
+   "ref": "audit:1511"
+  },
+  {
+   "at": "2026-11-23T08:02:54.193338Z",
+   "kind": "lab_apply",
+   "title": "Lab apply requested \u2192 committed",
+   "source": "ghosttrace:lab-apply",
+   "ref": "audit:1512"
+  },
+  {
+   "at": "2026-11-23T08:02:54.214245Z",
+   "kind": "lab_apply",
+   "title": "Lab apply committed \u2192 dispatched",
+   "source": "ghosttrace:lab-apply",
+   "ref": "audit:1514"
+  },
+  {
+   "at": "2026-11-23T08:03:12.193039Z",
+   "kind": "alert",
+   "title": "Alert R10 resolved (success on /orders/1001)",
+   "source": "ghosttrace:detector",
+   "ref": "event:a0cecddb-2f51-4a2b-82ef-c48a50ea5d0f"
+  },
+  {
+   "at": "2026-11-23T08:03:12.193039Z",
+   "kind": "alert",
+   "title": "Alert R10 resolved (success on /orders/1001)",
+   "source": "ghosttrace:detector",
+   "ref": "event:9c8bbd4f-79d2-4f68-b54a-7a7509342602"
+  },
+  {
+   "at": "2026-11-23T08:03:12.193039Z",
+   "kind": "alert",
+   "title": "Alert R10 resolved (success on /orders/1001)",
+   "source": "ghosttrace:detector",
+   "ref": "event:ba2078e7-030b-46c2-9e33-a38d3e5a0375"
+  },
+  {
+   "at": "2026-11-23T08:03:17.694397Z",
+   "kind": "lab_apply",
+   "title": "Lab apply dispatched \u2192 deployed",
+   "source": "ghosttrace:runner",
+   "ref": "audit:1518"
+  },
+  {
+   "at": "2026-11-23T08:03:17.698854Z",
+   "kind": "lab_apply",
+   "title": "Lab apply deployed \u2192 health_verified",
+   "source": "ghosttrace:runner",
+   "ref": "audit:1519"
+  },
+  {
+   "at": "2026-11-23T08:03:17.702366Z",
+   "kind": "lab_apply",
+   "title": "Lab apply health_verified \u2192 business_recovered",
+   "source": "ghosttrace:runner",
+   "ref": "audit:1520"
+  },
+  {
+   "at": "2026-11-23T08:03:17.706849Z",
+   "kind": "lab_apply",
+   "title": "patch.applied to lab",
+   "source": "ghosttrace:runner",
+   "ref": "audit:1521"
+  },
+  {
+   "at": "2026-11-23T08:04:14.033797Z",
+   "kind": "transition",
+   "title": "awaiting_approval \u2192 resolved",
+   "source": "ghosttrace:recovery",
+   "ref": "audit:1522"
+  }
+ ]
+}

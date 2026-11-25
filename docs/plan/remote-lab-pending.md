@@ -10,6 +10,12 @@ After the RCA fix (branch `fix/llm-rca-empty-output`, not yet on `main`) the LLM
 not yet fed a patch that was approved and applied.
 RL-13's failure path (rollback drill, owner-approved) passed on 2026-11-12; with it RL-07's remaining item is done.
 Still open in the owner-approved session: RL-06 (GT-F001 5/5), RL-15 runs 3–5 with the LLM diagnosis feeding the patch.
+**2026-11-22 (owner-authorised, branch `feat/llm-diagnosis-driven-patch`, `docs/evidence/lab-2026-11-22/`):** RCA with
+the causal-evidence validator 5/5 PASS on a working setup, `lab_fault.py:56` rejected as an outer frame in 3 of them,
+0 wrong root causes accepted (2 earlier trials FAIL: a `make up` redeploy dropped the telemetry binding, fixed and
+documented). AI rehearsal: a validated LLM diagnosis (`llm_001`, raising frame) was the patch basis, the LLM patch
+verified real and attested, stopped at `awaiting_approval` (not approved; restored). RL-15 stays PARTIAL until the
+owner approves and applies such a patch.
 
 Status values: `PASS` / `PARTIAL` (with what ran),
 `NOT_RUN` (code ready, never executed against Docker), `BLOCKED` (needs something not yet available).

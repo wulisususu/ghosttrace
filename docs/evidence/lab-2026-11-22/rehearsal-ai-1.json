@@ -1,0 +1,72 @@
+{
+ "kind": "rehearsal-ai",
+ "run": "1",
+ "started_at": "2026-11-22T17:19:00.173248+00:00",
+ "steps": [
+  {
+   "step": "inject",
+   "at": "2026-11-22T17:19:05.232939+00:00",
+   "experiment": "a5552ce9-125c-448a-a5a6-a5d077daf945",
+   "status": "running",
+   "mode": "real",
+   "attested": true,
+   "faulty_commit": "f3a46a2ca269e625f255880905f41c0977afc2c9",
+   "checks": [
+    {
+     "ok": true,
+     "name": "deployed",
+     "detail": {
+      "error": null,
+      "commit": "f3a46a2ca269e625f255880905f41c0977afc2c9",
+      "running": true,
+      "image_id": "sha256:7e3e914e64ef82d0a2938c38414741a065d391e6cd27bfb7f70854599d5e205c",
+      "container_id": "7312405f1e6d27248d0113e2b8bab0ff74aca1b98c85a779adb8701c45010857",
+      "built_image_id": "sha256:7e3e914e64ef82d0a2938c38414741a065d391e6cd27bfb7f70854599d5e205c"
+     }
+    }
+   ],
+   "failure": null
+  },
+  {
+   "step": "fault_probes",
+   "at": "2026-11-22T17:19:07.847928+00:00",
+   "probes": [
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    },
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    },
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    }
+   ]
+  },
+  {
+   "step": "incident",
+   "at": "2026-11-22T17:19:27.874610+00:00",
+   "id": "d61f9e33-a1b3-4292-8361-07de64814c3b",
+   "category": "application.code_exception",
+   "title": "R10 Application code exception (HTTP 5xx)",
+   "workflow": "detected",
+   "first_seen": "2026-11-22T17:19:06.017293Z"
+  }
+ ],
+ "experiment": "a5552ce9-125c-448a-a5a6-a5d077daf945",
+ "incident": "d61f9e33-a1b3-4292-8361-07de64814c3b",
+ "result": "FAIL",
+ "ended_at": "2026-11-22T17:19:27.885409+00:00",
+ "error": "POST /incidents/d61f9e33-a1b3-4292-8361-07de64814c3b/diagnoses -> 500: {\"error\": {\"code\": \"internal_error\", \"message\": \"internal server error\"}, \"request_id\": \"req_0e27bcad32484510\"}"
+}

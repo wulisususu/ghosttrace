@@ -1,0 +1,144 @@
+{
+ "verdict": "STRICT_FAIL",
+ "checks": [
+  {
+   "name": "1_fault_injected_real",
+   "ok": true,
+   "mode": "real",
+   "attested": true,
+   "faulty_commit": "97a64294b23f9c42858bd695b039ae8e815638ec"
+  },
+  {
+   "name": "1_order_api_http_500",
+   "ok": true,
+   "probes": [
+    [
+     "/orders/1001",
+     500
+    ],
+    [
+     "/orders/1001",
+     500
+    ],
+    [
+     "/orders/1001",
+     500
+    ]
+   ]
+  },
+  {
+   "name": "2_alerts_fired_and_incident_open_until_apply",
+   "ok": false,
+   "alerts": [
+    [
+     "R10",
+     "2026-11-23T01:18:59.113598+00:00",
+     "2026-11-23T01:19:17.903079+00:00"
+    ],
+    [
+     "R10",
+     "2026-11-23T01:18:59.987434+00:00",
+     "2026-11-23T01:19:17.903079+00:00"
+    ],
+    [
+     "R10",
+     "2026-11-23T01:19:00.835730+00:00",
+     "2026-11-23T01:19:17.903079+00:00"
+    ]
+   ],
+   "apply_requested": "2026-11-23 01:27:24.099508+00:00",
+   "incident_resolved_at": "2026-11-23 01:20:21.846145+00:00"
+  },
+  {
+   "name": "3_llm_root_cause_and_patch",
+   "ok": true,
+   "diagnosis_generated_by": "rules_and_llm",
+   "llm_status": "ok",
+   "patch_generated_by": "llm"
+  },
+  {
+   "name": "4_sandbox_reproduction_and_verification",
+   "ok": true,
+   "reproduction": [
+    "reproduced",
+    "real"
+   ],
+   "verification": [
+    "PASSED",
+    "real"
+   ]
+  },
+  {
+   "name": "5_owner_approved_and_applied_before_deadline",
+   "ok": true,
+   "approved_by": "approver",
+   "approved_at": "2026-11-23T01:27:07.649849Z",
+   "consumed_at": "2026-11-23T01:27:24.095724Z",
+   "apply_requested": "2026-11-23 01:27:24.099508+00:00",
+   "deadline": "2026-11-23T01:48:53.215719Z"
+  },
+  {
+   "name": "6_order_api_http_200_after_fix",
+   "ok": true,
+   "apply_status": "business_recovered",
+   "attested": true,
+   "runner_replays": [
+    [
+     "/orders/1001",
+     200
+    ],
+    [
+     "/orders/1001",
+     200
+    ],
+    [
+     "/orders/1001",
+     200
+    ]
+   ],
+   "driver_probe": 200,
+   "driver_probe_at": "2026-11-23T01:29:22.607563+00:00",
+   "restore_requested": "2026-11-23 01:29:22.622173+00:00"
+  },
+  {
+   "name": "7_alerts_closed_by_business_route_not_health",
+   "ok": false,
+   "recovery_routes": [
+    "/health",
+    "/health",
+    "/health"
+   ],
+   "failed_route": "/orders/1001",
+   "alert_ends": [
+    "2026-11-23 01:19:17.903079+00:00",
+    "2026-11-23 01:19:17.903079+00:00",
+    "2026-11-23 01:19:17.903079+00:00"
+   ],
+   "apply_requested": "2026-11-23 01:27:24.099508+00:00",
+   "recovered_by_other_instance": [
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "8_resolved_after_recovery_and_stable_window",
+   "ok": false,
+   "workflow": "resolved",
+   "state": "resolved",
+   "business_recovered": "2026-11-23 01:27:47.209927+00:00",
+   "resolved_at": "2026-11-23 01:20:21.846145+00:00",
+   "seconds_after_last_alert": 63.943066,
+   "stable_seconds": 60
+  },
+  {
+   "name": "8_lab_restored_verified_signed",
+   "ok": true,
+   "status": "restored",
+   "restore_verified": true,
+   "attested": true
+  }
+ ],
+ "checked_at": "2026-11-23T08:26:21.615144+00:00",
+ "source": "ai-3.json (unchanged) + live API"
+}
