@@ -1,0 +1,902 @@
+{
+ "kind": "mcp",
+ "run": "4",
+ "started_at": "2026-11-24T01:56:57.728461+00:00",
+ "steps": [
+  {
+   "step": "baseline_chat",
+   "at": "2026-11-24T01:56:59.931590+00:00",
+   "status": "succeeded",
+   "task_id": "task_f1f4d8198e84493c84d582c933a623a5",
+   "trace_id": "08a0897a1c62fec79d5b6c3b36e4a093",
+   "failed_tools": [],
+   "reply": "Order 1001 is **in transit** with Example Post. The estimated delivery is **November 3, 2026 around 9:00 AM UTC** (last tracking update: November 1, 2026).\n\nIs there anything else you'd like to know a"
+  },
+  {
+   "step": "inject",
+   "at": "2026-11-24T01:57:10.066760+00:00",
+   "experiment": "67862051-182f-415f-92df-8ff6a767d246",
+   "status": "running",
+   "mode": "real",
+   "attested": true,
+   "faulty_commit": "28263d47dcdd9eb272d10382c21690894a378bf4",
+   "checks": [
+    {
+     "ok": true,
+     "name": "deployed",
+     "detail": {
+      "error": null,
+      "commit": "28263d47dcdd9eb272d10382c21690894a378bf4",
+      "running": true,
+      "image_id": "sha256:ef44083f299be0d34371b3f5170159d0c48dce835e16264f6e29c7851a0f969c",
+      "container_id": "26a71ecfbbf26448d0ef6112205b867fa673e9cbbddd3b95fae55d7fa89a1668",
+      "built_image_id": "sha256:ef44083f299be0d34371b3f5170159d0c48dce835e16264f6e29c7851a0f969c"
+     }
+    },
+    {
+     "ok": true,
+     "name": "config_applied",
+     "detail": {
+      "keys": 3,
+      "missing": []
+     }
+    },
+    {
+     "ok": true,
+     "name": "ready",
+     "detail": {
+      "port": 8102,
+      "polls": 3,
+      "waited_ms": 2862
+     }
+    }
+   ],
+   "failure": null
+  },
+  {
+   "step": "fault_chats",
+   "at": "2026-11-24T01:57:19.109760+00:00",
+   "chats": [
+    {
+     "status": "failed",
+     "task_id": "task_fc58551309d944ad895871f28625c4a1",
+     "trace_id": "bff91117cebb51cd80cca4569d6e45e3",
+     "failed_tools": [
+      {
+       "tool": "track_shipping",
+       "error_class": "connection_refused"
+      }
+     ],
+     "reply": "I'm sorry, but I'm having trouble reaching our order service right now \u2014 the shipping lookup failed with a connection error, so I can't confirm the shipping status for order 1001 at the moment.\n\nPleas"
+    },
+    {
+     "status": "failed",
+     "task_id": "task_a9b062f278e34e7e8239a1b2c19ea2b5",
+     "trace_id": "1bb4456f7b58986bc0d77056b714c942",
+     "failed_tools": [
+      {
+       "tool": "track_shipping",
+       "error_class": "connection_refused"
+      },
+      {
+       "tool": "get_order",
+       "error_class": "connection_refused"
+      }
+     ],
+     "reply": "I'm sorry, but I'm unable to check the shipping status right now \u2014 the order service is currently unreachable, so I can't retrieve any details for order 1001 (or confirm anything about it).\n\nPlease tr"
+    },
+    {
+     "status": "failed",
+     "task_id": "task_bd45df23acde4ef688628de7fd4d7e3e",
+     "trace_id": "9e8a8e6fbfc69cded32b03d91d6b5bf1",
+     "failed_tools": [
+      {
+       "tool": "track_shipping",
+       "error_class": "connection_refused"
+      }
+     ],
+     "reply": "I'm sorry \u2014 I'm unable to retrieve the shipping status right now. Our order service appears to be unreachable, so I can't confirm anything about order 1001's shipment at the moment.\n\nPlease try again "
+    }
+   ]
+  },
+  {
+   "step": "incident",
+   "at": "2026-11-24T01:57:19.124323+00:00",
+   "id": "21431879-78aa-411f-b686-ca898705274c",
+   "category": "dependency.connection_refused",
+   "title": "R11 Dependency connection refused",
+   "workflow": "detected",
+   "first_seen": "2026-11-24T01:57:11.070084Z"
+  },
+  {
+   "step": "diagnosis",
+   "at": "2026-11-24T01:57:29.171468+00:00",
+   "id": "62f10ba5-ce96-43e7-ae49-eb3ffb2fe122",
+   "assessment": "supported",
+   "category": "dependency.connection_refused",
+   "generated_by": "rules_and_llm",
+   "rule": "R11",
+   "location": {
+    "file": "deploy/lab.env",
+    "line": 2,
+    "source": "config_declaration",
+    "matched": "order-api:8199",
+    "function": null,
+    "authorized": true,
+    "repository": "support-agent-lab"
+   },
+   "llm": {
+    "status": "ok",
+    "model": "deepseek-flash",
+    "finish_reason": "stop",
+    "completion_tokens": 1076
+   },
+   "hypotheses": [
+    {
+     "source": "rules",
+     "rule_id": "R11",
+     "support_level": "high",
+     "accepted": null
+    },
+    {
+     "source": "rules",
+     "rule_id": "R3",
+     "support_level": "low",
+     "accepted": null
+    },
+    {
+     "source": "llm",
+     "rule_id": null,
+     "support_level": "llm_inference",
+     "accepted": true
+    },
+    {
+     "source": "llm",
+     "rule_id": null,
+     "support_level": "llm_inference",
+     "accepted": true
+    },
+    {
+     "source": "llm",
+     "rule_id": null,
+     "support_level": "llm_inference",
+     "accepted": true
+    }
+   ]
+  },
+  {
+   "step": "reproduction",
+   "at": "2026-11-24T01:57:49.243612+00:00",
+   "id": "d6849caf-c883-4669-9904-2065ff94126b",
+   "result": "reproduced",
+   "mode": "real",
+   "source_commit": "28263d47dcdd9eb272d10382c21690894a378bf4",
+   "input": {
+    "kind": "mcp_tool",
+    "tool": "track_shipping",
+    "service": "order-mcp",
+    "arguments": {
+     "order_id": 1001,
+     "customer_key": "demo-ada"
+    },
+    "identity_ref": "seed:demo-ada"
+   },
+   "runs": [
+    [
+     "mcp:track_shipping",
+     null,
+     "connection_refused"
+    ],
+    [
+     "mcp:track_shipping",
+     null,
+     "connection_refused"
+    ],
+    [
+     "mcp:track_shipping",
+     null,
+     "connection_refused"
+    ]
+   ]
+  },
+  {
+   "step": "patch",
+   "at": "2026-11-24T01:57:54.299368+00:00",
+   "id": "6bb3be48-781a-4468-8bc6-561708c8e029",
+   "version": 1,
+   "status": "proposed",
+   "digest": "sha256:861cd226b6d575ca3ab125e4ae69e9ec3ff2e0b183bd3c556ee50bf0787ef387",
+   "generated_by": "llm",
+   "model": "deepseek-flash",
+   "prompt": "patch-v2",
+   "files": [
+    "deploy/lab.env"
+   ],
+   "risk": "none",
+   "violations": [],
+   "feedback": [],
+   "basis": {
+    "source": "llm",
+    "summary": "order-mcp is calling order-api on port 8199 while deploy/lab.env line 2 wires SUPPORT_ORDER_API_URL to port 8101, so the target address is stale/misconfigured and connections are refused.",
+    "agreement": "agrees_with_rules",
+    "frame_role": null,
+    "code_location": {
+     "file": "deploy/lab.env",
+     "line": 2,
+     "function": null,
+     "authorized": true
+    },
+    "hypothesis_id": "llm_001",
+    "recommended_action": "Align the order-api URL/port used by order-mcp with the deployed service port (8101) and redeploy order-mcp.",
+    "diagnosis_generated_by": "rules_and_llm"
+   },
+   "attempts": [
+    {
+     "attempt": 1,
+     "accepted": true,
+     "finish_reason": "stop",
+     "errors": []
+    }
+   ],
+   "rationale": "deploy/lab.env configures SUPPORT_ORDER_API_URL with port 8199, but the order-api service is deployed on port 8101; connections to 8199 are refused. Aligning the URL to port 8101 fixes the stale/misconfigured target address.",
+   "diff": "diff --git a/deploy/lab.env b/deploy/lab.env\nindex c1465ed..578a2d0 100644\n--- a/deploy/lab.env\n+++ b/deploy/lab.env\n@@ -1,4 +1,4 @@\n # Support lab service wiring (part of the authorized lab repository; config faults patch this file)\n-SUPPORT_ORDER_API_URL=http://order-api:8199\n+SUPPORT_ORDER_API_URL=http://order-api:8101\n SUPPORT_MCP_URL=http://order-mcp:8102/mcp\n SUPPORT_AGENT_URL=http://support-agent:8103\n"
+  },
+  {
+   "step": "verification",
+   "at": "2026-11-24T01:58:39.366757+00:00",
+   "patch": "6bb3be48-781a-4468-8bc6-561708c8e029",
+   "version": 1,
+   "id": "8785290d-f2e7-4d87-9ed9-a0afdba6f16b",
+   "result": "PASSED",
+   "verified": true,
+   "mode": "real",
+   "reasons": [],
+   "before": [
+    1,
+    0
+   ],
+   "after": [
+    1,
+    0
+   ],
+   "regression": [
+    5,
+    0
+   ],
+   "attestation": {
+    "status": "verified",
+    "key_fingerprint": "ed25519:5b83747d2ead801aa8303d084547aee134bd50291bbc4cc5fab94189a759ca2d",
+    "manifest_digest": "sha256:331d988728af902827e7285e09a93f410c31ca20d2717549a6301cd6fe76c5a2"
+   }
+  },
+  {
+   "step": "awaiting_approval",
+   "at": "2026-11-24T01:58:39.382486+00:00",
+   "incident": "21431879-78aa-411f-b686-ca898705274c",
+   "workflow": "awaiting_approval",
+   "patch": "6bb3be48-781a-4468-8bc6-561708c8e029",
+   "version": 1,
+   "digest": "sha256:861cd226b6d575ca3ab125e4ae69e9ec3ff2e0b183bd3c556ee50bf0787ef387"
+  },
+  {
+   "step": "apply",
+   "at": "2026-11-24T02:02:34.784095+00:00",
+   "id": "9fdcaddf-2e8c-4d4f-a4df-4872c3b8003b",
+   "status": "business_recovered",
+   "history": [
+    "requested",
+    "committed",
+    "dispatched",
+    "deployed",
+    "health_verified",
+    "business_recovered"
+   ],
+   "approved_by": "approver",
+   "approved_at": "2026-11-24T02:01:49.170146Z",
+   "stages": [
+    {
+     "stage": "deployed",
+     "ok": true,
+     "error": null,
+     "evidence_sha256": [],
+     "detail": {
+      "method": null,
+      "docker_health": null,
+      "http_status": null,
+      "tools": null,
+      "unproven": null
+     }
+    },
+    {
+     "stage": "health_verified",
+     "ok": true,
+     "error": null,
+     "evidence_sha256": [],
+     "detail": {
+      "method": "stable_running",
+      "docker_health": "none",
+      "http_status": null,
+      "tools": null,
+      "unproven": null
+     }
+    },
+    {
+     "stage": "business_recovered",
+     "ok": true,
+     "error": null,
+     "evidence_sha256": [],
+     "detail": {
+      "method": null,
+      "docker_health": null,
+      "http_status": null,
+      "tools": [
+       {
+        "ok": true,
+        "runs": 3,
+        "tool": "track_shipping",
+        "route": "mcp:track_shipping",
+        "failed": 0,
+        "source": "reproduction"
+       },
+       {
+        "ok": true,
+        "runs": 3,
+        "tool": "get_order",
+        "route": "mcp:get_order",
+        "failed": 0,
+        "source": "incident_alerts"
+       }
+      ],
+      "unproven": []
+     }
+    }
+   ],
+   "tool_verdicts": [
+    {
+     "ok": true,
+     "runs": 3,
+     "tool": "track_shipping",
+     "route": "mcp:track_shipping",
+     "failed": 0,
+     "source": "reproduction"
+    },
+    {
+     "ok": true,
+     "runs": 3,
+     "tool": "get_order",
+     "route": "mcp:get_order",
+     "failed": 0,
+     "source": "incident_alerts"
+    }
+   ],
+   "unproven": [],
+   "recovery": {
+    "ok": null,
+    "commit": null,
+    "error": null
+   },
+   "attested": true,
+   "consistency": {
+    "lab_head": "0f89ae500ea05c9aaed08a8ebb465eec5c3901e2",
+    "consistent": true,
+    "detail": "the apply commit is in the lab history"
+   },
+   "last_error": {}
+  },
+  {
+   "step": "after_apply",
+   "at": "2026-11-24T02:02:36.410161+00:00",
+   "chat_at": "2026-11-24T02:02:34.800588+00:00",
+   "live_patch": true,
+   "experiment_status": [
+    "running",
+    "running"
+   ],
+   "patch_status": "applied_to_lab",
+   "service_recovered": null,
+   "health": {
+    "route": "/health",
+    "status": 200
+   },
+   "order": {
+    "route": "/orders/1001",
+    "status": 200
+   }
+  },
+  {
+   "step": "after_chat",
+   "at": "2026-11-24T02:02:39.228884+00:00",
+   "chat_at": "2026-11-24T02:02:36.418282+00:00",
+   "live_patch": true,
+   "experiment_status": [
+    "running",
+    "running"
+   ],
+   "status": "succeeded",
+   "task_id": "task_f0f1740190f041e7b46efc3152ef3f47",
+   "trace_id": "4fe50c29b8941462f74f351d95557ba3",
+   "failed_tools": [],
+   "reply": "Your order **1001** is currently **in transit** with **Example Post**.\n\n- **Estimated delivery:** November 3, 2026 at 09:00 UTC\n- **Last tracking update:** November 1, 2026 at 09:00 UTC\n\nLet me know i"
+  },
+  {
+   "step": "agent_tool_chats",
+   "at": "2026-11-24T02:02:44.315383+00:00",
+   "chat_at": "2026-11-24T02:02:39.276888+00:00",
+   "live_patch": true,
+   "experiment_status": [
+    "running",
+    "running"
+   ],
+   "chats": [
+    {
+     "tool": "track_shipping",
+     "status": "succeeded",
+     "task_id": "task_75022aaa5e314309b2edc8066af46246",
+     "trace_id": "a348307dfb457d3cd6f5bb5da9ca1dbe",
+     "failed_tools": [],
+     "reply": "Order 1001 is currently **in transit** with Example Post. The estimated delivery is **November 3, 2026 at 09:00 UTC** (last tracking update: November 1, 2026).\n\nIs there anything else I can help you w"
+    },
+    {
+     "tool": "get_order",
+     "status": "succeeded",
+     "task_id": "task_135dcf86423541bcb49e80ef3a1851f8",
+     "trace_id": "355d4d6f9ca0e0905c279638c5a8bf4f",
+     "failed_tools": [],
+     "reply": "I can see order **1001**, but the order record available to me doesn't include a list of the individual items \u2014 it only shows summary details:\n\n- **Status:** Shipped\n- **Total:** $59.90 USD\n- **Shippi"
+    }
+   ],
+   "unproven": []
+  },
+  {
+   "step": "incident",
+   "at": "2026-11-24T02:03:44.500088+00:00",
+   "workflow": "resolved",
+   "state": "resolved",
+   "resolved_at": "2026-11-24T02:03:39.492792Z",
+   "firing": []
+  },
+  {
+   "step": "restore",
+   "at": "2026-11-24T02:03:59.539202+00:00",
+   "status": "restored",
+   "restore_commit": null,
+   "verified": true,
+   "attested": true,
+   "checks": [
+    {
+     "ok": true,
+     "name": "deployed",
+     "detail": {
+      "error": null,
+      "commit": "0f89ae500ea05c9aaed08a8ebb465eec5c3901e2",
+      "running": true,
+      "image_id": "sha256:c037b18b3f8abac34b3ec64414252445c1374dd847fe4dfa7443bb192ceeacc4",
+      "container_id": "1873cbb9294a9db327a66908242ed47c3d1dc402808317a7c62ce0bdc85aa6fd",
+      "built_image_id": "sha256:c037b18b3f8abac34b3ec64414252445c1374dd847fe4dfa7443bb192ceeacc4"
+     }
+    },
+    {
+     "ok": true,
+     "name": "config_applied",
+     "detail": {
+      "keys": 3,
+      "missing": []
+     }
+    },
+    {
+     "ok": true,
+     "name": "ready",
+     "detail": {
+      "port": 8102,
+      "polls": 2,
+      "waited_ms": 1519
+     }
+    },
+    {
+     "ok": true,
+     "name": "health",
+     "detail": {
+      "error": null,
+      "polls": 6,
+      "method": "stable_running",
+      "docker_health": "none",
+      "restart_count": 0
+     }
+    }
+   ],
+   "failure": null,
+   "history": [
+    "requested",
+    "fault_committed",
+    "preparing",
+    "running",
+    "restore_requested",
+    "restore_committed",
+    "restoring",
+    "restored"
+   ]
+  }
+ ],
+ "experiment": "67862051-182f-415f-92df-8ff6a767d246",
+ "incident": "21431879-78aa-411f-b686-ca898705274c",
+ "diagnosis": "62f10ba5-ce96-43e7-ae49-eb3ffb2fe122",
+ "patch": "6bb3be48-781a-4468-8bc6-561708c8e029",
+ "awaiting_since": "2026-11-24T01:58:39.382460+00:00",
+ "result": "PASS",
+ "ended_at": "2026-11-24T02:03:59.644965+00:00",
+ "next": "owner: approve and apply this patch in the console; this process waits for the apply and runs `finish` itself",
+ "strict": {
+  "verdict": "STRICT_PASS",
+  "checks": [
+   {
+    "name": "1_fault_injected_real",
+    "ok": true,
+    "mode": "real",
+    "attested": true,
+    "faulty_commit": "28263d47dcdd9eb272d10382c21690894a378bf4"
+   },
+   {
+    "name": "1_agent_tool_calls_failed",
+    "ok": true,
+    "chats": [
+     [
+      "failed",
+      [
+       [
+        "track_shipping",
+        "connection_refused"
+       ]
+      ]
+     ],
+     [
+      "failed",
+      [
+       [
+        "track_shipping",
+        "connection_refused"
+       ],
+       [
+        "get_order",
+        "connection_refused"
+       ]
+      ]
+     ],
+     [
+      "failed",
+      [
+       [
+        "track_shipping",
+        "connection_refused"
+       ]
+      ]
+     ]
+    ],
+    "tool": "track_shipping",
+    "expected_error_class": "connection_refused"
+   },
+   {
+    "name": "2_alerts_fired_and_incident_open_until_apply",
+    "ok": true,
+    "alerts": [
+     [
+      "R3",
+      "2026-11-24T01:57:11.070084+00:00",
+      "2026-11-24T02:02:21.535909+00:00",
+      true
+     ],
+     [
+      "R11",
+      "2026-11-24T01:57:11.070084+00:00",
+      "2026-11-24T02:02:21.535909+00:00",
+      false
+     ],
+     [
+      "R3",
+      "2026-11-24T01:57:11.073994+00:00",
+      "2026-11-24T02:02:37.696314+00:00",
+      true
+     ],
+     [
+      "R11",
+      "2026-11-24T01:57:14.200052+00:00",
+      "2026-11-24T02:02:21.535909+00:00",
+      false
+     ],
+     [
+      "R3",
+      "2026-11-24T01:57:14.200052+00:00",
+      "2026-11-24T02:02:21.535909+00:00",
+      true
+     ],
+     [
+      "R3",
+      "2026-11-24T01:57:15.538633+00:00",
+      "2026-11-24T02:02:26.669169+00:00",
+      true
+     ],
+     [
+      "R11",
+      "2026-11-24T01:57:15.538633+00:00",
+      "2026-11-24T02:02:26.669169+00:00",
+      true
+     ],
+     [
+      "R11",
+      "2026-11-24T01:57:17.679971+00:00",
+      "2026-11-24T02:02:21.535909+00:00",
+      false
+     ],
+     [
+      "R3",
+      "2026-11-24T01:57:17.679971+00:00",
+      "2026-11-24T02:02:21.535909+00:00",
+      true
+     ]
+    ],
+    "apply_requested": "2026-11-24 02:02:01.105512+00:00",
+    "incident_resolved_at": "2026-11-24 02:03:39.492792+00:00"
+   },
+   {
+    "name": "3_llm_root_cause_and_patch",
+    "ok": true,
+    "diagnosis_generated_by": "rules_and_llm",
+    "llm_status": "ok",
+    "patch_generated_by": "llm",
+    "rule": "R11",
+    "location": "deploy/lab.env:2",
+    "patch_files": [
+     "deploy/lab.env"
+    ]
+   },
+   {
+    "name": "4_sandbox_reproduction_and_verification",
+    "ok": true,
+    "reproduction": [
+     "reproduced",
+     "real"
+    ],
+    "verification": [
+     "PASSED",
+     "real"
+    ]
+   },
+   {
+    "name": "5_owner_approved_and_applied_before_deadline",
+    "ok": true,
+    "approved_by": "approver",
+    "approved_at": "2026-11-24T02:01:49.170146Z",
+    "consumed_at": "2026-11-24T02:02:01.101458Z",
+    "apply_requested": "2026-11-24 02:02:01.105512+00:00",
+    "deadline": "2026-11-24T02:27:00.007470Z"
+   },
+   {
+    "name": "6_mcp_tool_and_agent_task_succeed_after_fix",
+    "ok": true,
+    "agent_tool_chats": [
+     [
+      "track_shipping",
+      "succeeded",
+      []
+     ],
+     [
+      "get_order",
+      "succeeded",
+      []
+     ]
+    ],
+    "agent_tool_unproven": [],
+    "apply_status": "business_recovered",
+    "attested": true,
+    "failed_tools": [
+     "get_order",
+     "track_shipping"
+    ],
+    "tool_verdicts": [
+     {
+      "ok": true,
+      "runs": 3,
+      "tool": "track_shipping",
+      "route": "mcp:track_shipping",
+      "failed": 0,
+      "source": "reproduction"
+     },
+     {
+      "ok": true,
+      "runs": 3,
+      "tool": "get_order",
+      "route": "mcp:get_order",
+      "failed": 0,
+      "source": "incident_alerts"
+     }
+    ],
+    "unproven": [],
+    "runner_replays": [
+     [
+      "mcp:track_shipping",
+      0,
+      null
+     ],
+     [
+      "mcp:track_shipping",
+      0,
+      null
+     ],
+     [
+      "mcp:track_shipping",
+      0,
+      null
+     ],
+     [
+      "mcp:get_order",
+      0,
+      null
+     ],
+     [
+      "mcp:get_order",
+      0,
+      null
+     ],
+     [
+      "mcp:get_order",
+      0,
+      null
+     ]
+    ],
+    "agent_chat": "succeeded",
+    "agent_chat_live_patch": true,
+    "agent_chat_at": "2026-11-24 02:02:36.418282+00:00",
+    "restore_requested": "2026-11-24 02:03:44.508844+00:00"
+   },
+   {
+    "name": "7_alerts_closed_by_business_route_not_health",
+    "ok": true,
+    "alerts": [
+     {
+      "incident": "21431879-78aa-411f-b686-ca898705274c",
+      "rule": "R3",
+      "correlated": true,
+      "failed": "tool:track_shipping",
+      "service": "order-mcp",
+      "recovery": "tool:track_shipping",
+      "ends_at": "2026-11-24T02:02:21.535909+00:00",
+      "problems": []
+     },
+     {
+      "incident": "21431879-78aa-411f-b686-ca898705274c",
+      "rule": "R11",
+      "correlated": false,
+      "failed": "tool:track_shipping",
+      "service": "order-mcp",
+      "recovery": "tool:track_shipping",
+      "ends_at": "2026-11-24T02:02:21.535909+00:00",
+      "problems": []
+     },
+     {
+      "incident": "21431879-78aa-411f-b686-ca898705274c",
+      "rule": "R3",
+      "correlated": true,
+      "failed": "tool:track_shipping",
+      "service": "support-agent",
+      "recovery": "tool:track_shipping",
+      "ends_at": "2026-11-24T02:02:37.696314+00:00",
+      "problems": []
+     },
+     {
+      "incident": "21431879-78aa-411f-b686-ca898705274c",
+      "rule": "R11",
+      "correlated": false,
+      "failed": "tool:track_shipping",
+      "service": "order-mcp",
+      "recovery": "tool:track_shipping",
+      "ends_at": "2026-11-24T02:02:21.535909+00:00",
+      "problems": []
+     },
+     {
+      "incident": "21431879-78aa-411f-b686-ca898705274c",
+      "rule": "R3",
+      "correlated": true,
+      "failed": "tool:track_shipping",
+      "service": "order-mcp",
+      "recovery": "tool:track_shipping",
+      "ends_at": "2026-11-24T02:02:21.535909+00:00",
+      "problems": []
+     },
+     {
+      "incident": "21431879-78aa-411f-b686-ca898705274c",
+      "rule": "R3",
+      "correlated": true,
+      "failed": "tool:get_order",
+      "service": "order-mcp",
+      "recovery": "tool:get_order",
+      "ends_at": "2026-11-24T02:02:26.669169+00:00",
+      "problems": []
+     },
+     {
+      "incident": "21431879-78aa-411f-b686-ca898705274c",
+      "rule": "R11",
+      "correlated": true,
+      "failed": "tool:get_order",
+      "service": "order-mcp",
+      "recovery": "tool:get_order",
+      "ends_at": "2026-11-24T02:02:26.669169+00:00",
+      "problems": []
+     },
+     {
+      "incident": "21431879-78aa-411f-b686-ca898705274c",
+      "rule": "R11",
+      "correlated": false,
+      "failed": "tool:track_shipping",
+      "service": "order-mcp",
+      "recovery": "tool:track_shipping",
+      "ends_at": "2026-11-24T02:02:21.535909+00:00",
+      "problems": []
+     },
+     {
+      "incident": "21431879-78aa-411f-b686-ca898705274c",
+      "rule": "R3",
+      "correlated": true,
+      "failed": "tool:track_shipping",
+      "service": "order-mcp",
+      "recovery": "tool:track_shipping",
+      "ends_at": "2026-11-24T02:02:21.535909+00:00",
+      "problems": []
+     },
+     {
+      "incident": "95dffeea-76fc-4e2a-9dd4-535fab001a2b",
+      "rule": "R3",
+      "correlated": false,
+      "failed": "tool:track_shipping",
+      "service": "support-agent",
+      "recovery": "tool:track_shipping",
+      "ends_at": "2026-11-24T02:02:37.696314+00:00",
+      "problems": []
+     },
+     {
+      "incident": "95dffeea-76fc-4e2a-9dd4-535fab001a2b",
+      "rule": "R3",
+      "correlated": true,
+      "failed": "tool:get_order",
+      "service": "support-agent",
+      "recovery": "tool:get_order",
+      "ends_at": "2026-11-24T02:02:42.258604+00:00",
+      "problems": []
+     },
+     {
+      "incident": "95dffeea-76fc-4e2a-9dd4-535fab001a2b",
+      "rule": "R3",
+      "correlated": false,
+      "failed": "tool:track_shipping",
+      "service": "support-agent",
+      "recovery": "tool:track_shipping",
+      "ends_at": "2026-11-24T02:02:37.696314+00:00",
+      "problems": []
+     }
+    ],
+    "apply_requested": "2026-11-24 02:02:01.105512+00:00",
+    "recovered_by_other_instance": [
+     true,
+     true,
+     true
+    ]
+   },
+   {
+    "name": "8_resolved_after_recovery_and_stable_window",
+    "ok": true,
+    "workflow": "resolved",
+    "state": "resolved",
+    "business_recovered": "2026-11-24 02:02:30.296412+00:00",
+    "resolved_at": "2026-11-24 02:03:39.492792+00:00",
+    "seconds_after_last_alert": 61.796478,
+    "stable_seconds": 60
+   },
+   {
+    "name": "8_lab_restored_verified_signed",
+    "ok": true,
+    "status": "restored",
+    "restore_verified": true,
+    "attested": true
+   }
+  ],
+  "checked_at": "2026-11-24T02:03:59.644815+00:00"
+ }
+}

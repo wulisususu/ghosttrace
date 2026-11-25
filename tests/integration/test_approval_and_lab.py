@@ -240,6 +240,25 @@ async def test_apply_to_lab_consumes_once_and_resolves_after_business_success(ap
     session.add(success)
     await session.flush()
     await process_recoveries(session, [success])
+    # The route success closes the route's own R10 alert only. The incident also holds the agent's and the MCP
+    # server's get_order alerts (same trace); they are not closed by another operation's success (GT-F002 run 3,
+    # ADR-0017 amendment) and keep the incident open.
+    from ghosttrace.incidents.detection import failed_operation
+    states = {await failed_operation(session, a): a.state for a in (await session.execute(select(Alert))).scalars()}
+    assert states[("order-api", "route", "/orders/1001")] == "resolved"
+    assert states[("order-mcp", "tool", "get_order")] == "firing" and states[("support-agent", "tool", "get_order")] == "firing"
+    assert await sweep_incident_recovery(session, now=datetime.now(UTC) + timedelta(seconds=120)) == []
+    # The agent's get_order call succeeds through the MCP server, in one trace (tool success + linked server span).
+    common = {"tenant_id": span.tenant_id, "project_id": span.project_id, "resource_id": span.resource_id,
+              "observed_at": datetime.now(UTC), "provenance": "observed", "trace_id": "e" * 32}
+    tool_ok = [Event(event_id="manual-mcp-get-order", type="span.ended", occurred_at=datetime.now(UTC), service="order-mcp",
+                     source="otel:order-mcp", payload={"span_kind": "server", "http_status": 200, "tool_name": "get_order"},
+                     **common),
+               Event(event_id="manual-agent-get-order", type="tool.succeeded", occurred_at=datetime.now(UTC),
+                     service="support-agent", source="agent:support-agent", payload={"tool_name": "get_order"}, **common)]
+    session.add_all(tool_ok)
+    await session.flush()
+    await process_recoveries(session, tool_ok)
     assert all(a.state == "resolved" for a in (await session.execute(select(Alert))).scalars())
     await sweep_incident_recovery(session, now=datetime.now(UTC) + timedelta(seconds=120))
     await session.commit()

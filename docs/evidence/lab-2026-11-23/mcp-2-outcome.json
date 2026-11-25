@@ -1,0 +1,148 @@
+{
+  "kind": "mcp",
+  "run": 2,
+  "scenario": "GT-F002",
+  "result": "NOT_COMPLETED",
+  "strict": "STRICT_FAIL",
+  "reason": "owner did not approve or apply patch v1 before the lab deadline; the driver stopped 89 s before the TTL and restored the lab (verified, signed)",
+  "facts": {
+    "experiment": "6295260b-76dd-43d7-9b82-6be480a8b8d7",
+    "incident": "55f78d69-b120-45a5-bbb1-27dcc75a34a7",
+    "patch": "8c0b1381-2ab5-4ba7-860b-4afc6f5c31ec",
+    "digest": "sha256:861cd226b6d575ca3ab125e4ae69e9ec3ff2e0b183bd3c556ee50bf0787ef387",
+    "awaiting_since": "2026-11-23T13:56:45Z",
+    "deadline": "2026-11-23T14:25:07Z",
+    "restore_requested": "2026-11-23T14:23:38Z",
+    "approvals_for_patch": 0,
+    "patch_status_after": "proposed",
+    "incident_after": "awaiting_approval/open"
+  },
+  "separate_defect": {
+    "check": "1_agent_tool_calls_failed",
+    "detail": "fault chat 1 got HTTP 500 with no task: the support agent raised an unhandled httpx ConnectError (All connection attempts failed) while connecting to the MCP server, which the injection had just recreated; chats 2 and 3 failed as designed (connection refused to order-api). The strict check counts this as FAIL; it was not relaxed."
+  },
+  "strict_checks": [
+    {
+      "name": "1_fault_injected_real",
+      "ok": true,
+      "mode": "real",
+      "attested": true,
+      "faulty_commit": "7c0a59c2c1d3432cc18f342b9cddb49ab09108bb"
+    },
+    {
+      "name": "1_agent_tool_calls_failed",
+      "ok": false,
+      "chats": [
+        null,
+        "failed",
+        "failed"
+      ],
+      "tool": "track_shipping"
+    },
+    {
+      "name": "2_alerts_fired_and_incident_open_until_apply",
+      "ok": false,
+      "alerts": [
+        [
+          "R11",
+          "2026-11-23T13:55:15.648246+00:00",
+          null
+        ],
+        [
+          "R11",
+          "2026-11-23T13:55:18.849999+00:00",
+          null
+        ]
+      ],
+      "apply_requested": "None",
+      "incident_resolved_at": "None"
+    },
+    {
+      "name": "3_llm_root_cause_and_patch",
+      "ok": true,
+      "diagnosis_generated_by": "rules_and_llm",
+      "llm_status": "ok",
+      "patch_generated_by": "llm",
+      "rule": "R11",
+      "location": "deploy/lab.env:2",
+      "patch_files": [
+        "deploy/lab.env"
+      ]
+    },
+    {
+      "name": "4_sandbox_reproduction_and_verification",
+      "ok": true,
+      "reproduction": [
+        "reproduced",
+        "real"
+      ],
+      "verification": [
+        "PASSED",
+        "real"
+      ]
+    },
+    {
+      "name": "5_owner_approved_and_applied_before_deadline",
+      "ok": false,
+      "approved_by": null,
+      "approved_at": null,
+      "consumed_at": null,
+      "apply_requested": "None",
+      "deadline": "2026-11-23T14:25:07.725228Z"
+    },
+    {
+      "name": "6_mcp_tool_and_agent_task_succeed_after_fix",
+      "ok": false,
+      "apply_status": null,
+      "attested": null,
+      "failed_tools": [
+        "track_shipping"
+      ],
+      "tool_verdicts": null,
+      "unproven": null,
+      "runner_replays": [],
+      "agent_chat": null,
+      "agent_chat_live_patch": null,
+      "agent_chat_at": "None",
+      "restore_requested": "2026-11-23 14:23:38.513416+00:00"
+    },
+    {
+      "name": "7_alerts_closed_by_business_route_not_health",
+      "ok": false,
+      "recovery": [
+        null,
+        null
+      ],
+      "expected": [
+        "tool:track_shipping",
+        "tool:track_shipping"
+      ],
+      "alert_ends": [
+        "None",
+        "None"
+      ],
+      "apply_requested": "None",
+      "recovered_by_other_instance": [
+        true,
+        true
+      ]
+    },
+    {
+      "name": "8_resolved_after_recovery_and_stable_window",
+      "ok": false,
+      "workflow": "awaiting_approval",
+      "state": "open",
+      "business_recovered": "None",
+      "resolved_at": "None",
+      "seconds_after_last_alert": null,
+      "stable_seconds": 60
+    },
+    {
+      "name": "8_lab_restored_verified_signed",
+      "ok": true,
+      "status": "restored",
+      "restore_verified": true,
+      "attested": true
+    }
+  ]
+}

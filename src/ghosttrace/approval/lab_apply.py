@@ -36,13 +36,24 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace.audit import chain
-from ghosttrace.db.models import Approval, Job, LabApply, PatchCandidate, Target, VerificationRun
+from ghosttrace.config import get_settings
+from ghosttrace.db.models import (
+    Approval,
+    Incident,
+    Job,
+    LabApply,
+    PatchCandidate,
+    Target,
+    VerificationRun,
+)
 from ghosttrace.domain.ports import RunnerJobSpec
 from ghosttrace.jobs import queue
 from ghosttrace.lab.repository import GitError, LabRepo, commit_message
+from ghosttrace.repair import recovery_probes
 from ghosttrace.runner.attestation import is_attested
 from ghosttrace.runner.dispatch import RunnerDispatcher, on_result
 from ghosttrace.runner.protocol import RunnerResult, StageReport
+from ghosttrace.security.policy import PolicySet
 
 STEP_JOB_KIND = "lab.apply.advance"
 ACTIVE = ("requested", "committed", "rollback_pending")
@@ -225,10 +236,30 @@ async def _acceptance_spec(session: AsyncSession, apply: LabApply, target: Targe
     if run is None or vjob is None or not (vjob.payload or {}).get("tests"):
         return None
     knobs = dict((target.repair_scope or {}).get("lab_acceptance") or {})
+    patch = await session.get(PatchCandidate, apply.patch_id)
+    incident = await session.get(Incident, patch.incident_id) if patch is not None else None
     return {"tests": vjob.payload["tests"], "manifest": vjob.payload.get("manifest"),
             "health_timeout_seconds": int(knobs.get("health_timeout_seconds", 120)),
             "stability_seconds": int(knobs.get("stability_seconds", 10)),
-            "replay_runs": int(knobs.get("replay_runs", 3))}
+            "replay_runs": min(int(knobs.get("replay_runs", 3)), recovery_probes.MAX_RUNS_PER_TOOL),
+            "recovery": await _recovery_spec(session, incident, target)}
+
+
+async def _recovery_spec(session: AsyncSession, incident: Incident | None, target: Target) -> dict[str, Any]:
+    """Every failed tool operation of the incident, and which of them the runner may replay
+    (spec mcp-recovery-evidence). A policy that cannot be read replays nothing (fail closed)."""
+
+    if incident is None:
+        return {"calls": [], "unproven": [], "failed_on": {}}
+    tools = await recovery_probes.failed_tools(session, incident)
+    try:
+        policy = PolicySet(get_settings().ghosttrace_policy_file)
+    except (OSError, ValueError) as exc:
+        return {"calls": [], "failed_on": {t: [s] for s, t in tools},
+                "unproven": [{"tool": t, "service": s, "reason": f"tool policy unavailable: {type(exc).__name__}"}
+                             for s, t in tools]}
+    identity = str((target.repair_scope or {}).get("repro_identity") or "demo-ada")
+    return recovery_probes.plan_recovery(policy, tools, identity=identity).as_spec()
 
 
 async def _dispatch_step(session: AsyncSession, apply: LabApply) -> None:

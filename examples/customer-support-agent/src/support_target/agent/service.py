@@ -113,7 +113,7 @@ class SupportAgentRuntime:
             self.security, self.policy, context_getter=self._guard_context,
             sink=self.sink, pending=self.pending,
         )
-        tools = build_tools(self.backend, on_tool_error=self._on_tool_error)
+        tools = build_tools(self.backend, on_tool_error=self._on_tool_error, on_tool_success=self._on_tool_success)
         self.agent = build_support_agent(self.model, tools, [self.guard]) if self.model else None
 
     def _guard_context(self) -> GuardContext:
@@ -123,10 +123,10 @@ class SupportAgentRuntime:
             trace_id=ctx.trace_id, span_id=ctx.span_id,
         )
 
-    def _on_tool_error(self, name: str, message: str) -> None:
+    def _on_tool_error(self, name: str, message: str, error_class: str | None = None) -> None:
         ctx = CURRENT.get()
-        error_class = "connection_refused" if "connection refused" in message else (
-            "http_5xx" if "HTTP 5" in message else "tool_error")
+        error_class = error_class or ("connection_refused" if "connection refused" in message else (
+            "http_5xx" if "HTTP 5" in message else "tool_error"))
         attrs: dict[str, Any] = {"tool_name": name, "error_class": error_class}
         if "HTTP " in message:
             try:
@@ -135,6 +135,12 @@ class SupportAgentRuntime:
                 pass
         self.tool_errors.append((name, error_class))
         self.events.emit("tool.failed", ctx.task_id, attrs, trace_id=ctx.trace_id, span_id=ctx.span_id)
+
+    def _on_tool_success(self, name: str) -> None:
+        """Symmetric to ``tool.failed`` (spec mcp-recovery-evidence): the tool name only, in the task's trace."""
+
+        ctx = CURRENT.get()
+        self.events.emit("tool.succeeded", ctx.task_id, {"tool_name": name}, trace_id=ctx.trace_id, span_id=ctx.span_id)
 
     async def chat(self, customer_key: str, body: ChatIn) -> dict[str, Any]:
         task_id = "task_" + uuid.uuid4().hex
@@ -183,6 +189,8 @@ class SupportAgentRuntime:
                     "trace_id": trace_id,
                     "reply": reply,
                     "status": "failed" if failed_tools else "succeeded",
+                    # Structured failure: which tool failed and how (mcp_unreachable = the tool never ran).
+                    "failed_tools": [{"tool": n, "error_class": c} for n, c in failed_tools],
                     "pending_actions": [
                         {"action_id": p.action_id, "tool": p.tool_name, "arguments": p.arguments}
                         for p in self.pending.pending_for(body.session_id)
