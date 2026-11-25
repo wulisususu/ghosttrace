@@ -15,7 +15,7 @@ GhostTrace 是面向 AI Agent 系统的「证据驱动故障诊断、复现与�
     - RL-07：GT-F004 跑了 3 轮真实注入/恢复（2026-11-09），2026-11-25 冒烟又跑 1 次（6 次对话），export 执行 0 次、哨兵始终为空；GT-F002、GT-F003 各 3/3 PASS（2026-11-12），恢复由 Runner 对 Lab 的实际检查判定；TTL 到期自动恢复也已验证。模型从未尝试导出，所以拒绝路径只由脚本化的工具调用（2026-11-09）和 `/security/decide` 的 AI Aegis `deny`（2026-11-25）证明。
     - RL-13：成功路径 PASS；失败路径（2026-11-12，经所有者审批的回滚演练）：`health_verified` 失败 → 上传证据 → 自动重新部署基线并确认健康 → saga `rolled_back`，补丁 `failed`。
     - RL-15：AI 修复。LLM 诊断（规则 + LLM，二者一致）→ LLM 补丁 → 真实沙箱验证 → 负责人审批 → 应用到 `business_recovered` → 事故 `resolved`：GT-F001 为 2026-11-23 的 run 3–6、8–11 与 2026-11-25 的 `ai-smoke-1`；GT-F002 为 run 4（2026-11-24）与 `mcp-smoke-1`（2026-11-25）。严格检查 STRICT_PASS 的是 GT-F001 的 run 8–11、`ai-smoke-1` 和 GT-F002 的两次；run 3–6 记为 STRICT_FAIL（原因见 `remote-lab-pending.md`）。run 6、10 的首版补丁改名了公开字段、真实验证失败，带失败反馈重新生成的补丁通过并被应用。单一模型、两个故障，不是可靠度指标。
-  - NOT_RUN：RL-04（LayerTrace 在线适配器）、RL-05（Aegis sidecar 容器）、RL-12（真实 Docker 上的探针）；GT-F006（Fault Lab 仍拒绝启动）。
+  - NOT_RUN：RL-04（LayerTrace 在线适配器）、RL-05（Aegis sidecar 容器）、RL-12（真实 Docker 上的探针）；GT-F006（Fault Lab 仍拒绝启动）。RL-04 已在 VPS 上对真实的 LayerTrace 进程（replay 模式）预演，全部步骤通过（`docs/evidence/rl04-2026-11-25/`），但那不是实验主机上部署的控制面。
 - 局限性：[docs/limitations.md](docs/limitations.md)。
 
 ## 上游沿用

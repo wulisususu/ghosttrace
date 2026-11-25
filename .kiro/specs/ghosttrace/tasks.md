@@ -65,7 +65,7 @@
   - [x] 4.3 LayerTrace live adapter validated with LayerTrace's response models; `POST /integrations/layertrace/sync`
   - [x] 4.4 Lease job queue (`SKIP LOCKED`), worker, `POST /incidents/{id}/diagnoses` (202), lab repository and GT-F001 fault patch; GT-F001 diagnosis points at the exact faulty line
     - _Requirements: 14.5_
-- [ ] 4.5 Connect the adapter to a running LayerTrace control plane — NOT_RUN (RL-04)
+- [ ] 4.5 Connect the adapter to a running LayerTrace control plane — NOT_RUN on the lab host (RL-04); VPS rehearsal against a real LayerTrace process PASS 2026-11-25 (`docs/evidence/rl04-2026-11-25/`, spec `layertrace-live-acceptance`)
 
 ## M4 — AI Aegis security integration
 
