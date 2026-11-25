@@ -10,6 +10,12 @@
 - [x] 3. Regression tests `tests/integration/test_incident_reopen_workflow.py` (4 passed)
   - _Requirements: 3.2_
 - [x] 4. Full suite 735 passed; ruff and mypy clean (local, 2026-11-24)
-- [ ] 5. Remote CI on the pushed branch. Pushing needs the owner's go-ahead in this phase.
-- [ ] 6. Deploy when no experiment is live. The next sweep then syncs `95dffeea` (run 4's agent incident:
-  `resolved/investigating` → `resolved`; a new transition row, no rewrite). Read-only check afterwards.
+- [x] 5. Remote CI on the branch the owner pushed: run 45325523684 on `edde508`, success (backend,
+  dependency-audit, web).
+- [x] 6. Deployed `edde508` to the lab on 2026-11-25 (owner's go-ahead). Before: 56 experiments all `restored`, no
+  pending jobs, lab tree clean. After: api healthy, worker up, runner active, 2 listeners on 8080, no worker errors.
+  - The first sweep synced `95dffeea` at 2026-11-25 03:51:48Z: `investigating → resolved`, actor
+    `ghosttrace:recovery`, basis `reopened: true`, `resolved_at` 2026-11-24T02:03:49Z, `investigating_since`
+    2026-11-24T01:57:16Z.
+  - New transition row and audit event seq 1954; earlier rows unchanged. Audit chain verify: ok, 1955 rows.
+  - No incident is left in `resolved/investigating`.
