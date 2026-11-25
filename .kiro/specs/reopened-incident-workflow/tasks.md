@@ -19,7 +19,7 @@
     2026-11-24T01:57:16Z.
   - New transition row and audit event seq 1954; earlier rows unchanged. Audit chain verify: ok, 1955 rows.
   - No incident is left in `resolved/investigating`.
-- [x] 7. Merged into `integration/2026-11-24` (merge `1889fb9`; head `e0605a4`, CI 45565911860) and deployed to the lab on
+- [x] 7. Merged into `integration/2026-11-24` (merge `1889fb9`, now `bcea19c`; head `e0605a4`, now `26b374f`; CI 45565911860) and deployed to the lab on
   2026-11-25 (Kiro IDE session). Live effect in GT-F002 `mcp-smoke-1` (`docs/evidence/lab-2026-11-25/SUMMARY.md`):
   `95dffeea` reopened at 07:30:10Z (`resolved → investigating`, `ghosttrace:detector`, "same fingerprint fired again
   after resolution") and closed at 07:37:20Z (`investigating → resolved`, `ghosttrace:recovery`, "recovered after it

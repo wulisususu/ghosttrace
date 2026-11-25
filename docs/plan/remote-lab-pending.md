@@ -37,7 +37,7 @@ Status values: `PASS` / `PARTIAL` (with what ran),
 Ubuntu 26.04.1, kernel 7.0.0-1014-aws, Docker CE 29.9.3 from download.docker.com. The control plane runs on the
 host's rootful Docker and the lab stack + sandboxes on the runner user's **rootless** Docker, i.e. both on one
 dedicated VM (a deviation from ADR-0007's separate hosts; the control plane still never touches the lab daemon).
-First deployment `20fd6f1`; deployed now: `e0605a4` (`integration/2026-11-24`, 2026-11-25), lab target `a1fc725` (upgraded 2026-11-23); disk grown to 38 GB on 2026-11-12. A Rockchip RK3588 board was tried first and is unsuitable: its BSP kernel lacks eBPF
+First deployment `20fd6f1`; deployed now: `e0605a4` (`integration/2026-11-24`, 2026-11-25; on `main` this tree is `26b374f` after the author-email rewrite, mapping in `docs/evidence/lab-2026-11-25/SUMMARY.md`), lab target `a1fc725` (upgraded 2026-11-23); disk grown to 38 GB on 2026-11-12. A Rockchip RK3588 board was tried first and is unsuitable: its BSP kernel lacks eBPF
 (runc/crun cannot start any container under cgroup v2), TUN (no rootless networking), the iptables raw table,
 nftables and the pids cgroup.
 

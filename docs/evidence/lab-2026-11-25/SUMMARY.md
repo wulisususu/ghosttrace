@@ -42,3 +42,21 @@ Notes:
   host HEAD `e0605a4`, tree clean.
 - Not part of these runs, seen in the database: 10 older incidents are `state: resolved` with the workflow still at
   `patch_proposed` or `awaiting_approval` (the reopen fix covers `investigating` only). Left as they are.
+
+**Commit ids after the author-email rewrite (2026-11-25, before the merge to `main`).** The 10 Kiro IDE commits on
+`integration/2026-11-24` were rewritten from `kiro-ide@users.noreply.github.com` (a format GitHub can map to an
+unrelated account named `kiro-ide`) to `kiro-ide@ghosttrace.invalid`. Trees are identical; no other commit changed.
+CI run 45565911860 and the lab deploy ran on the old ids; the lab host's checkout still shows `e0605a4`.
+
+| Old | New | Commit |
+|---|---|---|
+| `3042123` | `4d3d6d8` | merge `fix/llm-rca-empty-output` |
+| `5c5a947` | `d185a9e` | merge `feat/rca-causal-evidence` |
+| `5d418db` | `4cde241` | merge `feat/mcp-config-repair` |
+| `5b40f71` | `c591e4a` | merge `feat/console-approval-clarity` |
+| `ba6aafd` | `eb1f693` | merge `feat/mcp-recovery-evidence` |
+| `1889fb9` | `bcea19c` | merge `fix/reopened-incident-workflow` |
+| `8cb39f5` | `e81924f` | merge `feat/job-recovery-hardening` |
+| `543cd53` | `742deb5` | merge `feat/guided-demo` |
+| `e0605a4` | `26b374f` | merge `feat/llm-diagnosis-driven-patch` (deployed head) |
+| `769735e` | `c0bcb1c` | docs + this evidence |
