@@ -253,6 +253,6 @@ Real runner results are fed to the result hooks directly in integration tests;
 those are code-path tests, not claims that a sandbox ran. Everything that needs
 Docker or a real model is tracked as RL-01…RL-15 in
 `docs/plan/remote-lab-pending.md`, the source of truth for lab-host results
-(EC2 lab host since 2026-11-09; state of 2026-11-20: PASS RL-01, 02, 03, 07, 08, 09, 10,
-11, 13, 14; PARTIAL RL-06, 15; NOT_RUN RL-04, 05, 12). Code acceptance is
+(EC2 lab host since 2026-11-09; state of 2026-11-25: PASS RL-01, 02, 03, 06, 07, 08, 09, 10,
+11, 13, 14, 15; NOT_RUN RL-04, 05, 12). Code acceptance is
 the remote GitHub Actions run (adopted in `2e144bf`), not a local run.

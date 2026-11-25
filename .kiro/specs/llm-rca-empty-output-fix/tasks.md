@@ -181,7 +181,7 @@
   - 如有疑問，詢問使用者
   - _Requirements: 2.10, 3.9_
 
-- [ ] 5. 真實實驗室驗收（需要 EC2 lab host；agent 不得在本機或以 simulated 結果代替）
+- [x] 5. 真實實驗室驗收（需要 EC2 lab host；agent 不得在本機或以 simulated 結果代替）——5.1–5.6 全部完成（5.4 於 2026-11-22 至 2026-11-25 完成）
   - 前提：任務 4 CI 全綠；依 `docs/runbooks/remote-lab.md` 操作；使用主機上既有的模型金鑰，金鑰、`Authorization` header 與 base URL query string 不得進入證據、log、commit 或對話
   - 花費：預設 profile 單價為 0，`llm_usage.cost_usd` 不可信；每次呼叫前後以 `llm_usage` token 總數乘 provider 價目手算當日累計，推算達 $4 即停止，剩餘項目記 NOT_RUN
   - 證據目錄 `docs/evidence/lab-<date>/`；每個證據檔提交前執行 `uv run python scripts/secret_scan.py`
@@ -209,8 +209,9 @@
 
   - [x] 5.5 依 5.3 的 FAIL 修正：驗證器以既有的 frame 映射規則（`runtime_path_candidates` + `resolve_authorized_file`）把模型引用的容器路徑轉成倉庫路徑，結果仍須在範圍內且檔案存在，映射記在 `validation.notes`；prompt `rca-v3` 要求照 `SOURCE` 的路徑寫（`7466a0c`，單元測試含範圍外、相鄰目錄、`..`、不存在檔案仍被拒；分支 CI 通過）
   - [x] 5.6 新一輪 5 次獨立 GT-F001 RCA 試驗（`rca-v3`）——PASS 5/5（2026-11-20，`rca-v3-1..5.json`，OWNER 授權）：全部首次 `stop`、≤2261 tokens；模型都寫倉庫路徑，映射未在真機觸發（只有單元測試證據）；`lab_fault.py:56` 仍在 2 次被接受（轉 P0-03）；5 次還原都 verified + attested
-  - [ ] 5.4 一次 PASS 試驗延續完整鏈路，停在 `awaiting_approval`
-    - NOT_RUN：5 次試驗都已還原故障；延續需要新的 GT-F001 注入，TTL 1800 s 立即起算，所以等 OWNER 能在 TTL 內審批時再執行（`driver.py ai-prepare`）
+  - [x] 5.4 一次 PASS 試驗延續完整鏈路，停在 `awaiting_approval`
+    - PASS：2026-11-22 的 AI rehearsal（`docs/evidence/lab-2026-11-22/`）以通過驗證的 LLM 診斷（`llm_001`）為補丁依據，LLM 補丁真實驗證通過並 attested，停在 `awaiting_approval`（未核准、已還原）。與下方原寫法不同：用的是新注入的 incident，不是 5.3 的（那些故障已還原）。之後由 OWNER 核准並 apply 到 `business_recovered`：GT-F001 2026-11-23 run 3–6、8–11（`docs/evidence/lab-2026-11-23/`）與 2026-11-25 `ai-smoke-1`（`docs/evidence/lab-2026-11-25/`）
+    - 原先記錄：NOT_RUN：5 次試驗都已還原故障；延續需要新的 GT-F001 注入，TTL 1800 s 立即起算，所以等 OWNER 能在 TTL 內審批時再執行（`driver.py ai-prepare`）
     - 取 5.3 中一次 PASS 的 incident，以該 LLM 診斷觸發 LLM 補丁產生 → 真實驗證；狀態到 `awaiting_approval` 即停止並通知 OWNER
     - agent 不得核准、不得 apply、不得代為呼叫審批 API；由 OWNER 依既有流程核准並 apply，`business_recovered` 結果由 OWNER 執行後記錄到證據
     - 5.3 無 PASS 時本任務記 NOT_RUN；OWNER 尚未核准時，核准與 apply 部分記 NOT_RUN
@@ -225,7 +226,8 @@
   - 執行 `uv run python scripts/secret_scan.py`，推送後確認 CI 仍全綠
   - _Requirements: 2.1, 2.10_
 
-- [ ] 7. Checkpoint - 最終確認
+- [x] 7. Checkpoint - 最終確認
+  - PASS 2026-11-25（Kiro IDE）：本分支已合入 `integration/2026-11-24`；`e0605a4` 上 CI run 45565911860 全綠；`remote-lab-pending.md`、README、`limitations.md` 與證據同步（RL-15 PASS）；NOT_RUN 項目（RL-04、05、12）未記為 PASS；simulated 結果未記為真實驗證。合併到 `main` 仍待 OWNER
   - 確認 CI 全綠、文件狀態與證據一致、沒有 NOT_RUN 被記為 PASS、沒有 simulated 結果被記為真實驗證
   - 合併到 `main` 由 OWNER 決定；如有疑問，詢問使用者
 

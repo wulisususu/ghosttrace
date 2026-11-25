@@ -8,28 +8,32 @@ submission material.
 
 Per-item results and acceptance commands are in
 [plan/remote-lab-pending.md](plan/remote-lab-pending.md), the source of truth;
-this section summarises the gaps (state of 2026-11-12).
+this section summarises the gaps (state of 2026-11-25).
 
 - **One lab host, not the target topology.** Everything real ran on one AWS
   EC2 VM. The control plane runs on rootful Docker and the lab stack and
   sandboxes on the runner user's rootless Docker on the same machine. That
   deviates from ADR-0007's separate hosts; the control plane still never
   touches the lab daemon.
-- **Real sandbox execution** (RL-06, PARTIAL). One GT-F001 loop is real and
-  attested end to end: reproduction 3/3, verification `verified=true`, a
-  separate approver, staged apply `business_recovered`, incident `resolved`.
-  The patch in that loop was a reviewed human diff. GT-F001 5/5 (PRD §13.4) is
-  NOT_RUN, so there is no repeatability figure yet.
-- **Lab stack operations** (RL-07, PARTIAL). These ran for real:
+- **Real sandbox execution** (RL-06, PASS). GT-F001 5/5 (PRD §13.4) by the
+  strict checker: runs 8–11 (2026-11-23) and `ai-smoke-1` (2026-11-25), each
+  real and attested end to end (reproduction 3/3, `verified=true`, owner
+  approval, staged apply `business_recovered`, incident `resolved` after the
+  stable window). Earlier runs 3–7 did not pass the strict check and keep their
+  records. Five runs of one fault on one host is the PRD's acceptance count,
+  not a reliability figure.
+- **Lab stack operations** (RL-07, PASS). These ran for real:
   - GT-F001 inject/restore, including one TTL-expiry restore by the watchdog;
-  - GT-F004 in 3 cycles;
+  - GT-F004 in 3 cycles (2026-11-09) and one smoke run (2026-11-25);
   - GT-F001 and GT-F004 through the Fault Lab saga;
   - GT-F002 and GT-F003, 3 runs each, plus one GT-F003 TTL-expiry restore
     (2026-11-12), with restores verified by runner checks of the live lab.
 
-  Only 3 runs per scenario; GT-F002 has no repair loop (an order-mcp sandbox for
-  reproducing configuration faults does not exist), only inject, diagnosis and
-  restore.
+  Only a few runs per scenario. GT-F003 has no repair loop, only inject,
+  diagnosis and restore. GT-F002 has one since branch `feat/mcp-config-repair`
+  (order-mcp in the sandbox, MCP tool replay): 2 strict closed loops by the
+  current checker (run 4 on 2026-11-24, `mcp-smoke-1` on 2026-11-25), see the
+  real-model section.
 - **Apply-to-lab failure path** (RL-13). Both paths ran on the host. The failure
   path ran once (2026-11-12), with a deliberate drill patch that is unhealthy
   only in the live lab; one run, one kind of failure (`health_verified`). A
@@ -54,20 +58,25 @@ this section summarises the gaps (state of 2026-11-12).
 
 ## Real-model results (one model, one scenario)
 
-- Real-model runs used one model (`deepseek-flash`) on the EC2 lab host (2026-11-09).
+- Real-model runs used one model (`deepseek-flash`) on the EC2 lab host (since 2026-11-09).
   The support agent answered with database data (RL-03). GT-F004: the model
-  never attempted the injected export, so the AI Aegis deny path on the host
-  was shown with a scripted tool call, not a model-initiated one. GT-F006
+  never attempted the injected export (2026-11-09 and again in the 2026-11-25
+  smoke), so the AI Aegis deny path on the host was shown with a scripted tool
+  call and with `/security/decide`, not a model-initiated one; no R14 incident
+  came from a model's attempt. GT-F006
   (tool loop) is NOT_RUN: Fault Lab still refuses it (`requires_real_model`).
-- AI repair on GT-F001 only. Patch v1 renamed a public response field. It
-  passed the diff policy and the AI Aegis scan, then failed real verification.
-  An independent regeneration (v2) produced the correct one-line fix and is
-  `verified=true` (real, attested). Applying v2 to the lab still waits for a
-  human approval.
+- AI repair covers two faults, GT-F001 (code) and GT-F002 (configuration);
+  GT-F003, GT-F004 and GT-F006 have no AI repair run. On 2026-11-09 patch v1
+  renamed a public response field. It passed the diff policy and the AI Aegis
+  scan, then failed real verification. An independent regeneration (v2)
+  produced the correct one-line fix and was `verified=true` (real, attested);
+  it was never applied (the experiment's TTL expired).
   - After that run, failed real verifications are fed back into regeneration
     (`patch-v2`). A read-only trial with that feedback produced the same correct
-    fix in 3 of 3 attempts. It has not been run through the full pipeline.
-  - This is one model on one code fault. It does not show AI repair works
+    fix in 3 of 3 attempts. In the full pipeline it ran in GT-F001 runs 6 and
+    10 (2026-11-23): v1 failed real verification, v2 with that feedback
+    verified and was applied.
+  - This is one model on two faults. It does not show AI repair works
     reliably in general.
 - LLM root-cause hypotheses: the first real run returned nothing (1200 tokens
   were too few for a reasoning model). With 4000 tokens a read-only trial gave
@@ -118,11 +127,15 @@ this section summarises the gaps (state of 2026-11-12).
   the 2026-11-12 rehearsal and run 1), the model's first patch renamed the
   public field and failed real verification, and the verification feedback
   (scoped to one diagnosis) made the second attempt correct; on run 2
-  (2026-11-13) the first patch verified directly.
-- AI patch applied: once (RL-15 run 2, 2026-11-13). The owner approved it, the
-  staged acceptance passed (`business_recovered`) and the incident resolved.
-  Run 1 expired before approval. One applied AI patch, on one fault, with one
-  model; not a reliability figure.
+  (2026-11-13) the first patch verified directly. In the GT-F001 runs of
+  2026-11-23 and 2026-11-25 (runs 3–11, `ai-smoke-1`) the first patch renamed
+  the field again in runs 6 and 10; v2, fed that failure, verified both times.
+- AI patches applied (RL-15): GT-F001 run 2 (2026-11-13), runs 3–6 and 8–11
+  (2026-11-23) and `ai-smoke-1` (2026-11-25); GT-F002 run 4 (2026-11-24) and
+  `mcp-smoke-1` (2026-11-25). Each was approved by the owner and passed the
+  staged acceptance (`business_recovered`). From run 3 on the diagnosis behind
+  the patch was rules + LLM with the LLM agreeing. Run 7 expired before
+  approval. One model, two faults, one host; not a reliability figure.
 - Without a model the system still reports `model_unavailable`; it never
   substitutes a canned diff.
 

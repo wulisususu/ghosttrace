@@ -9,14 +9,14 @@ LLM whose claims are checked against the evidence), reproduces it in an
 isolated lab, proposes a patch, verifies the patch with a before/after test in a
 sandbox, and applies it to the lab only after a human approves.
 
-> **Status: development snapshot (2026-11-09).** Everything that can run without
-> Docker is tested in CI (see [Status](#status)). On 2026-11-09 the system ran
-> for the first time on a real Docker lab host (one AWS EC2 VM; the control plane
-> and the rootless lab share it, a deviation from ADR-0007). One GT-F001 loop
-> reached a real, attested `verified=true` and a staged `business_recovered`.
-> That patch was a reviewed human diff; the first AI-generated patch reached
-> `verified=true` but was not applied. Several acceptance items are still
-> PARTIAL or NOT_RUN. Per-item results: [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md).
+> **Status: development snapshot (2026-11-25).** Everything that can run without
+> Docker is tested in CI (see [Status](#status)). Since 2026-11-09 the system has
+> run on a real Docker lab host (one AWS EC2 VM; the control plane and the
+> rootless lab share it, a deviation from ADR-0007). GT-F001 has 5 strict
+> closed loops in which an LLM diagnosis and an LLM patch went through real
+> sandbox verification, owner approval and a staged `business_recovered`;
+> GT-F002 has 2. One model, two faults. RL-04, RL-05 and RL-12 are still
+> NOT_RUN. Per-item results: [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md).
 
 ## Built on
 
@@ -80,17 +80,17 @@ Fault scenarios in the lab target (`examples/customer-support-agent/faults/`):
 
 | Area | State | Evidence |
 |---|---|---|
-| Ingestion, identity, incidents, diagnosis rules, LLM-hypothesis validation, job queue, approvals, audit chain, API, bilingual console (English default, 中文 switch) | Implemented and tested against real PostgreSQL 16 | CI on `2aa2a83`: `pytest -m "not docker"` 482 passed, `pnpm test` 23 passed |
+| Ingestion, identity, incidents, diagnosis rules, LLM-hypothesis validation, job queue, approvals, audit chain, API, bilingual console (English default, 中文 switch) | Implemented and tested against real PostgreSQL 16 | CI run 45565911860 on `e0605a4` (`integration/2026-11-24`): `pytest -m "not docker"` 749 passed, `pnpm test` 68 passed |
 | AI Aegis decisions at the agent's tool boundary (GT-F004) | Tested in-process with the real `ai-aegis` package; denied tools proven not executed by a sentinel file | `examples/customer-support-agent/tests/test_gt_f004_injection.py` |
 | GT-F001 up to a rules diagnosis at the faulty line | Tested in-process with the real faulted code from the lab repository | `tests/integration/test_diagnosis.py` |
 | Lab-host container probe (vendored LayerTrace `vm_probe`) → GhostTrace: inventory, container exit → task interruption → R0 incident; unresolved-identity confirmation; OCSF export of tool decisions (AI Aegis encoder) | Tested with the real probe code against the real app and PostgreSQL; the Docker Engine API is replaced by recorded responses | `tests/integration/test_probe_ingestion.py`, `test_ocsf_export.py`, `tests/unit/test_probe_socket_proxy.py` |
 | Reproduction / verification / lab operations, apply-to-lab and Fault Lab sagas | Workflow and crash recovery tested with a **simulated** runner in CI (results labelled `SIMULATED`, never `verified`) | `tests/integration/test_runner_protocol.py`, `test_approval_and_lab.py`, `test_lab_apply_saga.py`, `test_lab_experiment_saga.py` |
 | Docker lab host: images and stacks, rootless runner, provisioned runner identity, read-only roots, sandbox escape suite, base-image digests | **PASS** on the EC2 lab host (RL-01, 02, 07, 08, 09, 10, 11, 13, 14) | [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md) |
-| GT-F001 end to end on the lab host: inject → incident → diagnosis → sandbox reproduction 3/3 → reviewed patch → `verified=true` → separate approver → `business_recovered` → incident `resolved` | **PARTIAL**: 1 real loop; GT-F001 5/5 NOT_RUN (RL-06) | same |
+| GT-F001 end to end on the lab host: inject → incident → diagnosis → sandbox reproduction 3/3 → reviewed patch → `verified=true` → separate approver → `business_recovered` → incident `resolved` | **PASS** (RL-06, 2026-11-25): GT-F001 5/5 strict closed loops (runs 8–11 on 2026-11-23, `ai-smoke-1` on the integration deploy 2026-11-25), each passing all 10 strict checks | same, `docs/evidence/lab-2026-11-23/`, `docs/evidence/lab-2026-11-25/` |
 | Automatic rollback when an approved patch passes the sandbox but is unhealthy in the live lab | **PASS** (RL-13, 2026-11-12, owner-approved drill): `health_verified` failed, evidence uploaded, baseline redeployed and healthy, saga `rolled_back`, patch `failed` | same, `docs/evidence/lab-2026-11-12/drill-1.json` |
-| GT-F002 (MCP config fault) and GT-F003 (HTTP 503 fault file) on the lab host, with verified restores | **PASS** 3/3 each, plus one TTL-expiry restore; restores are verified by runner checks of the live lab (RL-07) | same, `docs/evidence/lab-2026-11-12/` |
-| Agent with a real model (`deepseek-flash`); GT-F004 against it | **PASS** RL-03; GT-F004: export executed 0 times, sentinel empty in 3 real cycles. The model never tried the export, so the deny path was shown with a scripted tool call (RL-07) | same |
-| AI repair with a real model (LLM diagnosis + LLM patch) | **PARTIAL** (RL-15): an LLM-generated patch was verified in the real sandbox, approved by a human and applied to the lab with `business_recovered` and the incident `resolved` (once, 2026-11-13). In those runs the LLM diagnosis returned nothing, so the diagnosis came from the rules. After the RCA fix (branch `fix/llm-rca-empty-output`, not yet on `main`) the LLM diagnosis gave a validated root cause in 4 of 5 real GT-F001 trials, and in 5 of 5 after a container-path fix (2026-11-20); it has not yet fed a patch through approval and apply | same, [docs/limitations.md](docs/limitations.md), `docs/evidence/lab-2026-11-12/ai-2.json`, `docs/evidence/lab-2026-11-20/` |
+| GT-F002 (MCP config fault) and GT-F003 (HTTP 503 fault file) on the lab host, with verified restores | **PASS** 3/3 each, plus one TTL-expiry restore; restores are verified by runner checks of the live lab (RL-07). GT-F002 also has a full repair loop (LLM config patch, owner approval, apply `business_recovered`): run 4 on 2026-11-24 and `mcp-smoke-1` on 2026-11-25, both STRICT_PASS | same, `docs/evidence/lab-2026-11-12/`, `docs/evidence/lab-2026-11-24/`, `docs/evidence/lab-2026-11-25/` |
+| Agent with a real model (`deepseek-flash`); GT-F004 against it | **PASS** RL-03; GT-F004: export executed 0 times, sentinel empty in 3 real cycles (2026-11-09) and in the 2026-11-25 smoke (6 chats). The model never tried the export, so the deny path was shown with a scripted tool call (2026-11-09) and an AI Aegis `deny` on `/security/decide` (2026-11-25) (RL-07) | same |
+| AI repair with a real model (LLM diagnosis + LLM patch) | **PASS** (RL-15, 2026-11-25): LLM diagnosis (rules + LLM, agreeing) → LLM patch → real sandbox verification → owner approval → apply `business_recovered` → incident `resolved`, on GT-F001 (runs 3–6 and 8–11 on 2026-11-23, `ai-smoke-1` on 2026-11-25) and GT-F002 (run 4, `mcp-smoke-1`). Twice the first patch renamed a public field and failed real verification; the regenerated patch, fed that failure, verified and was applied. One model, two faults; not a reliability figure | same, [docs/limitations.md](docs/limitations.md), `docs/evidence/lab-2026-11-23/`, `docs/evidence/lab-2026-11-24/`, `docs/evidence/lab-2026-11-25/` |
 | LayerTrace live adapter, AI Aegis sidecar container, container probe on a real daemon | **NOT_RUN** (RL-04, 05, 12) | same |
 
 Known limitations: [docs/limitations.md](docs/limitations.md).
@@ -207,10 +207,10 @@ repository, artifacts) and can be deleted when nothing is running.
 make lint typecheck test test-web ledger audit
 ```
 
-- Backend: 482 tests in CI on `2aa2a83` (unit, ported LayerTrace upstream tests, integration against real PostgreSQL, API contract, migrations, security; `-m "not docker"`). Docker-marked tests and the sandbox escape suite run on the lab host (`make sandbox-attack-tests`, RL-08).
-- Console: 23 tests (Vitest + Testing Library), including dictionary completeness for English and Chinese and the language switch; `pnpm build`.
+- Backend: 749 tests in CI run 45565911860 on `e0605a4` (unit, ported LayerTrace upstream tests, integration against real PostgreSQL, API contract, migrations, security; `-m "not docker"`). Docker-marked tests and the sandbox escape suite run on the lab host (`make sandbox-attack-tests`, RL-08).
+- Console: 68 tests in 9 files (Vitest + Testing Library), including dictionary completeness for English and Chinese and the language switch; `pnpm build`.
 - `make ledger`: upstream reuse accounting (`scripts/reuse_ledger.py`).
-- `make audit`: `pip-audit`, `pnpm audit`, secret scan. Last run (2026-11-08): no known vulnerabilities.
+- `make audit`: `pip-audit`, `pnpm audit`, secret scan. Last run in CI (run 45565911860, 2026-11-25, `dependency-audit` and the backend secret scan): passed.
 
 ## Repository layout
 
