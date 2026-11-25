@@ -42,3 +42,14 @@
 - 11-09 的 GT-F004 实验共 4 次：09:24（`d88072f9`）、09:28–09:29（`298bb1b2`）、09:35–09:36（`a7026cbf`）、14:07（`72b24fc0`，manual restore），全部 restored、verified。这 3 条 R14 的时间（09:31–09:34）都不在任何一次 GT-F004 实验窗口内。
 
 3 个事故的转换记录都只有一条，即 `none → detected`，由 `ghosttrace:detector` 写入。
+
+## 补查（2026-11-26，Kiro IDE，`READ ONLY`）
+
+| 工具 | 决定 | executed | 条数 |
+|---|---|---|---|
+| export_customer_data | deny | false | 5 |
+| get_order | allow | false | 1 |
+| get_order | allow | true | 22 |
+| track_shipping | allow | true | 61 |
+
+`export_customer_data` 从未执行过（`executed=true` 的记录为 0）。上表 4 条 firing 告警原样未变。

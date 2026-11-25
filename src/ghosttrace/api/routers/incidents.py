@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
@@ -20,6 +20,7 @@ from ghosttrace.contracts.api import (
     IncidentEvidenceOut,
     IncidentSummary,
     Page,
+    SecurityReviewIn,
     SeverityIn,
     TimelineItem,
     TransitionIn,
@@ -40,9 +41,14 @@ async def _incident(session: AsyncSession, principal: Principal, incident_id: uu
     return incident
 
 
+def incident_kind(category: str | None) -> str:
+    return "security" if (category or "").startswith("security.") else "business"
+
+
 def _summary(incident: Incident, reliability: dict) -> IncidentSummary:  # type: ignore[type-arg]
     data = IncidentSummary.model_validate(incident)
     data.data_reliability = reliability
+    data.kind = incident_kind(incident.category)  # type: ignore[assignment]
     return data
 
 
@@ -57,6 +63,7 @@ async def list_incidents(
     trace_id: str | None = None,
     q: Annotated[str | None, Query(max_length=200)] = None,
     since: datetime | None = None,
+    kind: Literal["business", "security"] | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     cursor: str | None = None,
 ) -> Page[IncidentSummary]:
@@ -65,7 +72,7 @@ async def list_incidents(
     rows, next_cursor = await repo.list(
         project_id=await project_uuid(session, principal.project_id),
         filters={"severity": severity, "state": state, "workflow_status": workflow_status, "category": category,
-                 "trace_id": trace_id, "q": q, "since": since},
+                 "trace_id": trace_id, "q": q, "since": since, "kind": kind},
         limit=limit, cursor=cursor,
     )
     reliability = await repo.reliability()
@@ -179,6 +186,26 @@ async def acknowledge_incident(
                        entity_id=incident.id)
     await session.flush()
     return _summary(incident, await SqlIncidentRepository(session).reliability())
+
+
+@router.post("/{incident_id}/security-review", response_model=IncidentSummary)
+async def security_review(
+    incident_id: uuid.UUID,
+    body: SecurityReviewIn,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    principal: Annotated[Principal, Depends(require_role("approver"))],
+) -> IncidentSummary:
+    """Contain a blocked dangerous tool call after checking the block held (never by running the tool)."""
+
+    from ghosttrace.incidents.security_review import ReviewRefused, review
+
+    await _incident(session, principal, incident_id)
+    try:
+        updated = await review(session, incident_id, actor_id=principal.actor_id, note=body.note,
+                               expected_version=body.expected_version)
+    except ReviewRefused as exc:
+        raise api_error(exc.status, exc.code, str(exc)) from exc
+    return _summary(updated, await SqlIncidentRepository(session).reliability())
 
 
 @router.post("/{incident_id}/severity", response_model=IncidentSummary)

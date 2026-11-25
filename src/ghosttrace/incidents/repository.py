@@ -47,6 +47,10 @@ class SqlIncidentRepository:
         for column in ("severity", "state", "workflow_status", "category"):
             if filters.get(column):
                 query = query.where(getattr(Incident, column) == filters[column])
+        if filters.get("kind") == "security":
+            query = query.where(Incident.category.like("security.%"))
+        elif filters.get("kind") == "business":
+            query = query.where(or_(Incident.category.is_(None), ~Incident.category.like("security.%")))
         if filters.get("trace_id"):
             query = query.where(Incident.trace_id == filters["trace_id"])
         if filters.get("since"):

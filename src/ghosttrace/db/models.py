@@ -295,6 +295,9 @@ INCIDENT_WORKFLOW_STATES = (
     "failed",
     "cancelled",
     "insufficient_evidence",
+    # Security incidents only (spec historical-alert-reconciliation): the dangerous action was blocked, proven not
+    # executed, and reviewed by a person. Not a business recovery and not a fix.
+    "contained",
 )
 
 

@@ -17,7 +17,7 @@ const PIPELINE = ["detected", "investigating", "reproduced", "patch_proposed", "
 
 function Headline({ o }: { o: Overview }) {
   const { t } = useI18n();
-  const open = o.incidents.open;
+  const open = o.incidents.open_business ?? o.incidents.open; // security events are counted apart
   const first = open === 0 ? t("overview.headlineNone") : open === 1 ? t("overview.headlineOpenOne") : t("overview.headlineOpen", { n: open });
   const second = o.verified_fixes > 0 ? t("overview.verifiedSome", { n: o.verified_fixes }) : t("overview.verifiedNone");
   return <h1 className="font-wide text-[38px] font-black leading-[0.98] tracking-tight sm:text-6xl">{first}<br />{second}</h1>;
@@ -60,8 +60,16 @@ export function DashboardPage() {
             <>
               <div className="grid gap-x-6 gap-y-4 md:grid-cols-12">
                 <div className="md:col-span-4">
-                  <Stat highlight={o.incidents.open > 0} label={`01 ${t("overview.kOpen")}`} value={o.incidents.open} to="/incidents"
-                    hint={awaiting ? t("overview.kOpenNote", { n: awaiting }) : t("overview.kOpenNoneNote")} />
+                  <Stat highlight={(o.incidents.open_business ?? o.incidents.open) > 0} label={`01 ${t("overview.kOpen")}`}
+                    value={o.incidents.open_business ?? o.incidents.open} to="/incidents?kind=business"
+                    hint={<>
+                      {awaiting ? t("overview.kOpenNote", { n: awaiting }) : t("overview.kOpenNoneNote")}
+                      {o.incidents.security && (
+                        <Link to="/incidents?kind=security&state=" className="mt-0.5 block" data-testid="security-apart">
+                          {t("overview.kSecurityNote", { open: o.incidents.security.open, contained: o.incidents.security.contained })}
+                        </Link>
+                      )}
+                    </>} />
                 </div>
                 <div className="grid gap-x-6 gap-y-4 sm:grid-cols-3 md:col-span-8">
                   <Stat label={`02 ${t("overview.kVerified")}`} value={o.verified_fixes} dim={o.verified_fixes === 0} hint={t("overview.kVerifiedNote")} to="/verifications" />

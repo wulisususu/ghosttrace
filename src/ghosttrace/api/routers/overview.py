@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace.api.auth import Principal, require_role
@@ -62,6 +62,20 @@ async def overview(
         "tasks": {"total": sum(tasks.values()), **tasks},
         "incidents": {"open": await count(select(func.count(Incident.id)).where(Incident.project_id == project.uuid,
                                                                                  Incident.state != "resolved")),
+                      # spec historical-alert-reconciliation R3: business faults apart from security events;
+                      # a contained security incident is neither an open business fault nor a fix.
+                      "open_business": await count(select(func.count(Incident.id)).where(
+                          Incident.project_id == project.uuid, Incident.state != "resolved",
+                          or_(Incident.category.is_(None), ~Incident.category.like("security.%")))),
+                      "security": {
+                          "total": await count(select(func.count(Incident.id)).where(
+                              Incident.project_id == project.uuid, Incident.category.like("security.%"))),
+                          "contained": await count(select(func.count(Incident.id)).where(
+                              Incident.project_id == project.uuid, Incident.category.like("security.%"),
+                              Incident.workflow_status == "contained")),
+                          "open": await count(select(func.count(Incident.id)).where(
+                              Incident.project_id == project.uuid, Incident.category.like("security.%"),
+                              Incident.state != "resolved", Incident.workflow_status != "contained"))},
                       "by_workflow": by_workflow, "by_severity": by_severity},
         "verified_fixes": await count(select(func.count(VerificationRun.id)).where(VerificationRun.verified.is_(True))),
         "simulated_verifications": await count(select(func.count(VerificationRun.id))

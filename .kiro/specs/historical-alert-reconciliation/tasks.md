@@ -1,20 +1,48 @@
 # Implementation Plan — 历史告警与事故治理
 
-> `[x]` 表示已完成，并附证据；`[ ]` 表示未完成。分支 `feat/historical-alert-reconciliation`，从 `main` `d4eb06a` 切出。
-> 本分支在工作包 A 合并后，先把 main 合入，再继续实现。
+> `[x]` 表示已完成并附证据，`[ ]` 表示未完成。分支 `feat/historical-alert-reconciliation`，从 `main` 的 `d4eb06a` 切出。
+> 2026-11-25 负责人批准，并补充四项要求：
+> - `contained` 不得计入业务修复成功，也不得绕过恢复门禁；
+> - 历史安全事件、告警和审计记录全部保留；
+> - 数据库迁移需要单独授权；
+> - 实际安全复核需要单独授权。
 
-- [x] 0. 只读审计（2026-11-25，Kiro IDE）：R12 的真实来源是 `support-agent GET /health 503`（11-09 07:56），不是 GT-F003；3 条 R14 各对应 1 条 `deny/executed=false`，发生时间在 GT-F004 实验窗口之外。详见 requirements.md 与 `docs/evidence/audit-2026-11-25/alerts.md`
-- [ ] 1. 只读补查：83 条 `allow/executed=true` 的工具名分布，确认其中没有 `export_customer_data`；确认 `support-agent` 的 `/health` 当前仍会产生 server span
+- [x] 0. 只读审计（2026-11-25，Kiro IDE）：
+  - R12 的真实来源是 `support-agent GET /health 503`（11-09 07:56），不是 GT-F003；
+  - 3 条 R14 各对应 1 条 `deny/executed=false`，时间都在 GT-F004 实验窗口之外。
+  - 详见 requirements.md 和 `docs/evidence/audit-2026-11-25/alerts.md`。
+- [x] 1. 只读补查（2026-11-26）：
+  - `export_customer_data` 只有 5 条 deny/executed=false，从未执行；83 条 allow/executed=true 全部是 `get_order` 和 `track_shipping`。
+  - `support-agent` 的 `/health` 由部署时的 TracingMiddleware 记录为 server span，集成测试按 `support_target.agent.service` 的部署方式包装后验证。
   - _Requirements: 1.1, 2.2_
-- [ ] 2. 修改 `detected → resolved` 的 reason 与 basis；编写 R12 集成测试
+- [x] 2. 修改 `detected → resolved` 的原因和依据：
+  - 原因改为「recovered without a repair: alerts resolved by successes of their own operations」，不再写 "transient"；
+  - 依据增加每条告警的 `recovery_event_id`、`recovery_operation`、`ends_at`，以及 `duration_seconds`；
+  - R12 集成测试：`/chat` 成功不会关闭告警，只有 `/health` 返回 200 才关闭，并且要经过恢复门禁。
   - _Requirements: 1.2–1.4, 5.1_
-- [ ] 3. 迁移 0005（`contained`）、更新模型常量、补充迁移测试
+- [x] 3. 迁移 0005：在 `ck_incidents_incident_workflow` 中加入 `contained`；已有 `contained` 行时拒绝回滚。同步更新模型常量；迁移测试覆盖升级和回滚。
   - _Requirements: 4.1_
-- [ ] 4. 实现 `incidents/security_review.py`，并增加对应端点与 workflow 边；`detect_incidents` 支持处置后再次拦截时重新打开；编写集成测试
+- [x] 4. 安全复核：
+  - 新增 `incidents/security_review.py`，前置检查不满足即拒绝（fail closed）；新增 `POST /api/v1/incidents/{id}/security-review`，要求人工 approver 并拒绝自动身份。
+  - workflow 新增边：只有复核能进入 `contained`；只有 detector 在再次拦截时才能把它退出到 `investigating`。
+  - `detect_incidents`：已处置的事故再次拦截时重新进入调查。
+  - 集成测试：成功路径（告警和安全事件不变、门禁不放行、不计入修复）、再次拦截、各类拒绝（角色、版本、运行中实验、工具曾被执行、人工 API、非安全类别）。
   - _Requirements: 2_
-- [ ] 5. 增加派生字段 `kind`、列表筛选与概览分组；控制台 Dashboard、Incidents、R14 告警行与文案；补充 Vitest
+- [x] 5. 业务与安全分开展示：
+  - 后端：派生字段 `kind`；列表支持 `?kind=` 筛选；概览新增 `open_business` 和 `security {total, contained, open}`。
+  - 控制台：Dashboard 的「未关闭业务故障」不含安全事件，安全事件单独列出；Incidents 页增加类型筛选；`contained` 徽标；安全复核卡显示「已拦截 · 未执行」、复核表单和复核记录；中英文案。
+  - Vitest 2 例。
   - _Requirements: 3, 4.2_
-- [ ] 6. 本地全量检查；推送分支；远端 CI 通过；申请合并（在 A 之后）
+- [x] 6a. 本地全量检查（VPS 工作树，main `d4eb06a` + 本分支，2026-11-26）：
+  - ruff、mypy（157 个文件）、reuse ledger（全仓和 core）、secret scan 均无问题；
+  - `pytest -m "not docker"` 755 passed；
+  - web typecheck 通过、Vitest 70 passed、build 通过。
+- [ ] 6b. 推送分支；远端 CI 通过后申请合并，排在 A 之后（把 main 合入本分支，不做 rebase）
   - _Requirements: 5.2_
-- [ ] 7. 实验主机操作（需负责人授权，串行）：空闲时部署并先做 `pg_dump`；预检（agent 健康、llm 已连接）；发一次 `support-agent GET /health`；等恢复门禁通过并取证；负责人在控制台复核 `383d4deb` 与 `a8a4b4b3`；复查后同步文档
+- [ ] 7. 实验主机操作（需负责人单独授权，串行执行）：
+  - 空闲时部署，先 `pg_dump` 备份，再执行迁移 0005（单独授权）；
+  - 预检：agent 健康，llm 已连接；
+  - 发起一次 `support-agent GET /health`，等恢复门禁通过并取证；
+  - 负责人在控制台复核 `383d4deb` 和 `a8a4b4b3`（单独授权）；
+  - 复查后同步文档。
   - _Requirements: 1.5, 5.3_

@@ -33,7 +33,7 @@ const STATUS: Record<string, LegacyTone> = {
   insufficient_evidence: "warn", detected: "warn", open: "warn", high: "warn", firing: "warn",
   needs_attention: "warn", requested: "info", fault_committed: "info", restore_requested: "info", restore_committed: "info",
   running: "info", verifying: "info", investigating: "info", patch_proposed: "info", proposed: "info", preparing: "info",
-  restoring: "info", acknowledged: "info", leased: "info", recorded_response_replay: "info", medium: "info",
+  restoring: "info", acknowledged: "info", contained: "info", leased: "info", recorded_response_replay: "info", medium: "info",
   awaiting_approval: "accent", approved_for_lab: "accent", active: "accent",
   queued: "muted", not_run: "muted", unsupported: "muted", not_configured: "muted", expired: "muted", cancelled: "muted",
   superseded: "muted", offline: "muted", none: "muted", low: "muted", unknown: "muted",
