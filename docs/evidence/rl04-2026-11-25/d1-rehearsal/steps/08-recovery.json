@@ -1,0 +1,838 @@
+{
+  "calls": [
+    {
+      "at": "2026-11-25T18:45:51.227050+00:00",
+      "elapsed_ms": 6,
+      "method": "GET",
+      "request_json": null,
+      "response": [
+        {
+          "detail": {
+            "commit": "2c500731c4011d1a0d510856ae82956e54cec531",
+            "mode": "vendored-in-process",
+            "note": "LayerTrace diagnosis/correlation code executes inside GhostTrace; this is not a connection to a running LayerTrace deployment"
+          },
+          "name": "layertrace_engine",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "base_url": "http://127.0.0.1:58000",
+            "data_gaps": 0,
+            "error_code": "unavailable",
+            "error_summary": "status: LayerTrace unreachable",
+            "last_success_at": "2026-11-25T18:45:50.239616+00:00",
+            "probe": {
+              "at": "2026-11-25T18:45:51.158110+00:00",
+              "base_url": "http://127.0.0.1:58000",
+              "error": "ConnectError",
+              "latency_ms": 3,
+              "ok": false,
+              "state": "unavailable"
+            },
+            "received_count": 36,
+            "source_state": "degraded"
+          },
+          "name": "layertrace_live",
+          "status": "disconnected"
+        },
+        {
+          "detail": {
+            "last_decision_at": null,
+            "mode": "in_process",
+            "provider": "aegis_in_process",
+            "registry_tools": 4,
+            "status": "available",
+            "version": "ai-aegis==1.0.3"
+          },
+          "name": "ai_aegis",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "note": "rules-only diagnosis; patch generation shows model_unavailable"
+          },
+          "name": "llm",
+          "status": "not_configured"
+        },
+        {
+          "detail": {
+            "note": null,
+            "online": []
+          },
+          "name": "lab_runner",
+          "status": "not_configured"
+        }
+      ],
+      "status": 200,
+      "url": "http://127.0.0.1:58091/api/v1/integrations"
+    },
+    {
+      "at": "2026-11-25T18:46:06.233491+00:00",
+      "elapsed_ms": 5,
+      "method": "GET",
+      "request_json": null,
+      "response": [
+        {
+          "detail": {
+            "commit": "2c500731c4011d1a0d510856ae82956e54cec531",
+            "mode": "vendored-in-process",
+            "note": "LayerTrace diagnosis/correlation code executes inside GhostTrace; this is not a connection to a running LayerTrace deployment"
+          },
+          "name": "layertrace_engine",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "base_url": "http://127.0.0.1:58000",
+            "data_gaps": 0,
+            "error_code": "unavailable",
+            "error_summary": "status: LayerTrace unreachable",
+            "last_success_at": "2026-11-25T18:45:50.239616+00:00",
+            "probe": {
+              "at": "2026-11-25T18:45:51.158110+00:00",
+              "base_url": "http://127.0.0.1:58000",
+              "error": "ConnectError",
+              "latency_ms": 3,
+              "ok": false,
+              "state": "unavailable"
+            },
+            "received_count": 36,
+            "source_state": "degraded"
+          },
+          "name": "layertrace_live",
+          "status": "disconnected"
+        },
+        {
+          "detail": {
+            "last_decision_at": null,
+            "mode": "in_process",
+            "provider": "aegis_in_process",
+            "registry_tools": 4,
+            "status": "available",
+            "version": "ai-aegis==1.0.3"
+          },
+          "name": "ai_aegis",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "note": "rules-only diagnosis; patch generation shows model_unavailable"
+          },
+          "name": "llm",
+          "status": "not_configured"
+        },
+        {
+          "detail": {
+            "note": null,
+            "online": []
+          },
+          "name": "lab_runner",
+          "status": "not_configured"
+        }
+      ],
+      "status": 200,
+      "url": "http://127.0.0.1:58091/api/v1/integrations"
+    },
+    {
+      "at": "2026-11-25T18:46:21.239576+00:00",
+      "elapsed_ms": 6,
+      "method": "GET",
+      "request_json": null,
+      "response": [
+        {
+          "detail": {
+            "commit": "2c500731c4011d1a0d510856ae82956e54cec531",
+            "mode": "vendored-in-process",
+            "note": "LayerTrace diagnosis/correlation code executes inside GhostTrace; this is not a connection to a running LayerTrace deployment"
+          },
+          "name": "layertrace_engine",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "base_url": "http://127.0.0.1:58000",
+            "data_gaps": 0,
+            "error_code": "unavailable",
+            "error_summary": "status: LayerTrace unreachable",
+            "last_success_at": "2026-11-25T18:45:50.239616+00:00",
+            "probe": {
+              "at": "2026-11-25T18:45:51.158110+00:00",
+              "base_url": "http://127.0.0.1:58000",
+              "error": "ConnectError",
+              "latency_ms": 3,
+              "ok": false,
+              "state": "unavailable"
+            },
+            "received_count": 36,
+            "source_state": "degraded"
+          },
+          "name": "layertrace_live",
+          "status": "disconnected"
+        },
+        {
+          "detail": {
+            "last_decision_at": null,
+            "mode": "in_process",
+            "provider": "aegis_in_process",
+            "registry_tools": 4,
+            "status": "available",
+            "version": "ai-aegis==1.0.3"
+          },
+          "name": "ai_aegis",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "note": "rules-only diagnosis; patch generation shows model_unavailable"
+          },
+          "name": "llm",
+          "status": "not_configured"
+        },
+        {
+          "detail": {
+            "note": null,
+            "online": []
+          },
+          "name": "lab_runner",
+          "status": "not_configured"
+        }
+      ],
+      "status": 200,
+      "url": "http://127.0.0.1:58091/api/v1/integrations"
+    },
+    {
+      "at": "2026-11-25T18:46:36.246524+00:00",
+      "elapsed_ms": 6,
+      "method": "GET",
+      "request_json": null,
+      "response": [
+        {
+          "detail": {
+            "commit": "2c500731c4011d1a0d510856ae82956e54cec531",
+            "mode": "vendored-in-process",
+            "note": "LayerTrace diagnosis/correlation code executes inside GhostTrace; this is not a connection to a running LayerTrace deployment"
+          },
+          "name": "layertrace_engine",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "base_url": "http://127.0.0.1:58000",
+            "data_gaps": 0,
+            "error_code": "unavailable",
+            "error_summary": "status: LayerTrace unreachable",
+            "last_success_at": "2026-11-25T18:45:50.239616+00:00",
+            "probe": {
+              "at": "2026-11-25T18:45:51.158110+00:00",
+              "base_url": "http://127.0.0.1:58000",
+              "error": "ConnectError",
+              "latency_ms": 3,
+              "ok": false,
+              "state": "unavailable"
+            },
+            "received_count": 36,
+            "source_state": "degraded"
+          },
+          "name": "layertrace_live",
+          "status": "disconnected"
+        },
+        {
+          "detail": {
+            "last_decision_at": null,
+            "mode": "in_process",
+            "provider": "aegis_in_process",
+            "registry_tools": 4,
+            "status": "available",
+            "version": "ai-aegis==1.0.3"
+          },
+          "name": "ai_aegis",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "note": "rules-only diagnosis; patch generation shows model_unavailable"
+          },
+          "name": "llm",
+          "status": "not_configured"
+        },
+        {
+          "detail": {
+            "note": null,
+            "online": []
+          },
+          "name": "lab_runner",
+          "status": "not_configured"
+        }
+      ],
+      "status": 200,
+      "url": "http://127.0.0.1:58091/api/v1/integrations"
+    },
+    {
+      "at": "2026-11-25T18:46:51.253045+00:00",
+      "elapsed_ms": 8,
+      "method": "GET",
+      "request_json": null,
+      "response": [
+        {
+          "detail": {
+            "commit": "2c500731c4011d1a0d510856ae82956e54cec531",
+            "mode": "vendored-in-process",
+            "note": "LayerTrace diagnosis/correlation code executes inside GhostTrace; this is not a connection to a running LayerTrace deployment"
+          },
+          "name": "layertrace_engine",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "base_url": "http://127.0.0.1:58000",
+            "data_gaps": 0,
+            "error_code": "unavailable",
+            "error_summary": "status: LayerTrace unreachable",
+            "last_success_at": "2026-11-25T18:45:50.239616+00:00",
+            "probe": {
+              "at": "2026-11-25T18:45:51.158110+00:00",
+              "base_url": "http://127.0.0.1:58000",
+              "error": "ConnectError",
+              "latency_ms": 3,
+              "ok": false,
+              "state": "unavailable"
+            },
+            "received_count": 36,
+            "source_state": "degraded"
+          },
+          "name": "layertrace_live",
+          "status": "disconnected"
+        },
+        {
+          "detail": {
+            "last_decision_at": null,
+            "mode": "in_process",
+            "provider": "aegis_in_process",
+            "registry_tools": 4,
+            "status": "available",
+            "version": "ai-aegis==1.0.3"
+          },
+          "name": "ai_aegis",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "note": "rules-only diagnosis; patch generation shows model_unavailable"
+          },
+          "name": "llm",
+          "status": "not_configured"
+        },
+        {
+          "detail": {
+            "note": null,
+            "online": []
+          },
+          "name": "lab_runner",
+          "status": "not_configured"
+        }
+      ],
+      "status": 200,
+      "url": "http://127.0.0.1:58091/api/v1/integrations"
+    },
+    {
+      "at": "2026-11-25T18:47:06.261961+00:00",
+      "elapsed_ms": 6,
+      "method": "GET",
+      "request_json": null,
+      "response": [
+        {
+          "detail": {
+            "commit": "2c500731c4011d1a0d510856ae82956e54cec531",
+            "mode": "vendored-in-process",
+            "note": "LayerTrace diagnosis/correlation code executes inside GhostTrace; this is not a connection to a running LayerTrace deployment"
+          },
+          "name": "layertrace_engine",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "base_url": "http://127.0.0.1:58000",
+            "data_gaps": 0,
+            "error_code": "unavailable",
+            "error_summary": "status: LayerTrace unreachable",
+            "last_success_at": "2026-11-25T18:45:50.239616+00:00",
+            "probe": {
+              "at": "2026-11-25T18:45:51.158110+00:00",
+              "base_url": "http://127.0.0.1:58000",
+              "error": "ConnectError",
+              "latency_ms": 3,
+              "ok": false,
+              "state": "unavailable"
+            },
+            "received_count": 36,
+            "source_state": "degraded"
+          },
+          "name": "layertrace_live",
+          "status": "disconnected"
+        },
+        {
+          "detail": {
+            "last_decision_at": null,
+            "mode": "in_process",
+            "provider": "aegis_in_process",
+            "registry_tools": 4,
+            "status": "available",
+            "version": "ai-aegis==1.0.3"
+          },
+          "name": "ai_aegis",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "note": "rules-only diagnosis; patch generation shows model_unavailable"
+          },
+          "name": "llm",
+          "status": "not_configured"
+        },
+        {
+          "detail": {
+            "note": null,
+            "online": []
+          },
+          "name": "lab_runner",
+          "status": "not_configured"
+        }
+      ],
+      "status": 200,
+      "url": "http://127.0.0.1:58091/api/v1/integrations"
+    },
+    {
+      "at": "2026-11-25T18:47:21.268844+00:00",
+      "elapsed_ms": 6,
+      "method": "GET",
+      "request_json": null,
+      "response": [
+        {
+          "detail": {
+            "commit": "2c500731c4011d1a0d510856ae82956e54cec531",
+            "mode": "vendored-in-process",
+            "note": "LayerTrace diagnosis/correlation code executes inside GhostTrace; this is not a connection to a running LayerTrace deployment"
+          },
+          "name": "layertrace_engine",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "base_url": "http://127.0.0.1:58000",
+            "data_gaps": 0,
+            "error_code": "unavailable",
+            "error_summary": "status: LayerTrace unreachable",
+            "last_success_at": "2026-11-25T18:45:50.239616+00:00",
+            "probe": {
+              "at": "2026-11-25T18:45:51.158110+00:00",
+              "base_url": "http://127.0.0.1:58000",
+              "error": "ConnectError",
+              "latency_ms": 3,
+              "ok": false,
+              "state": "unavailable"
+            },
+            "received_count": 36,
+            "source_state": "degraded"
+          },
+          "name": "layertrace_live",
+          "status": "disconnected"
+        },
+        {
+          "detail": {
+            "last_decision_at": null,
+            "mode": "in_process",
+            "provider": "aegis_in_process",
+            "registry_tools": 4,
+            "status": "available",
+            "version": "ai-aegis==1.0.3"
+          },
+          "name": "ai_aegis",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "note": "rules-only diagnosis; patch generation shows model_unavailable"
+          },
+          "name": "llm",
+          "status": "not_configured"
+        },
+        {
+          "detail": {
+            "note": null,
+            "online": []
+          },
+          "name": "lab_runner",
+          "status": "not_configured"
+        }
+      ],
+      "status": 200,
+      "url": "http://127.0.0.1:58091/api/v1/integrations"
+    },
+    {
+      "at": "2026-11-25T18:47:36.275397+00:00",
+      "elapsed_ms": 5,
+      "method": "GET",
+      "request_json": null,
+      "response": [
+        {
+          "detail": {
+            "commit": "2c500731c4011d1a0d510856ae82956e54cec531",
+            "mode": "vendored-in-process",
+            "note": "LayerTrace diagnosis/correlation code executes inside GhostTrace; this is not a connection to a running LayerTrace deployment"
+          },
+          "name": "layertrace_engine",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "base_url": "http://127.0.0.1:58000",
+            "data_gaps": 0,
+            "error_code": "unavailable",
+            "error_summary": "status: LayerTrace unreachable",
+            "last_success_at": "2026-11-25T18:45:50.239616+00:00",
+            "probe": {
+              "at": "2026-11-25T18:45:51.158110+00:00",
+              "base_url": "http://127.0.0.1:58000",
+              "error": "ConnectError",
+              "latency_ms": 3,
+              "ok": false,
+              "state": "unavailable"
+            },
+            "received_count": 36,
+            "source_state": "degraded"
+          },
+          "name": "layertrace_live",
+          "status": "disconnected"
+        },
+        {
+          "detail": {
+            "last_decision_at": null,
+            "mode": "in_process",
+            "provider": "aegis_in_process",
+            "registry_tools": 4,
+            "status": "available",
+            "version": "ai-aegis==1.0.3"
+          },
+          "name": "ai_aegis",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "note": "rules-only diagnosis; patch generation shows model_unavailable"
+          },
+          "name": "llm",
+          "status": "not_configured"
+        },
+        {
+          "detail": {
+            "note": null,
+            "online": []
+          },
+          "name": "lab_runner",
+          "status": "not_configured"
+        }
+      ],
+      "status": 200,
+      "url": "http://127.0.0.1:58091/api/v1/integrations"
+    },
+    {
+      "at": "2026-11-25T18:47:51.280776+00:00",
+      "elapsed_ms": 6,
+      "method": "GET",
+      "request_json": null,
+      "response": [
+        {
+          "detail": {
+            "commit": "2c500731c4011d1a0d510856ae82956e54cec531",
+            "mode": "vendored-in-process",
+            "note": "LayerTrace diagnosis/correlation code executes inside GhostTrace; this is not a connection to a running LayerTrace deployment"
+          },
+          "name": "layertrace_engine",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "base_url": "http://127.0.0.1:58000",
+            "data_gaps": 0,
+            "error_code": "unavailable",
+            "error_summary": "status: LayerTrace unreachable",
+            "last_success_at": "2026-11-25T18:45:50.239616+00:00",
+            "probe": {
+              "at": "2026-11-25T18:45:51.158110+00:00",
+              "base_url": "http://127.0.0.1:58000",
+              "error": "ConnectError",
+              "latency_ms": 3,
+              "ok": false,
+              "state": "unavailable"
+            },
+            "received_count": 36,
+            "source_state": "degraded"
+          },
+          "name": "layertrace_live",
+          "status": "disconnected"
+        },
+        {
+          "detail": {
+            "last_decision_at": null,
+            "mode": "in_process",
+            "provider": "aegis_in_process",
+            "registry_tools": 4,
+            "status": "available",
+            "version": "ai-aegis==1.0.3"
+          },
+          "name": "ai_aegis",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "note": "rules-only diagnosis; patch generation shows model_unavailable"
+          },
+          "name": "llm",
+          "status": "not_configured"
+        },
+        {
+          "detail": {
+            "note": null,
+            "online": []
+          },
+          "name": "lab_runner",
+          "status": "not_configured"
+        }
+      ],
+      "status": 200,
+      "url": "http://127.0.0.1:58091/api/v1/integrations"
+    },
+    {
+      "at": "2026-11-25T18:48:06.287421+00:00",
+      "elapsed_ms": 6,
+      "method": "GET",
+      "request_json": null,
+      "response": [
+        {
+          "detail": {
+            "commit": "2c500731c4011d1a0d510856ae82956e54cec531",
+            "mode": "vendored-in-process",
+            "note": "LayerTrace diagnosis/correlation code executes inside GhostTrace; this is not a connection to a running LayerTrace deployment"
+          },
+          "name": "layertrace_engine",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "base_url": "http://127.0.0.1:58000",
+            "data_gaps": 0,
+            "error_code": "unavailable",
+            "error_summary": "status: LayerTrace unreachable",
+            "last_success_at": "2026-11-25T18:45:50.239616+00:00",
+            "probe": {
+              "at": "2026-11-25T18:45:51.158110+00:00",
+              "base_url": "http://127.0.0.1:58000",
+              "error": "ConnectError",
+              "latency_ms": 3,
+              "ok": false,
+              "state": "unavailable"
+            },
+            "received_count": 36,
+            "source_state": "stale"
+          },
+          "name": "layertrace_live",
+          "status": "stale"
+        },
+        {
+          "detail": {
+            "last_decision_at": null,
+            "mode": "in_process",
+            "provider": "aegis_in_process",
+            "registry_tools": 4,
+            "status": "available",
+            "version": "ai-aegis==1.0.3"
+          },
+          "name": "ai_aegis",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "note": "rules-only diagnosis; patch generation shows model_unavailable"
+          },
+          "name": "llm",
+          "status": "not_configured"
+        },
+        {
+          "detail": {
+            "note": null,
+            "online": []
+          },
+          "name": "lab_runner",
+          "status": "not_configured"
+        }
+      ],
+      "status": 200,
+      "url": "http://127.0.0.1:58091/api/v1/integrations"
+    },
+    {
+      "at": "2026-11-25T18:48:07.311326+00:00",
+      "elapsed_ms": 1,
+      "method": "GET",
+      "request_json": null,
+      "response": {
+        "mode": "replay",
+        "status": "ok"
+      },
+      "status": 200,
+      "url": "http://127.0.0.1:58000/healthz"
+    },
+    {
+      "at": "2026-11-25T18:48:07.312607+00:00",
+      "elapsed_ms": 211,
+      "method": "POST",
+      "request_json": null,
+      "response": {
+        "imported": 0,
+        "ok": true,
+        "seen": {
+          "incidents": 2,
+          "tasks": 33
+        },
+        "upstream_mode": "replay",
+        "upstream_sources": [
+          "postgres",
+          "prometheus",
+          "zsvirt"
+        ]
+      },
+      "status": 200,
+      "url": "http://127.0.0.1:58091/api/v1/integrations/layertrace/sync"
+    },
+    {
+      "at": "2026-11-25T18:48:07.524138+00:00",
+      "elapsed_ms": 3,
+      "method": "GET",
+      "request_json": null,
+      "response": [
+        {
+          "detail": {
+            "commit": "2c500731c4011d1a0d510856ae82956e54cec531",
+            "mode": "vendored-in-process",
+            "note": "LayerTrace diagnosis/correlation code executes inside GhostTrace; this is not a connection to a running LayerTrace deployment"
+          },
+          "name": "layertrace_engine",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "base_url": "http://127.0.0.1:58000",
+            "data_gaps": 1,
+            "error_code": null,
+            "error_summary": null,
+            "last_success_at": "2026-11-25T18:48:07.315030+00:00",
+            "probe": {
+              "at": "2026-11-25T18:48:07.508946+00:00",
+              "base_url": "http://127.0.0.1:58000",
+              "error": null,
+              "latency_ms": 14,
+              "ok": true,
+              "state": "healthy"
+            },
+            "received_count": 36,
+            "source_state": "healthy"
+          },
+          "name": "layertrace_live",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "last_decision_at": null,
+            "mode": "in_process",
+            "provider": "aegis_in_process",
+            "registry_tools": 4,
+            "status": "available",
+            "version": "ai-aegis==1.0.3"
+          },
+          "name": "ai_aegis",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "note": "rules-only diagnosis; patch generation shows model_unavailable"
+          },
+          "name": "llm",
+          "status": "not_configured"
+        },
+        {
+          "detail": {
+            "note": null,
+            "online": []
+          },
+          "name": "lab_runner",
+          "status": "not_configured"
+        }
+      ],
+      "status": 200,
+      "url": "http://127.0.0.1:58091/api/v1/integrations"
+    }
+  ],
+  "checks": [
+    {
+      "check": "staleness sweep marked the source stale",
+      "detail": {
+        "detail": {
+          "base_url": "http://127.0.0.1:58000",
+          "data_gaps": 0,
+          "error_code": "unavailable",
+          "error_summary": "status: LayerTrace unreachable",
+          "last_success_at": "2026-11-25T18:45:50.239616+00:00",
+          "probe": {
+            "at": "2026-11-25T18:45:51.158110+00:00",
+            "base_url": "http://127.0.0.1:58000",
+            "error": "ConnectError",
+            "latency_ms": 3,
+            "ok": false,
+            "state": "unavailable"
+          },
+          "received_count": 36,
+          "source_state": "stale"
+        },
+        "name": "layertrace_live",
+        "status": "stale"
+      },
+      "result": "PASS"
+    },
+    {
+      "check": "LayerTrace healthy again",
+      "detail": null,
+      "result": "PASS"
+    },
+    {
+      "check": "sync ok=true",
+      "detail": {
+        "imported": 0,
+        "ok": true,
+        "seen": {
+          "incidents": 2,
+          "tasks": 33
+        },
+        "upstream_mode": "replay",
+        "upstream_sources": [
+          "postgres",
+          "prometheus",
+          "zsvirt"
+        ]
+      },
+      "result": "PASS"
+    },
+    {
+      "check": "layertrace_live connected",
+      "detail": "connected",
+      "result": "PASS"
+    },
+    {
+      "check": "data gap recorded",
+      "detail": 1,
+      "result": "PASS"
+    }
+  ],
+  "name": "recovery",
+  "status": "PASS",
+  "step": "08"
+}

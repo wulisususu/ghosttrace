@@ -1,0 +1,11 @@
+{
+  "deadline_at": "2026-11-25T18:46:45.224683Z",
+  "ended_at": "2026-11-25T18:43:45.408598Z",
+  "id": "e0f95046-04a4-4783-8a29-1e86e1c992c3",
+  "mode": "replay",
+  "restore_result": null,
+  "scenario_name": "story-host-pressure",
+  "started_at": "2026-11-25T18:43:45.224683Z",
+  "state": "succeeded",
+  "verification_result": null
+}

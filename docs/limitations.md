@@ -50,8 +50,13 @@ this section summarises the gaps (state of 2026-11-25).
   (`test_aegis_sidecar.py`); the container deployment is NOT_RUN. The lab host
   uses the in-process mode.
 - **LayerTrace live adapter** against a running LayerTrace (RL-04). It is
-  contract-tested only, with a mocked transport serving LayerTrace's own
-  vendored response models; no connection to a running LayerTrace has been made.
+  contract-tested with a mocked transport serving LayerTrace's own vendored
+  response models, and rehearsed once (2026-11-25, VPS) against a real
+  LayerTrace `2c50073` process in replay mode: sync, field mapping, repeat
+  sync, upstream change, wrong token, outage, staleness and recovery all
+  passed (`docs/evidence/rl04-2026-11-25/`). It has not been run on the lab
+  host's deployed control plane, so RL-04 stays NOT_RUN. Data imported from a
+  replay-mode LayerTrace is labelled `replayed`, never as live observations.
 - **CLI lab shortcuts** (`make demo-f001`, `verify-demo`, `lab-restore`) are
   not wired to the lab and print `NOT_RUN`. The console and the API drive
   the lab.

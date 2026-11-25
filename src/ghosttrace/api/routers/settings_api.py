@@ -56,11 +56,17 @@ async def layertrace_sync(
     s = get_settings()
     if not s.layertrace_enabled or not s.layertrace_base_url:
         raise api_error(409, "layertrace_not_configured", "LAYERTRACE_ENABLED/LAYERTRACE_BASE_URL not set")
-    client = LayerTraceClient(s.layertrace_base_url,
-                              s.layertrace_token.get_secret_value() if s.layertrace_token else "",
-                              timeout=s.layertrace_timeout_seconds)
+    try:
+        client = LayerTraceClient(s.layertrace_base_url,
+                                  s.layertrace_token.get_secret_value() if s.layertrace_token else "",
+                                  timeout=s.layertrace_timeout_seconds)
+    except ValueError as exc:
+        raise api_error(409, "layertrace_misconfigured", str(exc)) from exc
     project = await ensure_default_project(session)
-    result = await sync_snapshot(session, project, client)
+    result = await sync_snapshot(session, project, client, limit=s.layertrace_page_size)
     await chain.append(session, actor_id=principal.actor_id, action="layertrace.sync", entity_type="integration",
                        entity_id="layertrace", decision="ok" if result.get("ok") else "error", details=result)
+    # get_session is request-scoped: its commit runs after the response is sent. Commit here so a
+    # client reading /integrations right after the sync sees the source status it was told about.
+    await session.commit()
     return result

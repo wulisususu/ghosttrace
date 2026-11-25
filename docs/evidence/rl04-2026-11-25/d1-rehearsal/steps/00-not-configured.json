@@ -1,0 +1,73 @@
+{
+  "calls": [
+    {
+      "at": "2026-11-25T18:43:41.600355+00:00",
+      "elapsed_ms": 322,
+      "method": "GET",
+      "request_json": null,
+      "response": [
+        {
+          "detail": {
+            "commit": "2c500731c4011d1a0d510856ae82956e54cec531",
+            "mode": "vendored-in-process",
+            "note": "LayerTrace diagnosis/correlation code executes inside GhostTrace; this is not a connection to a running LayerTrace deployment"
+          },
+          "name": "layertrace_engine",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "note": "optional read-only adapter for a running LayerTrace"
+          },
+          "name": "layertrace_live",
+          "status": "not_configured"
+        },
+        {
+          "detail": {
+            "last_decision_at": null,
+            "mode": "in_process",
+            "provider": "aegis_in_process",
+            "registry_tools": 4,
+            "status": "available",
+            "version": "ai-aegis==1.0.3"
+          },
+          "name": "ai_aegis",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "note": "rules-only diagnosis; patch generation shows model_unavailable"
+          },
+          "name": "llm",
+          "status": "not_configured"
+        },
+        {
+          "detail": {
+            "note": null,
+            "online": []
+          },
+          "name": "lab_runner",
+          "status": "not_configured"
+        }
+      ],
+      "status": 200,
+      "url": "http://127.0.0.1:58091/api/v1/integrations"
+    }
+  ],
+  "checks": [
+    {
+      "check": "layertrace_live is not_configured",
+      "detail": {
+        "detail": {
+          "note": "optional read-only adapter for a running LayerTrace"
+        },
+        "name": "layertrace_live",
+        "status": "not_configured"
+      },
+      "result": "PASS"
+    }
+  ],
+  "name": "not-configured",
+  "status": "PASS",
+  "step": "00"
+}

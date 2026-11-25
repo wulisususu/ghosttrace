@@ -1,0 +1,208 @@
+{
+  "calls": [
+    {
+      "at": "2026-11-25T18:45:48.606857+00:00",
+      "elapsed_ms": 1,
+      "method": "GET",
+      "request_json": null,
+      "response": {
+        "mode": "replay",
+        "status": "ok"
+      },
+      "status": 200,
+      "url": "http://127.0.0.1:58000/healthz"
+    },
+    {
+      "at": "2026-11-25T18:45:48.608031+00:00",
+      "elapsed_ms": 50,
+      "method": "POST",
+      "request_json": null,
+      "response": {
+        "error": "permission_denied",
+        "ok": false,
+        "stage": "status"
+      },
+      "status": 200,
+      "url": "http://127.0.0.1:58091/api/v1/integrations/layertrace/sync"
+    },
+    {
+      "at": "2026-11-25T18:45:48.658202+00:00",
+      "elapsed_ms": 3,
+      "method": "GET",
+      "request_json": null,
+      "response": [
+        {
+          "detail": {
+            "commit": "2c500731c4011d1a0d510856ae82956e54cec531",
+            "mode": "vendored-in-process",
+            "note": "LayerTrace diagnosis/correlation code executes inside GhostTrace; this is not a connection to a running LayerTrace deployment"
+          },
+          "name": "layertrace_engine",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "base_url": "http://127.0.0.1:58000",
+            "data_gaps": 0,
+            "error_code": "permission_denied",
+            "error_summary": "status: LayerTrace rejected the credentials",
+            "last_success_at": "2026-11-25T18:45:46.710745+00:00",
+            "probe": {
+              "at": "2026-11-25T18:45:48.652754+00:00",
+              "base_url": "http://127.0.0.1:58000",
+              "error": "HTTP 401",
+              "latency_ms": 42,
+              "ok": false,
+              "state": "permission_denied"
+            },
+            "received_count": 36,
+            "source_state": "degraded"
+          },
+          "name": "layertrace_live",
+          "status": "disconnected"
+        },
+        {
+          "detail": {
+            "last_decision_at": null,
+            "mode": "in_process",
+            "provider": "aegis_in_process",
+            "registry_tools": 4,
+            "status": "available",
+            "version": "ai-aegis==1.0.3"
+          },
+          "name": "ai_aegis",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "note": "rules-only diagnosis; patch generation shows model_unavailable"
+          },
+          "name": "llm",
+          "status": "not_configured"
+        },
+        {
+          "detail": {
+            "note": null,
+            "online": []
+          },
+          "name": "lab_runner",
+          "status": "not_configured"
+        }
+      ],
+      "status": 200,
+      "url": "http://127.0.0.1:58091/api/v1/integrations"
+    },
+    {
+      "at": "2026-11-25T18:45:50.235388+00:00",
+      "elapsed_ms": 1,
+      "method": "GET",
+      "request_json": null,
+      "response": {
+        "mode": "replay",
+        "status": "ok"
+      },
+      "status": 200,
+      "url": "http://127.0.0.1:58000/healthz"
+    },
+    {
+      "at": "2026-11-25T18:45:50.236806+00:00",
+      "elapsed_ms": 351,
+      "method": "POST",
+      "request_json": null,
+      "response": {
+        "imported": 0,
+        "ok": true,
+        "seen": {
+          "incidents": 2,
+          "tasks": 33
+        },
+        "upstream_mode": "replay",
+        "upstream_sources": [
+          "postgres",
+          "prometheus",
+          "zsvirt"
+        ]
+      },
+      "status": 200,
+      "url": "http://127.0.0.1:58091/api/v1/integrations/layertrace/sync"
+    }
+  ],
+  "checks": [
+    {
+      "check": "LayerTrace back on the rotated token",
+      "detail": null,
+      "result": "PASS"
+    },
+    {
+      "check": "ok=false permission_denied",
+      "detail": {
+        "error": "permission_denied",
+        "ok": false,
+        "stage": "status"
+      },
+      "result": "PASS"
+    },
+    {
+      "check": "source error_code permission_denied",
+      "detail": {
+        "base_url": "http://127.0.0.1:58000",
+        "data_gaps": 0,
+        "error_code": "permission_denied",
+        "error_summary": "status: LayerTrace rejected the credentials",
+        "last_success_at": "2026-11-25T18:45:46.710745+00:00",
+        "probe": {
+          "at": "2026-11-25T18:45:48.652754+00:00",
+          "base_url": "http://127.0.0.1:58000",
+          "error": "HTTP 401",
+          "latency_ms": 42,
+          "ok": false,
+          "state": "permission_denied"
+        },
+        "received_count": 36,
+        "source_state": "degraded"
+      },
+      "result": "PASS"
+    },
+    {
+      "check": "layertrace_live disconnected",
+      "detail": "disconnected",
+      "result": "PASS"
+    },
+    {
+      "check": "no rows written",
+      "detail": null,
+      "result": "PASS"
+    },
+    {
+      "check": "LayerTrace back on the configured token",
+      "detail": null,
+      "result": "PASS"
+    },
+    {
+      "check": "sync recovers",
+      "detail": {
+        "imported": 0,
+        "ok": true,
+        "seen": {
+          "incidents": 2,
+          "tasks": 33
+        },
+        "upstream_mode": "replay",
+        "upstream_sources": [
+          "postgres",
+          "prometheus",
+          "zsvirt"
+        ]
+      },
+      "result": "PASS"
+    },
+    {
+      "check": "no token in any response",
+      "detail": [],
+      "result": "PASS"
+    }
+  ],
+  "name": "wrong-token",
+  "status": "PASS",
+  "step": "06"
+}

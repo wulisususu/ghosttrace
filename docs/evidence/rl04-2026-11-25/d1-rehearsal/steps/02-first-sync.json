@@ -1,0 +1,821 @@
+{
+  "calls": [
+    {
+      "at": "2026-11-25T18:43:45.446269+00:00",
+      "elapsed_ms": 55,
+      "method": "GET",
+      "request_json": null,
+      "response": {
+        "diagnosis_error_count": 0,
+        "generated_at": "2026-11-25T18:43:45.500327Z",
+        "mode": "replay",
+        "sources": [
+          {
+            "capabilities": {},
+            "data_gaps": [],
+            "dropped_count": 0,
+            "error_summary": null,
+            "instance": "layertrace-rl04-d1",
+            "last_success_at": "2026-11-25T18:43:45.448455Z",
+            "latency_ms": 1,
+            "missing_permissions": [],
+            "queue_lag_seconds": null,
+            "state": "healthy",
+            "type": "postgres",
+            "unresolved_count": 0
+          },
+          {
+            "capabilities": {},
+            "data_gaps": [],
+            "dropped_count": 0,
+            "error_summary": null,
+            "instance": "prometheus",
+            "last_success_at": "2026-11-25T18:43:45.486751Z",
+            "latency_ms": 12,
+            "missing_permissions": [],
+            "queue_lag_seconds": null,
+            "state": "healthy",
+            "type": "prometheus",
+            "unresolved_count": 0
+          },
+          {
+            "capabilities": {},
+            "data_gaps": [],
+            "dropped_count": 0,
+            "error_summary": null,
+            "instance": "zsvirt",
+            "last_success_at": null,
+            "latency_ms": null,
+            "missing_permissions": [],
+            "queue_lag_seconds": null,
+            "state": "not_configured",
+            "type": "zsvirt",
+            "unresolved_count": 0
+          }
+        ],
+        "unresolved_count": 0
+      },
+      "status": 200,
+      "url": "http://127.0.0.1:58000/api/v1/status"
+    },
+    {
+      "at": "2026-11-25T18:43:45.501601+00:00",
+      "elapsed_ms": 6,
+      "method": "GET",
+      "request_json": null,
+      "response": {
+        "incident_count": 1,
+        "items": [
+          {
+            "alert_count": 1,
+            "fingerprint": "b2523ba03961c0b11bb7b751daa2986a2c86a5d07e3fbc20dc87135b7e2c56e5",
+            "first_seen": "2026-11-25T18:54:05.224683Z",
+            "id": "9eebe53a-be1b-4631-af76-44a7514ada25",
+            "last_seen": "2026-11-25T18:54:05.224683Z",
+            "severity": "P3",
+            "silenced_until": null,
+            "state": "open"
+          }
+        ],
+        "next_cursor": null,
+        "notification_count": 0,
+        "raw_alert_count": 1
+      },
+      "status": 200,
+      "url": "http://127.0.0.1:58000/api/v1/incidents?limit=10"
+    },
+    {
+      "at": "2026-11-25T18:43:45.508196+00:00",
+      "elapsed_ms": 7,
+      "method": "GET",
+      "request_json": null,
+      "response": [
+        {
+          "candidates": [
+            {
+              "contradicting": [],
+              "detail": {
+                "reasons": [
+                  "guest steal ≥ 10.0%"
+                ],
+                "variant": "R4b"
+              },
+              "missing": [
+                "ZSvirt 平台侧宿主机 CPU 指标（缺少直接证据，最高 medium）"
+              ],
+              "recommendations": [
+                "R4a：限制/迁移高占用邻居容器，或上调 VM CPU",
+                "R4b：联系平台侧确认宿主机超卖与迁移选项"
+              ],
+              "rule_id": "R4",
+              "score": null,
+              "support_level": "medium",
+              "supporting": [
+                "cc3d4a07-159e-466d-9fef-ff4a197443ea"
+              ],
+              "title": "宿主机资源压力 / guest steal（R4b）",
+              "verification": [
+                "对比症状容器与邻居容器的 CPU 序列",
+                "R4b 需平台侧宿主机指标（当前环境未验证，见数据源状态）"
+              ]
+            }
+          ],
+          "context_truncated": false,
+          "contradicting_evidence_ids": [],
+          "created_at": "2026-11-25T18:43:45.222391Z",
+          "id": "aa0a47eb-f524-4cbe-95d0-f5dbb01e1d31",
+          "incident_id": "9eebe53a-be1b-4631-af76-44a7514ada25",
+          "missing_evidence": [
+            "ZSvirt 平台侧宿主机 CPU 指标（缺少直接证据，最高 medium）",
+            "[R0] 同容器非零退出码（可信 OOM 已由 R1 处理）",
+            "[R1] OOMKilled 直接证据",
+            "[R1] cgroup memory.events 的 oom_kill 增量",
+            "[R1] 可信内核 OOM 事件",
+            "[R2] 窗口内与症状容器自身执行阶段匹配的延迟样本",
+            "[R3] 同任务的工具失败事件（deadline/503/错误）"
+          ],
+          "observed_impact": {
+            "failed_task_count": 0,
+            "incident_id": "9eebe53a-be1b-4631-af76-44a7514ada25",
+            "symptom_resource_id": "c2e80fb8-6155-4f84-954f-cfffff11c3aa",
+            "task_ids": []
+          },
+          "potential_impact": {
+            "note": "若根因为资源层压力，同 VM 任务与兄弟容器可能受同样影响",
+            "running_task_count_on_topology": 0,
+            "running_task_ids": [],
+            "vm_ids": [
+              "c2e80fb8-6155-4f84-954f-cfffff11c3aa"
+            ]
+          },
+          "revision": 1,
+          "rule_versions": {
+            "R0": "1.0.0",
+            "R1": "1.0.0",
+            "R2": "1.0.2",
+            "R3": "1.0.0",
+            "R4": "1.0.0"
+          },
+          "supporting_evidence_ids": [
+            "cc3d4a07-159e-466d-9fef-ff4a197443ea"
+          ],
+          "time_confidence": "trusted"
+        }
+      ],
+      "status": 200,
+      "url": "http://127.0.0.1:58000/api/v1/incidents/9eebe53a-be1b-4631-af76-44a7514ada25/diagnoses"
+    },
+    {
+      "at": "2026-11-25T18:43:45.515453+00:00",
+      "elapsed_ms": 5,
+      "method": "GET",
+      "request_json": null,
+      "response": {
+        "items": [
+          {
+            "duration_ms": 3200,
+            "ended_at": "2026-11-25T18:54:00.224683Z",
+            "error_class": null,
+            "id": "8cf7bee6-15fa-4b70-bbbc-c162de866963",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:54:00.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t-slow",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 780,
+            "ended_at": "2026-11-25T18:53:45.224683Z",
+            "error_class": null,
+            "id": "0c0dadb2-714c-4265-8118-2ebe16830311",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:53:45.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t30",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 860,
+            "ended_at": "2026-11-25T18:53:25.224683Z",
+            "error_class": null,
+            "id": "57a40a80-a362-40bc-9d11-870c0f98ee7f",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:53:25.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t29",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 840,
+            "ended_at": "2026-11-25T18:53:05.224683Z",
+            "error_class": null,
+            "id": "e728ce02-6299-4aa6-acc3-f70a68ad0ccc",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:53:05.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t28",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 820,
+            "ended_at": "2026-11-25T18:52:45.224683Z",
+            "error_class": null,
+            "id": "295dfa1c-2c24-4c00-b817-f95d57db289b",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:52:45.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t27",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 800,
+            "ended_at": "2026-11-25T18:52:25.224683Z",
+            "error_class": null,
+            "id": "642ed90b-6e6c-4729-b38f-73847bddba4e",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:52:25.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t26",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 780,
+            "ended_at": "2026-11-25T18:52:05.224683Z",
+            "error_class": null,
+            "id": "45f7f31d-97ff-46a3-96b7-78521546f495",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:52:05.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t25",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 860,
+            "ended_at": "2026-11-25T18:51:45.224683Z",
+            "error_class": null,
+            "id": "d6647772-5460-4c79-b7f8-eda84b03d8df",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:51:45.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t24",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 840,
+            "ended_at": "2026-11-25T18:51:25.224683Z",
+            "error_class": null,
+            "id": "e0f456e9-9689-4526-a0b4-40f13c7805b7",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:51:25.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t23",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 820,
+            "ended_at": "2026-11-25T18:51:05.224683Z",
+            "error_class": null,
+            "id": "48bca6da-5dd8-4ece-8d4e-8dad26357540",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:51:05.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t22",
+            "tool_duration_ms": null,
+            "trace_id": null
+          }
+        ],
+        "next_cursor": "WyIyMDI2LTExLTI1VDE4OjUxOjA1LjIyNDY4MyswMDowMCIsICI0OGJjYTZkYS01ZGQ4LTRlY2UtOGQ0ZS04ZGFkMjYzNTc1NDAiXQ=="
+      },
+      "status": 200,
+      "url": "http://127.0.0.1:58000/api/v1/tasks?limit=10"
+    },
+    {
+      "at": "2026-11-25T18:43:45.520627+00:00",
+      "elapsed_ms": 3,
+      "method": "GET",
+      "request_json": null,
+      "response": {
+        "items": [
+          {
+            "duration_ms": 800,
+            "ended_at": "2026-11-25T18:50:45.224683Z",
+            "error_class": null,
+            "id": "a89ba6ea-074d-4706-9683-117412f473d3",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:50:45.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t21",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 780,
+            "ended_at": "2026-11-25T18:50:25.224683Z",
+            "error_class": null,
+            "id": "08c8d5eb-bd40-4cc0-82c5-0c5f30d5e556",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:50:25.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t20",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 860,
+            "ended_at": "2026-11-25T18:50:05.224683Z",
+            "error_class": null,
+            "id": "8d977770-db39-43ae-8769-89f6996cbc21",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:50:05.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t19",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 840,
+            "ended_at": "2026-11-25T18:49:45.224683Z",
+            "error_class": null,
+            "id": "24918fea-7add-4015-9dd7-fd4e6d308e86",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:49:45.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t18",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 820,
+            "ended_at": "2026-11-25T18:49:25.224683Z",
+            "error_class": null,
+            "id": "f38788ac-dd87-4a8c-b290-c10f808aab3b",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:49:25.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t17",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 800,
+            "ended_at": "2026-11-25T18:49:05.224683Z",
+            "error_class": null,
+            "id": "20925c9f-1505-4514-894e-ef181ab16455",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:49:05.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t16",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 780,
+            "ended_at": "2026-11-25T18:48:45.224683Z",
+            "error_class": null,
+            "id": "97c152e5-9f06-406a-9fc8-bd0ff994f2b3",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:48:45.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t15",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 860,
+            "ended_at": "2026-11-25T18:48:25.224683Z",
+            "error_class": null,
+            "id": "413f7ff5-76fd-484a-a857-59c6ac5cda96",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:48:25.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t14",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 840,
+            "ended_at": "2026-11-25T18:48:05.224683Z",
+            "error_class": null,
+            "id": "5adca8af-5699-4e0b-ba3b-a9ab89d0fb8f",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:48:05.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t13",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 820,
+            "ended_at": "2026-11-25T18:47:45.224683Z",
+            "error_class": null,
+            "id": "1927478f-ff51-4031-8bc5-35f94754b528",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:47:45.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t12",
+            "tool_duration_ms": null,
+            "trace_id": null
+          }
+        ],
+        "next_cursor": "WyIyMDI2LTExLTI1VDE4OjQ3OjQ1LjIyNDY4MyswMDowMCIsICIxOTI3NDc4Zi1mZjUxLTQwMzEtOGJjNS0zNWY5NDc1NGI1MjgiXQ=="
+      },
+      "status": 200,
+      "url": "http://127.0.0.1:58000/api/v1/tasks?limit=10&cursor=WyIyMDI2LTExLTI1VDE4OjUxOjA1LjIyNDY4MyswMDowMCIsICI0OGJjYTZkYS01ZGQ4LTRlY2UtOGQ0ZS04ZGFkMjYzNTc1NDAiXQ%3D%3D"
+    },
+    {
+      "at": "2026-11-25T18:43:45.524463+00:00",
+      "elapsed_ms": 4,
+      "method": "GET",
+      "request_json": null,
+      "response": {
+        "items": [
+          {
+            "duration_ms": 800,
+            "ended_at": "2026-11-25T18:47:25.224683Z",
+            "error_class": null,
+            "id": "a230237e-4d12-4958-ac0c-8fa1c08efde4",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:47:25.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t11",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 780,
+            "ended_at": "2026-11-25T18:47:05.224683Z",
+            "error_class": null,
+            "id": "67bc0a2f-b11a-4039-b3a6-3b777906f888",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:47:05.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t10",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 860,
+            "ended_at": "2026-11-25T18:46:45.224683Z",
+            "error_class": null,
+            "id": "5e7f1960-5559-40b0-bbca-bf65680f2e2b",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:46:45.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t09",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 840,
+            "ended_at": "2026-11-25T18:46:25.224683Z",
+            "error_class": null,
+            "id": "d4e2c521-c998-4e0b-af45-ead47516e0fe",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:46:25.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t08",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 820,
+            "ended_at": "2026-11-25T18:46:05.224683Z",
+            "error_class": null,
+            "id": "f5fcb5f9-55bb-439d-9cbd-4abdc3de5fec",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:46:05.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t07",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 800,
+            "ended_at": "2026-11-25T18:45:45.224683Z",
+            "error_class": null,
+            "id": "60f636c7-b921-403f-bc15-84d9ba4a9e58",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:45:45.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t06",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 780,
+            "ended_at": "2026-11-25T18:45:25.224683Z",
+            "error_class": null,
+            "id": "837855d9-2658-478c-9bb5-2036a1cee7e0",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:45:25.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t05",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 860,
+            "ended_at": "2026-11-25T18:45:05.224683Z",
+            "error_class": null,
+            "id": "b84286f8-3537-4821-aadf-1d9625b95510",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:45:05.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t04",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 840,
+            "ended_at": "2026-11-25T18:44:45.224683Z",
+            "error_class": null,
+            "id": "44ef7241-54a7-4679-aca5-e2fd0b6d795c",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:44:45.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t03",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 820,
+            "ended_at": "2026-11-25T18:44:25.224683Z",
+            "error_class": null,
+            "id": "2d45a494-5fa6-4f06-89ec-a7d079b07790",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:44:25.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t02",
+            "tool_duration_ms": null,
+            "trace_id": null
+          }
+        ],
+        "next_cursor": "WyIyMDI2LTExLTI1VDE4OjQ0OjI1LjIyNDY4MyswMDowMCIsICIyZDQ1YTQ5NC01ZmE2LTRmMDYtODllYy1hN2QwNzliMDc3OTAiXQ=="
+      },
+      "status": 200,
+      "url": "http://127.0.0.1:58000/api/v1/tasks?limit=10&cursor=WyIyMDI2LTExLTI1VDE4OjQ3OjQ1LjIyNDY4MyswMDowMCIsICIxOTI3NDc4Zi1mZjUxLTQwMzEtOGJjNS0zNWY5NDc1NGI1MjgiXQ%3D%3D"
+    },
+    {
+      "at": "2026-11-25T18:43:45.529129+00:00",
+      "elapsed_ms": 2,
+      "method": "GET",
+      "request_json": null,
+      "response": {
+        "items": [
+          {
+            "duration_ms": 800,
+            "ended_at": "2026-11-25T18:44:05.224683Z",
+            "error_class": null,
+            "id": "f102a7fa-21a7-497a-9a74-589371b5bfe5",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:44:05.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t01",
+            "tool_duration_ms": null,
+            "trace_id": null
+          },
+          {
+            "duration_ms": 780,
+            "ended_at": "2026-11-25T18:43:45.224683Z",
+            "error_class": null,
+            "id": "1d8a9144-5b9e-492a-939a-a67aaa8b28b9",
+            "model_duration_ms": null,
+            "service_instance_id": "ee4ac10c-39e8-47b0-8b48-6f085c1b7865",
+            "started_at": "2026-11-25T18:43:45.224683Z",
+            "status": "succeeded",
+            "status_provenance": "replayed",
+            "task_id": "story-hp-t00",
+            "tool_duration_ms": null,
+            "trace_id": null
+          }
+        ],
+        "next_cursor": null
+      },
+      "status": 200,
+      "url": "http://127.0.0.1:58000/api/v1/tasks?limit=10&cursor=WyIyMDI2LTExLTI1VDE4OjQ0OjI1LjIyNDY4MyswMDowMCIsICIyZDQ1YTQ5NC01ZmE2LTRmMDYtODllYy1hN2QwNzliMDc3OTAiXQ%3D%3D"
+    },
+    {
+      "at": "2026-11-25T18:43:45.532271+00:00",
+      "elapsed_ms": 199,
+      "method": "POST",
+      "request_json": null,
+      "response": {
+        "imported": 33,
+        "ok": true,
+        "seen": {
+          "incidents": 1,
+          "tasks": 32
+        },
+        "upstream_mode": "replay",
+        "upstream_sources": [
+          "postgres",
+          "prometheus",
+          "zsvirt"
+        ]
+      },
+      "status": 200,
+      "url": "http://127.0.0.1:58091/api/v1/integrations/layertrace/sync"
+    },
+    {
+      "at": "2026-11-25T18:43:45.731429+00:00",
+      "elapsed_ms": 267,
+      "method": "GET",
+      "request_json": null,
+      "response": [
+        {
+          "detail": {
+            "commit": "2c500731c4011d1a0d510856ae82956e54cec531",
+            "mode": "vendored-in-process",
+            "note": "LayerTrace diagnosis/correlation code executes inside GhostTrace; this is not a connection to a running LayerTrace deployment"
+          },
+          "name": "layertrace_engine",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "base_url": "http://127.0.0.1:58000",
+            "data_gaps": 0,
+            "error_code": null,
+            "error_summary": null,
+            "last_success_at": "2026-11-25T18:43:45.589027+00:00",
+            "probe": {
+              "at": "2026-11-25T18:43:45.681777+00:00",
+              "base_url": "http://127.0.0.1:58000",
+              "error": null,
+              "latency_ms": 7,
+              "ok": true,
+              "state": "healthy"
+            },
+            "received_count": 33,
+            "source_state": "healthy"
+          },
+          "name": "layertrace_live",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "last_decision_at": null,
+            "mode": "in_process",
+            "provider": "aegis_in_process",
+            "registry_tools": 4,
+            "status": "available",
+            "version": "ai-aegis==1.0.3"
+          },
+          "name": "ai_aegis",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "note": "rules-only diagnosis; patch generation shows model_unavailable"
+          },
+          "name": "llm",
+          "status": "not_configured"
+        },
+        {
+          "detail": {
+            "note": null,
+            "online": []
+          },
+          "name": "lab_runner",
+          "status": "not_configured"
+        }
+      ],
+      "status": 200,
+      "url": "http://127.0.0.1:58091/api/v1/integrations"
+    }
+  ],
+  "checks": [
+    {
+      "check": "sync HTTP 200",
+      "detail": 200,
+      "result": "PASS"
+    },
+    {
+      "check": "ok=true",
+      "detail": {
+        "imported": 33,
+        "ok": true,
+        "seen": {
+          "incidents": 1,
+          "tasks": 32
+        },
+        "upstream_mode": "replay",
+        "upstream_sources": [
+          "postgres",
+          "prometheus",
+          "zsvirt"
+        ]
+      },
+      "result": "PASS"
+    },
+    {
+      "check": "imported > 0",
+      "detail": 33,
+      "result": "PASS"
+    },
+    {
+      "check": "not truncated",
+      "detail": null,
+      "result": "PASS"
+    },
+    {
+      "check": "layertrace_live connected",
+      "detail": {
+        "detail": {
+          "base_url": "http://127.0.0.1:58000",
+          "data_gaps": 0,
+          "error_code": null,
+          "error_summary": null,
+          "last_success_at": "2026-11-25T18:43:45.589027+00:00",
+          "probe": {
+            "at": "2026-11-25T18:43:45.681777+00:00",
+            "base_url": "http://127.0.0.1:58000",
+            "error": null,
+            "latency_ms": 7,
+            "ok": true,
+            "state": "healthy"
+          },
+          "received_count": 33,
+          "source_state": "healthy"
+        },
+        "name": "layertrace_live",
+        "status": "connected"
+      },
+      "result": "PASS"
+    }
+  ],
+  "name": "first-sync",
+  "status": "PASS",
+  "step": "02"
+}

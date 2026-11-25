@@ -140,6 +140,8 @@ class Settings(BaseSettings):
     layertrace_base_url: str = ""
     layertrace_token: SecretStr | None = None
     layertrace_timeout_seconds: float = Field(default=5.0, gt=0)
+    layertrace_page_size: int = Field(default=50, ge=1, le=200)  # LayerTrace caps limit at 200
+    layertrace_max_pages: int = Field(default=10, ge=1, le=100)
 
     # --- Remote Lab Runner ------------------------------------------------
     runner_registration_secret: SecretStr | None = None

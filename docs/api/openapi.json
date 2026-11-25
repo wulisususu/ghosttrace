@@ -1572,6 +1572,7 @@
             "enum": [
               "connected",
               "degraded",
+              "stale",
               "disconnected",
               "not_configured",
               "unsupported"
