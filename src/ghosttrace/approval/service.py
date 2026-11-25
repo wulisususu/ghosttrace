@@ -216,6 +216,48 @@ async def cancel(session: AsyncSession, approval: Approval, *, actor_id: str) ->
     return approval
 
 
+ORPHAN_SETTLED = ("expired", "revoked", "rejected", "cancelled")
+
+
+async def orphaned_approval(session: AsyncSession, patch: PatchCandidate) -> list[Approval] | None:
+    """The approvals of an ``approved_for_lab`` patch when none of them can still authorise anything.
+
+    ``None`` when the patch is not in that shape (not approved_for_lab, or an approval is active or consumed)."""
+
+    if patch.status != "approved_for_lab":
+        return None
+    approvals = list((await session.execute(select(Approval).where(Approval.patch_id == patch.id)
+                                            .order_by(Approval.created_at))).scalars())
+    if not approvals or any(a.status not in ORPHAN_SETTLED for a in approvals):
+        return None
+    return approvals
+
+
+async def reconcile_orphaned_approval(session: AsyncSession, patch: PatchCandidate, *, actor_id: str,
+                                      expected_version: int, plan_digest: str) -> PatchCandidate:
+    """``approved_for_lab`` → ``proposed`` when no approval can authorise the patch any more (GT-F001 run 7: the
+    apply-time revoke of 2026-11-23 left the patch approved_for_lab; the current revoke returns it to proposed).
+
+    Same rule and audit pattern as ``cancel`` / ``expire_approvals``: a status-predicated, version-checked UPDATE."""
+
+    approvals = await orphaned_approval(session, patch)
+    if approvals is None:
+        raise ApprovalError("invalid_state", f"patch {patch.id} is not approved_for_lab without a usable approval")
+    result = await session.execute(
+        update(PatchCandidate).where(PatchCandidate.id == patch.id, PatchCandidate.row_version == expected_version,
+                                     PatchCandidate.status == "approved_for_lab")
+        .values(status="proposed", row_version=expected_version + 1).execution_options(synchronize_session=False))
+    if result.rowcount != 1:  # type: ignore[attr-defined]
+        raise ApprovalError("version_conflict", f"patch {patch.id} changed concurrently")
+    await chain.append(session, actor_id=actor_id, action="patch.reconciled", entity_type="patch", entity_id=patch.id,
+                       decision="proposed", details={
+                           "from": "approved_for_lab", "to": "proposed", "plan_digest": plan_digest,
+                           "reason": "no approval can authorise this patch any more",
+                           "approvals": [{"id": str(a.id), "status": a.status} for a in approvals]})
+    await session.refresh(patch)
+    return patch
+
+
 async def expire_approvals(session: AsyncSession) -> int:
     now = datetime.now(UTC)
     rows = (await session.execute(select(Approval).where(Approval.status == "active",

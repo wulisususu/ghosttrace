@@ -21,7 +21,8 @@
 ```text
 for incident in state=resolved and workflow ∉ {resolved, cancelled}, order by id:
   if active_work(incident):                    skip("active work: …")
-  if human_transition_after(resolved_at):      skip("post-resolution human action")
+  if workflow ∉ RECONCILE_FROM:                skip("not a half-finished repair")   # investigating / post-mortem
+  if last transition < 1 h ago:                skip("changed recently")            # quiet period (impl. change)
   if workflow == awaiting_approval and has applied_to_lab patch:  skip("handled by recovery sweep")
   per alert of the fingerprint:
      business      := recovery_operation present AND recovery_event exists AND

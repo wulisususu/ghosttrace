@@ -82,10 +82,12 @@ async def get_incident(
     repo = SqlIncidentRepository(session)
     latest = (await session.execute(select(Diagnosis.id).where(Diagnosis.incident_id == incident.id)
                                     .order_by(Diagnosis.revision.desc()).limit(1))).scalar_one_or_none()
+    from ghosttrace.incidents.recovery_evidence import recovery_summary
+
     detail = IncidentDetail(**_summary(incident, await repo.reliability()).model_dump(),
                             symptom_resource=await repo.symptom_resource(incident),
                             alerts=await repo.alerts(incident), transitions=await repo.transitions(incident.id),
-                            latest_diagnosis_id=latest)
+                            latest_diagnosis_id=latest, recovery=await recovery_summary(session, incident))
     return detail
 
 

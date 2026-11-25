@@ -6,6 +6,7 @@ import {
 } from "../api/hooks";
 import { JobStatus } from "../components/JobStatus";
 import { PageTitle, hasRole, useRoles } from "../components/Layout";
+import { RecoveryCard, type Recovery, type TransitionRow } from "../components/RecoveryCard";
 import { Timeline } from "../components/Timeline";
 import { BaselineNotice } from "./Repair";
 import {
@@ -261,6 +262,7 @@ export function IncidentDetailPage() {
           {job && <JobStatus jobId={job} />}
           {i.workflow_status === "awaiting_approval" && <AwaitingBaseline id={i.id} />}
           <FlowBar current={i.workflow_status} />
+          {i.state === "resolved" && <RecoveryCard recovery={(i.recovery ?? {}) as Recovery} transitions={(i.transitions ?? []) as unknown as TransitionRow[]} />}
 
           <div className="grid gap-7 lg:grid-cols-12">
             <div className="grid grid-cols-2 border-y border-line sm:grid-cols-4 lg:col-span-8">

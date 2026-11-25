@@ -72,7 +72,8 @@
 3.1 **活动工作**：存在活动工作的事故一律跳过。审批、验证或 apply 进行中的事故不会被协调。
 3.2 **审批失效**：审批状态为 expired / revoked / rejected / cancelled，视为没有待决的人工决定。
     - 补丁处于 `approved_for_lab`，但没有 active 或 consumed 审批（例如 `9181ed7b`）：补丁回到 `proposed`。执行者 `ghosttrace:reconcile`，对补丁行做 CAS，写审计 `patch.reconciled`。这与现行 apply 撤销规则一致。
-3.3 **事后调查**：`resolved_at` 之后由人工发起的 transition（非 `ghosttrace:` 执行者）表示负责人正在处理，跳过该事故。
+3.3 **事后调查**：workflow 为 `investigating`（例如人工发起的事后调查）时一律不动，因为它不在可协调的状态集合里。最近 1 小时内有任何 workflow 变化的事故也跳过，即「静默期」，表示可能还有人在处理。
+    - **实现时的修正（2026-11-26）**：原写法是「`resolved_at` 之后有人工 transition 就跳过」。按实验主机的数据，RH 类事故在故障后约 18 s 就被旧规则判为 resolved，之后人工照常做了验证、拒绝等操作，所以原写法会把全部 RH 事故误判为「事后调查」。已改为上面的规则，并补了测试。
 3.4 **并发**：执行时按事故 id 顺序 `SELECT … FOR UPDATE`，并对 `row_version` 做 CAS。任一事故的 `row_version`、拟议动作或依据与计划不符，整批失败（409），一行也不写。
 3.5 **重开**：执行前事故若已不是 `state = resolved`，例如同指纹再次触发被重开，就跳过；计划摘要也会因此不符。
 
@@ -88,7 +89,12 @@
 
 ### 需求 6 — 呈现与范围
 6.1 事故详情时间线显示协调 transition，并显示其 class 与 reason。时间线已经从 `audit_events` 渲染，不需要新的数据来源。
-6.2 事故详情 API 增加只读派生字段 `recovery_evidence`，取值 `business`、`health_check_legacy` 或 `mixed`、`none`，由告警注解计算，不落库。控制台据此标注，不再把旧规则健康检查关闭显示成业务恢复。
+6.2 事故详情 API 增加只读派生字段 `recovery`，由告警注解和已记录的 apply、实验计算，不落库，内容如下：
+    - `evidence`：`business`、`health_check_legacy`、`mixed`、`other`、`open` 或 `none`；
+    - `attribution`：负责人要求区分三种情况，`own_patch`（本事故补丁修复成功）、`other_run`（其他轮次恢复：其他事故的 lab apply 或其他实验）、`natural`（自然恢复）；
+    - 逐条告警的明细。
+
+    控制台据此在事故详情显示「恢复证据」卡，解释旧规则的健康检查判定和协调原因，不再把健康检查关闭显示成业务恢复。
 6.3 已是 resolved/resolved、但依据旧规则健康检查关闭的 28 个事故不改 workflow，只通过 6.2 的标注如实显示。
 6.4 不改 vendored 代码，不改恢复门禁，不改 `ALLOWED` 对人工 API 的开放范围。人工 API 的 `TransitionIn` 仍不提供 `resolved`。
 

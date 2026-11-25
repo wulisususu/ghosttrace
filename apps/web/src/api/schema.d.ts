@@ -760,6 +760,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reconciliation/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Incident Plan */
+        get: operations["incident_plan_api_v1_reconciliation_incidents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reconciliation/incidents:apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply Incident Plan */
+        post: operations["apply_incident_plan_api_v1_reconciliation_incidents_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reproductions": {
         parameters: {
             query?: never;
@@ -1339,6 +1373,11 @@ export interface components {
             /** Expected Version */
             expected_version: number;
         };
+        /** ApplyIn */
+        ApplyIn: {
+            /** Plan Digest */
+            plan_digest: string;
+        };
         /** ApprovalOut */
         ApprovalOut: {
             /** Actor Id */
@@ -1818,6 +1857,10 @@ export interface components {
             last_seen: string;
             /** Latest Diagnosis Id */
             latest_diagnosis_id?: string | null;
+            /** Recovery */
+            recovery?: {
+                [key: string]: unknown;
+            };
             /** Reopen Count */
             reopen_count: number;
             /** Resolved At */
@@ -4333,6 +4376,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProbeRegistrationResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    incident_plan_api_v1_reconciliation_incidents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    apply_incident_plan_api_v1_reconciliation_incidents_apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

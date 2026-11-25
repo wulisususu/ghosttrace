@@ -97,6 +97,22 @@ export const useScenarios = () => q<Scenario[]>(["scenarios"], "/api/v1/lab/scen
 export const useExperiments = () => q<Experiment[]>(["experiments"], "/api/v1/lab/experiments", LIVE);
 export const useSettings = () => q<Record<string, unknown>>(["settings"], "/api/v1/settings");
 
+/** Incident workflow reconciliation plan (spec incident-workflow-reconciliation); operator role. */
+export interface ReconcileIncident {
+  incident_id: string; row_version: number; workflow_status: string; category: string | null;
+  klass: "RB" | "RH" | "skip"; action: "resolved" | "cancelled" | null; reason: string; attribution: string | null;
+}
+export interface ReconcilePatch {
+  patch_id: string; incident_id: string; version: number; row_version: number; action: string;
+  approvals: { id: string; status: string }[];
+}
+export interface ReconcilePlan {
+  generated_at: string; plan_digest: string; incidents: ReconcileIncident[]; patches: ReconcilePatch[];
+  counts: { resolved: number; cancelled: number; skipped: number; patches_to_proposed: number };
+}
+export const useReconcilePlan = (enabled: boolean) =>
+  q<ReconcilePlan>(["reconcile-plan"], enabled ? "/api/v1/reconciliation/incidents" : null);
+
 /** A write action with a fresh Idempotency-Key per user intent and cache refresh afterwards. */
 export function useAction<TBody, TResult>(path: string | ((body: TBody) => string), invalidate: unknown[][] = []) {
   const client = useQueryClient();
