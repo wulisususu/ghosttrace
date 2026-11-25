@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
-  useAction, useOverview, usePatch, usePatchApprovals, usePatchVerifications, usePatches, useReproductions, useVerification,
+  useAction, useIncidentPatches, useOverview, usePatch, usePatchApprovals, usePatchVerifications, usePatches, useReproductions,
+  useVerification,
   useVerifications, type Accepted, type Patch, type Verification,
 } from "../api/hooks";
 import { DiffViewer } from "../components/DiffViewer";
 import { JobStatus } from "../components/JobStatus";
 import { PageTitle, hasRole, useRoles } from "../components/Layout";
 import {
-  AutoKV, Badge, Card, ConfirmButton, EmptyState, JsonBlock, KeyValue, Mono, QueryState, SourceTag, StatusBadge, Table,
+  AutoKV, Badge, Card, ConfirmButton, Digest, EmptyState, JsonBlock, KeyValue, Mono, QueryState, SourceTag, StatusBadge, Table,
 } from "../components/ui";
 import { type I18n, useI18n } from "../i18n";
 import { ms, shortId, timestamp } from "../lib/format";
@@ -25,6 +26,100 @@ export function basisLabel(basis: DiagnosisBasis | undefined, t: Translate): str
     return t("patches.basisLlm", { id: basis.hypothesis_id ?? "?", role });
   }
   return t("patches.basisRules", { id: basis.hypothesis_id ?? "—" });
+}
+
+type BaselineState = {
+  baseline: string; lab_head: string | null; current: boolean; error?: string;
+  experiment: { id: string; scenario_id: string; status: string; deadline: string; restore_reason: string | null } | null;
+};
+
+const AWAITING = ["proposed", "approved_for_lab"];
+
+/** Spec console-approval-clarity R11: is the lab still running the commit this patch was verified against? Read from
+ *  the server's `baseline_state` (lab HEAD + the Fault Lab experiment that injected the baseline). */
+export function baselineStale(p: Patch): boolean {
+  const state = p.baseline_state as BaselineState | null | undefined;
+  return AWAITING.includes(p.status) && state != null && !state.current;
+}
+
+export function BaselineNotice({ p, link = false }: { p: Patch; link?: boolean }) {
+  const { t, status } = useI18n();
+  const state = p.baseline_state as BaselineState | null | undefined;
+  if (!state || !AWAITING.includes(p.status)) return null;
+  const exp = state.experiment;
+  if (state.current) {
+    if (exp?.status !== "running") return null;
+    return (
+      <p data-testid="baseline-deadline" className="border-2 border-line px-3 py-2 text-sm">
+        {t("patches.baselineRunning", { scenario: exp.scenario_id, deadline: timestamp(exp.deadline) })}
+      </p>
+    );
+  }
+  return (
+    <div data-testid="baseline-stale">
+      <Card variant="signal" title={t("patches.baselineStaleTitle")}>
+        <ul className="flex flex-col gap-1 text-sm">
+          {exp && <li>{t("patches.baselineExperiment", { id: shortId(exp.id), status: status(exp.status),
+            reason: exp.restore_reason ?? "—", deadline: timestamp(exp.deadline) })}</li>}
+          <li className="font-mono text-xs">{t("patches.baselineHeads", { head: state.lab_head ? shortId(state.lab_head, 10) : t("patches.baselineUnreadable"),
+            baseline: shortId(state.baseline, 10) })}</li>
+          {state.error && <li className="font-mono text-xs">{state.error}</li>}
+          <li className="font-semibold">{t("patches.baselineAction")}</li>
+          {link && <li><Link to={`/patches/${p.id}`}>{t("patches.reviewTitle", { version: p.version })} →</Link></li>}
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
+type FeedbackRef = { patch_id: string; version: number; verification_id: string; result: string };
+
+const feedbackOf = (p: Patch): FeedbackRef[] =>
+  ((p.model_provenance.verification_feedback as FeedbackRef[] | undefined) ?? []).filter((f) => f && f.patch_id);
+
+function FedBack({ f }: { f: FeedbackRef }) {
+  const { t } = useI18n();
+  const v = useVerification(f.verification_id);
+  return (
+    <li data-testid="feedback-used" className="flex flex-col gap-1 border-b border-hair py-2 text-sm">
+      <span className="flex flex-wrap items-center gap-2">
+        <Link className="font-semibold" to={`/patches/${f.patch_id}`}>{t("patches.reviewTitle", { version: f.version })}</Link>
+        <StatusBadge status={v.data?.result ?? f.result} />
+        {v.data && <SourceTag executionMode={v.data.execution_mode} />}
+        <Link className="ml-auto font-mono text-xs" to={`/verifications/${f.verification_id}`}>{t("patches.feedbackVerification", { id: shortId(f.verification_id) })} →</Link>
+      </span>
+      {(v.data?.reasons.length ?? 0) > 0 && <ul className="list-disc pl-5 text-xs">{v.data?.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
+    </li>
+  );
+}
+
+/** Spec console-approval-clarity R10: the real failed verifications this patch was written from, and the later
+ *  patch that read this one's failure. Both come from recorded `model_provenance.verification_feedback`. */
+export function FeedbackChain({ p }: { p: Patch }) {
+  const { t } = useI18n();
+  const siblings = useIncidentPatches(p.incident_id);
+  const used = feedbackOf(p);
+  const readBy = (siblings.data ?? []).filter((o) => o.id !== p.id && feedbackOf(o).some((f) => f.patch_id === p.id));
+  if (!used.length && !readBy.length) return null;
+  return (
+    <div data-testid="feedback-chain">
+      <Card variant="boxed" title={used.length ? t("patches.feedbackUsedTitle") : t("patches.feedbackReadByTitle")}>
+        {used.length > 0 && (
+          <>
+            <p className="text-sm">{t("patches.feedbackUsed", { version: p.version })}</p>
+            <ul className="flex flex-col">{used.map((f) => <FedBack key={f.verification_id} f={f} />)}</ul>
+          </>
+        )}
+        {readBy.map((o) => (
+          <p key={o.id} data-testid="feedback-read-by" className="mt-2 text-sm">
+            {t("patches.feedbackReadBy")} <Link className="font-semibold" to={`/patches/${o.id}`}>{t("patches.reviewTitle", { version: o.version })}</Link>
+            {" "}<StatusBadge status={o.status} />
+          </p>
+        ))}
+        <p className="mt-2 font-mono text-[11px] opacity-70">{t("patches.feedbackHint")}</p>
+      </Card>
+    </div>
+  );
 }
 
 function riskTone(level: string) {
@@ -133,6 +228,7 @@ export function PatchReviewPage() {
       const latest = verifications.data?.[0];
       const violations = (p.risk.violations as string[] | undefined) ?? [];
       const findings = (p.risk.introduced_findings as Record<string, unknown>[] | undefined) ?? [];
+      const stale = baselineStale(p);
       return (
         <>
           <PageTitle
@@ -153,6 +249,8 @@ export function PatchReviewPage() {
           {violations.length > 0 && (
             <Card variant="signal" title={t("patches.blocked")}><ul className="list-disc space-y-1 pl-5 text-sm">{violations.map((v) => <li key={v}>{v}</li>)}</ul></Card>
           )}
+          <BaselineNotice p={p} />
+          <FeedbackChain p={p} />
           <div className="grid gap-7 xl:grid-cols-12">
             <div className="flex min-w-0 flex-col gap-7 xl:col-span-8">
               <Card index="01" title={t("patches.diff")}><DiffViewer diff={p.diff_text} /></Card>
@@ -164,7 +262,7 @@ export function PatchReviewPage() {
               <Card index="03" title={t("patches.risk")}>
                 <KeyValue rows={[[t("patches.level"), <Badge key="l" tone={riskTone(p.risk_level)} icon="">{p.risk_level}</Badge>],
                   [t("patches.introduced"), findings.length], [t("patches.preexisting"), String(p.risk.preexisting_findings ?? 0)],
-                  [t("patches.digest"), <Mono key="d">{p.diff_digest.slice(0, 23)}…</Mono>]]} />
+                  [t("patches.digest"), <Digest key="d" value={p.diff_digest} />]]} />
                 {findings.length > 0 && <div className="mt-2"><JsonBlock value={findings} /></div>}
               </Card>
               <Card index="04" title={t("patches.provenance")}>
@@ -183,25 +281,31 @@ export function PatchReviewPage() {
                       <input value={comment} onChange={(e) => setComment(e.target.value)} className="field-input" />
                     </label>
                     <div className="flex flex-wrap gap-2">
-                      <ConfirmButton label={t("patches.approve")} disabled={!latest?.verified}
-                        description={t("patches.approveHint", { digest: p.diff_digest.slice(7, 15), version: p.version })}
+                      <ConfirmButton label={t("patches.approve")} disabled={!latest?.verified || stale}
+                        description={<span className="flex flex-col gap-1">{t("patches.approveHint", { version: p.version })}
+                          <Digest value={p.diff_digest} copy={false} />{t("patches.approveExpiry")}</span>}
                         onConfirm={() => decide.mutateAsync({ decision: "approved", comment, patch_digest: p.diff_digest, patch_version: p.version })} />
                       <ConfirmButton label={t("patches.reject")} variant="danger"
                         onConfirm={() => decide.mutateAsync({ decision: "rejected", comment, patch_digest: p.diff_digest, patch_version: p.version })} />
                     </div>
                     {!latest?.verified && <p className="text-xs font-semibold text-accent">{t("patches.needsVerified")}</p>}
+                    {stale && <p data-testid="approve-disabled-baseline" className="text-xs font-semibold text-accent">{t("patches.baselineDisabled")}</p>}
                   </div>
                 )}
                 {hasRole(roles, "approver") && p.status === "approved_for_lab" && (
-                  <div className="mt-3"><ConfirmButton label={t("patches.apply")} description={t("patches.applyHint")}
+                  <div className="mt-3"><ConfirmButton label={t("patches.apply")} description={t("patches.applyHint")} disabled={stale}
                     onConfirm={async () => setJob((await apply.mutateAsync({})).job_id)} /></div>
                 )}
                 <div className="mt-4">
                   <QueryState query={approvals} empty={(a) => a.length ? null : <p className="text-sm opacity-80">{t("patches.noDecisions")}</p>}>{(list) => (
                     <ul className="flex flex-col">
                       {list.map((a) => (
-                        <li key={a.id} className="flex flex-wrap items-center gap-2 border-b border-hair py-2 font-mono text-xs">
-                          <span className="font-semibold">{a.decision}</span> · {a.status} · {a.actor_id} · {timestamp(a.expires_at)} · {shortId(a.baseline_sha, 10)}
+                        <li key={a.id} data-testid="approval-row" className="flex flex-col gap-1 border-b border-hair py-2 font-mono text-xs">
+                          <span><span className="font-semibold">{a.decision}</span> · {a.status} · {a.actor_id} · {t("patches.baseline")} {shortId(a.baseline_sha, 10)}</span>
+                          <span>{t("patches.decidedAt")} {timestamp(a.created_at)}</span>
+                          <span className="opacity-80">{t("patches.expiresAt")} {timestamp(a.expires_at)}</span>
+                          {a.consumed_at && <span>{t("patches.consumedAt")} {timestamp(a.consumed_at)}</span>}
+                          <span className="flex flex-wrap items-center gap-1">{t("patches.boundDigest")} <Digest value={a.patch_digest} copy={false} /></span>
                         </li>
                       ))}
                     </ul>

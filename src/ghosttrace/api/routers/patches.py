@@ -47,6 +47,7 @@ class PatchOut(BaseModel):
     row_version: int
     created_at: Any
     updated_at: Any
+    baseline_state: dict[str, Any] | None = None  # R11: filled by the detail and incident list reads
 
 
 class ManualPatchIn(BaseModel):
@@ -59,8 +60,9 @@ class RejectIn(BaseModel):
     expected_version: int
 
 
-def patch_out(p: PatchCandidate) -> PatchOut:
-    return PatchOut(**{k: getattr(p, k) for k in PatchOut.model_fields})
+def patch_out(p: PatchCandidate, baseline_state: dict[str, Any] | None = None) -> PatchOut:
+    return PatchOut(**{k: getattr(p, k) for k in PatchOut.model_fields if k != "baseline_state"},
+                    baseline_state=baseline_state)
 
 
 async def _diagnosis(session: AsyncSession, principal: Principal, diagnosis_id: uuid.UUID) -> Diagnosis:
@@ -126,7 +128,8 @@ async def get_patch(
     session: Annotated[AsyncSession, Depends(get_session)],
     principal: Annotated[Principal, Depends(require_role("viewer"))],
 ) -> PatchOut:
-    return patch_out(await _patch(session, principal, patch_id))
+    p = await _patch(session, principal, patch_id)
+    return patch_out(p, await approvals.lab_baseline(session, p))
 
 
 @router.get("/incidents/{incident_id}/patches", response_model=list[PatchOut])
@@ -138,7 +141,13 @@ async def list_patches(
     incident = await _incident(session, principal, incident_id)
     rows = (await session.execute(select(PatchCandidate).where(PatchCandidate.incident_id == incident.id)
                                   .order_by(PatchCandidate.created_at.desc()))).scalars().all()
-    return [patch_out(p) for p in rows]
+    states: dict[str, dict[str, Any]] = {}  # one lab read per baseline commit
+    out = []
+    for p in rows:
+        if p.source_commit not in states:
+            states[p.source_commit] = await approvals.lab_baseline(session, p)
+        out.append(patch_out(p, states[p.source_commit]))
+    return out
 
 
 @router.post("/patches/{patch_id}/reject", response_model=PatchOut)

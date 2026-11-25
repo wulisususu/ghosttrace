@@ -115,6 +115,7 @@ class IncidentSummary(Provenanced):
     category: str | None
     first_seen: datetime
     last_seen: datetime
+    resolved_at: datetime | None = None  # incident state (recovery gate), not the workflow
     alert_count: int
     reopen_count: int
     trace_id: str | None

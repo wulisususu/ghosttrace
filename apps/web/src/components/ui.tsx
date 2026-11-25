@@ -184,7 +184,7 @@ export function Button({ children, onClick, disabled, variant = "default", type 
  */
 export function ConfirmButton({ label, confirmLabel, onConfirm, variant = "primary", disabled, description }: {
   label: string; confirmLabel?: string; onConfirm: () => Promise<unknown>; variant?: "primary" | "danger";
-  disabled?: boolean; description?: string;
+  disabled?: boolean; description?: ReactNode;
 }) {
   const { t } = useI18n();
   const [armed, setArmed] = useState(false);
@@ -200,7 +200,7 @@ export function ConfirmButton({ label, confirmLabel, onConfirm, variant = "prima
   }
   return (
     <div className="inline-flex flex-wrap items-center gap-2 border-2 border-dashed border-fg p-1.5" role="group" aria-label={t("common.confirm", { label })}>
-      {description && <span className="px-1 text-xs">{description}</span>}
+      {description && <span className="min-w-0 px-1 text-xs">{description}</span>}
       <Button variant={variant} disabled={busy} onClick={async () => {
         setBusy(true);
         try { await onConfirm(); setArmed(false); } catch (e) { setError(e); setArmed(false); } finally { setBusy(false); }
@@ -253,11 +253,31 @@ export function JsonBlock({ value }: { value: unknown }) {
 
 export function CopyButton({ text, label }: { text: string; label?: string }) {
   const { t } = useI18n();
-  const [done, setDone] = useState(false);
+  const [state, setState] = useState<"idle" | "done" | "failed">("idle");
+  const copy = async () => {
+    try {
+      if (!navigator.clipboard) throw new Error("clipboard unavailable");
+      await navigator.clipboard.writeText(text);
+      setState("done");
+    } catch {
+      setState("failed"); // never claim a copy that did not happen; the value stays selectable
+    }
+    setTimeout(() => setState("idle"), 2000);
+  };
   return (
-    <Button onClick={async () => { await navigator.clipboard?.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); }}>
-      {done ? t("common.copied") : label ?? t("common.copy")}
+    <Button onClick={copy}>
+      {state === "done" ? t("common.copied") : state === "failed" ? t("common.copyFailed") : label ?? t("common.copy")}
     </Button>
+  );
+}
+
+/** A full content digest (never truncated), selectable, with a copy button. */
+export function Digest({ value, copy = true }: { value: string; copy?: boolean }) {
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-2">
+      <code data-testid="digest" className="min-w-0 select-all break-all bg-sunken px-1 py-px font-mono text-xs text-fg">{value}</code>
+      {copy && <CopyButton text={value} />}
+    </span>
   );
 }
 

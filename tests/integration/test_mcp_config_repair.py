@@ -170,3 +170,32 @@ async def test_an_llm_patch_for_the_config_location_goes_through_the_same_gates(
     # The model saw the configuration at the cited location, as untrusted data.
     assert "CODE LOCATION: deploy/lab.env:2" in prompts[0] and "order-api:8199" in prompts[0]
     assert repo.head() == faulty  # validation never touches the lab repository
+
+
+async def test_a_refused_tool_recovers_only_when_that_tool_succeeds(api, session, lab_db, tmp_path, settings) -> None:
+    """spec console-approval-clarity, R9: another tool's success (or a health check) is not a recovery."""
+    from ghosttrace.db.models import Alert, Event, Incident
+    from ghosttrace.incidents.detection import process_recoveries
+
+    inc, *_ = await refused_mcp_incident(api, session, lab_db, tmp_path, settings)
+    incident = await session.get(Incident, uuid.UUID(inc["id"]))
+    primary = (await session.execute(select(Alert).where(Alert.fingerprint == incident.fingerprint,
+                                                         Alert.parent_alert_id.is_(None)))).scalars().all()
+    assert primary and all(a.rule_id == "R11" and a.state == "firing" for a in primary)
+
+    def span(n: int, **payload: object) -> Event:
+        return Event(event_id=f"mcp-success-{n}", tenant_id=primary[0].tenant_id, project_id=primary[0].project_id,
+                     resource_id=primary[0].resource_id, type="span.ended", occurred_at=datetime.now(UTC),
+                     observed_at=datetime.now(UTC), payload={"span_kind": "server", "http_status": 200, **payload},
+                     source="otel:order-mcp", provenance="observed", trace_id=f"{n:032x}", service="order-mcp")
+
+    other = [span(1, tool_name="get_order"), span(2, url_path="/health")]
+    session.add_all(other)
+    await session.flush()
+    await process_recoveries(session, other)
+    assert all(a.state == "firing" for a in primary)
+    same = span(3, tool_name="track_shipping")
+    session.add(same)
+    await session.flush()
+    await process_recoveries(session, [same])
+    assert all(a.state == "resolved" and a.annotations["recovery_operation"] == "tool:track_shipping" for a in primary)

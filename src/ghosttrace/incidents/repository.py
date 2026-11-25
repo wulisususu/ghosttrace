@@ -16,10 +16,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ghosttrace.api.deps import decode_cursor_safe, encode_cursor
 from ghosttrace.db.models import (
     Alert,
+    Approval,
+    AuditEvent,
     Diagnosis,
     Event,
     Incident,
     IncidentTransition,
+    LabApply,
     PatchCandidate,
     Reproduction,
     Resource,
@@ -121,30 +124,93 @@ class SqlIncidentRepository:
                               "detail": {k: v for k, v in (e.payload or {}).items() if k in (
                                   "http_status", "exception_type", "tool_name", "error_class", "url_path",
                                   "span_name", "decision", "rule_id")}})
-        for a in await self.alerts(incident):
-            items.append({"at": datetime.fromisoformat(a["starts_at"]), "kind": "alert", "title": f"Alert {a['rule_id']} ({a['state']})",
+        for a in await self.alerts(incident):  # the alert row's own recorded times, never its current state
+            items.append({"at": datetime.fromisoformat(a["starts_at"]), "kind": "alert", "title": f"Alert {a['rule_id']} fired",
                           "source": "ghosttrace:detector", "ref": a["event"], "detail": {"correlated": a["correlated"]}})
-        for t in await self.transitions(incident.id):
-            items.append({"at": datetime.fromisoformat(t["at"]), "kind": "transition", "title": f"{t['from']} → {t['to']}",
-                          "source": t["actor_id"], "detail": {"reason": t["reason"]}})
-        for d in (await self.session.execute(select(Diagnosis).where(Diagnosis.incident_id == incident.id))).scalars():
-            items.append({"at": d.created_at, "kind": "diagnosis", "title": f"Diagnosis rev {d.revision}: {d.assessment}",
-                          "source": d.generated_by, "ref": f"diagnosis:{d.id}", "detail": {"category": d.category}})
-        for r in (await self.session.execute(select(Reproduction).where(Reproduction.incident_id == incident.id))).scalars():
-            items.append({"at": r.created_at, "kind": "reproduction", "title": f"Reproduction {r.result} ({r.execution_mode})",
-                          "source": r.created_by, "source_type": r.mode, "ref": f"reproduction:{r.id}"})
-        for p in (await self.session.execute(select(PatchCandidate).where(PatchCandidate.incident_id == incident.id))).scalars():
-            items.append({"at": p.created_at, "kind": "patch", "title": f"Patch v{p.version} {p.status}",
-                          "source": str(p.model_provenance.get("generated_by", "unknown")), "ref": f"patch:{p.id}"})
-            for v in (await self.session.execute(select(VerificationRun).where(VerificationRun.patch_id == p.id))).scalars():
-                items.append({"at": v.created_at, "kind": "verification", "title": f"Verification {v.result} ({v.execution_mode})",
-                              "source": "ghosttrace:verifier", "ref": f"verification:{v.id}"})
+            if a["ends_at"]:
+                notes = a["annotations"] or {}
+                by = notes.get("recovery_route") or notes.get("recovery_operation")
+                items.append({"at": datetime.fromisoformat(a["ends_at"]), "kind": "alert",
+                              "title": f"Alert {a['rule_id']} resolved" + (f" (success on {by})" if by else ""),
+                              "source": "ghosttrace:detector", "ref": a["event"],
+                              "detail": {"correlated": a["correlated"], "recovered_by": by,
+                                         "recovery_event": notes.get("recovery_event_id")}})
+        items.extend(await self._audit_items(incident))
         if incident.trace_id:
             for s in (await self.session.execute(select(SecurityEvent).where(SecurityEvent.trace_id == incident.trace_id))).scalars():
                 items.append({"at": s.created_at, "kind": "security", "title": f"{s.decision.upper()} {s.tool_name}",
                               "source": s.source, "ref": f"security:{s.id}", "detail": {"executed": s.executed, "rule_id": s.rule_id}})
         items.sort(key=lambda i: i["at"])
         return items
+
+
+    async def _audit_items(self, incident: Incident) -> builtins.list[dict[str, Any]]:
+        """GhostTrace's own lifecycle, straight from the hash-chained audit log: every item is one
+        ``audit_events`` row and shows the state recorded in it, never the object's current state."""
+
+        async def ids(query: Any) -> builtins.list[str]:
+            found: builtins.list[Any] = list((await self.session.execute(query)).scalars())
+            return [str(i) for i in found]
+
+        patch_ids = await ids(select(PatchCandidate.id).where(PatchCandidate.incident_id == incident.id))
+        entities: dict[str, builtins.list[str]] = {
+            "incident": [str(incident.id)],
+            "diagnosis": await ids(select(Diagnosis.id).where(Diagnosis.incident_id == incident.id)),
+            "reproduction": await ids(select(Reproduction.id).where(Reproduction.incident_id == incident.id)),
+            "patch": patch_ids,
+        }
+        if patch_ids:
+            pids = [uuid.UUID(i) for i in patch_ids]
+            entities["verification"] = await ids(select(VerificationRun.id).where(VerificationRun.patch_id.in_(pids)))
+            entities["approval"] = await ids(select(Approval.id).where(Approval.patch_id.in_(pids)))
+            entities["lab_apply"] = await ids(select(LabApply.id).where(LabApply.patch_id.in_(pids)))
+        clauses = [and_(AuditEvent.entity_type == kind, AuditEvent.entity_id.in_(values))
+                   for kind, values in entities.items() if values]
+        rows = (await self.session.execute(select(AuditEvent).where(or_(*clauses)).order_by(AuditEvent.seq))).scalars()
+        out = []
+        for a in rows:
+            details = a.details or {}
+            detail = {"action": a.action, "decision": a.decision, "entity": f"{a.entity_type}:{a.entity_id}",
+                      **{k: details[k] for k in _AUDIT_DETAIL_KEYS if k in details}}
+            out.append({"at": a.created_at, "kind": _audit_kind(a), "title": _audit_title(a), "source": a.actor_id,
+                        "ref": f"audit:{a.seq}", "detail": detail})
+        return out
+
+
+_AUDIT_DETAIL_KEYS = ("patch_digest", "expires_at", "reason", "execution_mode", "agreement", "llm_status", "assessment",
+                      "revision")
+
+
+def _audit_kind(a: AuditEvent) -> str:
+    if a.entity_type == "incident":
+        return "transition"
+    if a.entity_type == "lab_apply" or a.action.startswith("patch.appl"):
+        return "lab_apply"
+    if a.action.startswith("approval."):
+        return "approval"
+    return a.entity_type
+
+
+def _audit_title(a: AuditEvent) -> str:
+    details = a.details or {}
+    mode = f" ({details['execution_mode']})" if details.get("execution_mode") else ""
+    if a.action == "incident.detected":
+        return "none → detected"
+    if a.action == "incident.transition":
+        return f"{details.get('from', '?')} → {details.get('to', a.decision)}"
+    if a.action == "diagnosis.created":
+        return f"Diagnosis rev {details.get('revision', '?')}: rule evidence {a.decision}"
+    if a.action == "diagnosis.llm_fused":
+        return f"LLM root cause: {details.get('agreement') or details.get('llm_status')} (rule evidence {details.get('assessment')})"
+    if a.action == "patch.created":
+        return f"Patch v{details.get('version', '?')} {a.decision}"
+    if a.action in ("reproduction.completed", "verification.completed"):
+        return f"{a.entity_type.capitalize()} {a.decision}{mode}"
+    if a.entity_type == "lab_apply":
+        return f"Lab apply {details.get('from', '?')} → {a.decision}"
+    if a.action in ("approval.approved", "approval.rejected"):
+        return f"Patch v{details.get('patch_version', '?')} {a.decision} by {a.actor_id}"
+    return a.action.replace("_", " ")
 
 
 def _event_title(e: Event) -> str:

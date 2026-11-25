@@ -82,6 +82,13 @@ async def test_valid_llm_hypothesis_is_fused(api, session, lab_db, tmp_path, mon
     assert seen[0]["response_format"] == {"type": "json_object"} and seen[0]["temperature"] == 0
     usage = (await session.execute(select(LLMUsage))).scalars().all()
     assert [u.outcome for u in usage] == ["ok"]
+    # spec console-approval-clarity, requirement 7: the fusion is its own audit record on the timeline.
+    timeline = (await api.get(f"/api/v1/incidents/{inc['id']}/timeline", headers=AUTH["viewer"])).json()
+    fused = [i for i in timeline if i["detail"].get("action") == "diagnosis.llm_fused"]
+    assert len(fused) == 1 and fused[0]["ref"].startswith("audit:") and fused[0]["source"] == "ghosttrace:rca"
+    assert fused[0]["title"] == "LLM root cause: agrees_with_rules (rule evidence supported)"
+    created = [i for i in timeline if i["detail"].get("action") == "diagnosis.created"]
+    assert created and created[0]["title"] == "Diagnosis rev 1: rule evidence supported"
 
 
 async def test_hallucinated_evidence_and_paths_are_rejected(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:
@@ -113,6 +120,9 @@ async def test_model_timeouts_degrade_to_rules_only(api, session, lab_db, tmp_pa
     assert d["llm"]["status"] == "timeout" and d["generated_by"] == "rules_only"
     outcomes = [u.outcome for u in (await session.execute(select(LLMUsage))).scalars().all()]
     assert outcomes == ["timeout", "timeout"]  # 1 retry → 2 attempts, then rules-only
+    timeline = (await api.get(f"/api/v1/incidents/{inc['id']}/timeline", headers=AUTH["viewer"])).json()
+    assert [i["title"] for i in timeline if i["detail"].get("action") == "diagnosis.llm_fused"] == [
+        "LLM root cause: timeout (rule evidence supported)"]
 
 
 async def test_token_budget_is_enforced(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:

@@ -53,6 +53,7 @@ export function DiffViewer({ diff }: { diff: string }) {
   const files = useMemo(() => parseDiff(diff), [diff]);
   const [filter, setFilter] = useState("");
   const [changesOnly, setChangesOnly] = useState(false);
+  const [raw, setRaw] = useState(false);
   const needle = filter.toLowerCase();
   const { t } = useI18n();
   return (
@@ -67,8 +68,20 @@ export function DiffViewer({ diff }: { diff: string }) {
           <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--fg))]" checked={changesOnly} onChange={(e) => setChangesOnly(e.target.checked)} /> {t("diff.changesOnly")}
         </label>
         <CopyButton text={diff} label={t("diff.copy")} />
+        <div role="group" aria-label={t("diff.view")} className="ml-auto inline-flex border-2 border-line">
+          <button type="button" aria-pressed={!raw} onClick={() => setRaw(false)}
+            className={`px-2 py-1 font-mono text-xs uppercase ${raw ? "" : "bg-fg text-bg"}`}>{t("diff.viewTable")}</button>
+          <button type="button" aria-pressed={raw} onClick={() => setRaw(true)}
+            className={`px-2 py-1 font-mono text-xs uppercase ${raw ? "bg-fg text-bg" : ""}`}>{t("diff.viewRaw")}</button>
+        </div>
       </div>
-      {files.map((f) => (
+      {raw && (
+        <div className="space-y-1">
+          <p className="font-mono text-[11px] text-muted">{t("diff.rawHint")}</p>
+          <pre data-testid="raw-diff" className="max-h-[480px] overflow-auto border-2 border-line bg-panel p-3 font-mono text-xs">{diff}</pre>
+        </div>
+      )}
+      {!raw && files.map((f) => (
         <div key={f.path} className="overflow-hidden border-2 border-line bg-panel">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-line px-3 py-1.5 font-mono text-xs">
             <code className="break-all">{f.path}</code>

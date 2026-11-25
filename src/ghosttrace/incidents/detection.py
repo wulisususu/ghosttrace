@@ -202,38 +202,79 @@ GT_RECOVERY_RULES = ("R10", "R11", "R12")
 
 
 async def process_recoveries(session: AsyncSession, events: list[Event]) -> int:
-    """Resolve alerts from fresh explicit success observations of the same object.
+    """Resolve alerts from fresh explicit success observations of the same operation.
 
-    LayerTrace rules use the vendored ``process_event_recoveries``; GhostTrace
-    rules resolve when the same service instance serves the same route
-    successfully *after* the alert started (a business success, not a restart).
+    LayerTrace rules use the vendored ``process_event_recoveries``. GhostTrace rules resolve only
+    when the same service (project + service name) completes the *operation that failed* (the
+    alert's source event: its MCP tool, else its HTTP route) with a 2xx/3xx *after* the alert
+    started. Any other request — a health check, another route or tool, a 4xx — is not a business
+    success. The instance may differ: an approved fix is deployed as a new container, and its
+    success on the failed operation is the business recovery. An alert whose source event names no
+    operation is never resolved from spans (fail closed).
     """
 
     resolved = await lt_alerts.process_event_recoveries(session, events)
+    operations: dict[uuid.UUID, tuple[str, str, str] | None] = {}
     for event in events:
-        if event.type != "span.ended" or event.resource_id is None:
+        if event.type != "span.ended" or not event.service:
             continue
         p = event.payload or {}
         status = p.get("http_status")
-        if p.get("span_kind") != "server" or not isinstance(status, int) or status >= 500:
+        op_here = _operation_of(p)
+        if p.get("span_kind") != "server" or not isinstance(status, int) or not 200 <= status < 400 or op_here is None:
             continue
         alerts = (await session.execute(
-            select(Alert).where(Alert.resource_id == event.resource_id, Alert.rule_id.in_(GT_RECOVERY_RULES),
-                                Alert.state == "firing", Alert.starts_at < event.occurred_at)
+            select(Alert).where(Alert.project_id == event.project_id, Alert.rule_id.in_(GT_RECOVERY_RULES),
+                                Alert.parent_alert_id.is_(None), Alert.state == "firing",
+                                Alert.starts_at < event.occurred_at)
         )).scalars().all()
         for alert in alerts:
+            if alert.id not in operations:
+                operations[alert.id] = await failed_operation(session, alert)
+            op = operations[alert.id]
+            if op is None or (event.service, *op_here) != op:
+                continue
             alert.state = "resolved"
             alert.ends_at = event.occurred_at
-            alert.annotations = {**(alert.annotations or {}), "recovery_event_id": str(event.id),
-                                 "recovery_route": p.get("url_path")}
+            recovery = {"recovery_event_id": str(event.id), "recovery_route": p.get("url_path"),
+                        "recovery_operation": f"{op[1]}:{op[2]}", "recovery_service": event.service,
+                        "recovery_resource_id": str(event.resource_id) if event.resource_id else None}
+            alert.annotations = {**(alert.annotations or {}), **recovery}
             for child in (await session.execute(select(Alert).where(Alert.parent_alert_id == alert.id,
                                                                      Alert.state == "firing"))).scalars():
                 child.state = "resolved"
                 child.ends_at = event.occurred_at
+                child.annotations = {**(child.annotations or {}), **recovery, "resolved_with": str(alert.id)}
             resolved += 1
     if resolved:
         await session.flush()
     return resolved
+
+
+def _operation_of(payload: dict[str, Any]) -> tuple[str, str] | None:
+    """The operation a span or failure event is about: an MCP tool call, else an HTTP route."""
+
+    if payload.get("tool_name"):
+        return ("tool", str(payload["tool_name"]))
+    if payload.get("url_path"):
+        return ("route", str(payload["url_path"]))
+    return None
+
+
+async def failed_operation(session: AsyncSession, alert: Alert) -> tuple[str, str, str] | None:
+    """(service, kind, operation) named by the alert's source event (``event:<id>``), or None."""
+
+    ref = alert.source_alert_id or ""
+    if not ref.startswith("event:"):
+        return None
+    try:
+        source = await session.get(Event, uuid.UUID(ref.removeprefix("event:")))
+    except ValueError:
+        return None
+    op = _operation_of(source.payload or {}) if source is not None else None
+    if source is None or op is None or not source.service:
+        return None
+    return (source.service, *op)
 
 
 async def sweep_incident_recovery(session: AsyncSession, *, now: datetime | None = None) -> list[uuid.UUID]:

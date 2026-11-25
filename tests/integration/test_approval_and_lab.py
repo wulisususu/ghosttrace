@@ -22,6 +22,7 @@ from ghosttrace.db.models import (
     LabApply,
     LabExperiment,
     PatchCandidate,
+    Target,
     VerificationRun,
 )
 from ghosttrace.lab.experiments import enforce_deadlines
@@ -235,7 +236,7 @@ async def test_apply_to_lab_consumes_once_and_resolves_after_business_success(ap
     success = Event(event_id="manual-success-1", tenant_id=span.tenant_id, project_id=span.project_id, resource_id=span.resource_id,
                     resource_ref=span.resource_ref, type="span.ended", occurred_at=datetime.now(UTC), observed_at=datetime.now(UTC),
                     payload={"span_kind": "server", "http_status": 200, "url_path": "/orders/1001"}, source="otel:order-api",
-                    provenance="observed", trace_id="f" * 32)
+                    provenance="observed", trace_id="f" * 32, service="order-api")
     session.add(success)
     await session.flush()
     await process_recoveries(session, [success])
@@ -244,6 +245,33 @@ async def test_apply_to_lab_consumes_once_and_resolves_after_business_success(ap
     await session.commit()
     detail = (await api.get(f"/api/v1/incidents/{inc['id']}", headers=AUTH["viewer"])).json()
     assert detail["state"] == "resolved" and detail["workflow_status"] == "resolved"
+    assert detail["resolved_at"] is not None  # the incident state time the strict lab check compares (driver strict-check)
+    # spec console-approval-clarity, requirement 3: the timeline shows the approval and every apply step,
+    # each item backed by an audit_events row.
+    from ghosttrace.db.models import AuditEvent
+    timeline = (await api.get(f"/api/v1/incidents/{inc['id']}/timeline", headers=AUTH["viewer"])).json()
+    audited = [i for i in timeline if i["kind"] in ("approval", "lab_apply")]
+    assert audited and all(i["ref"].startswith("audit:") for i in audited)
+    seqs = {int(i["ref"].split(":")[1]) for i in audited}
+    rows = {a.seq: a for a in (await session.execute(select(AuditEvent).where(AuditEvent.seq.in_(seqs)))).scalars()}
+    assert set(rows) == seqs and all(rows[int(i["ref"][6:])].action == i["detail"]["action"] for i in audited)
+    actions = [i["detail"]["action"] for i in audited]
+    assert "approval.approved" in actions and "patch.apply_requested" in actions
+    approved = next(i for i in audited if i["detail"]["action"] == "approval.approved")
+    assert approved["source"] == "approver" and approved["detail"]["patch_digest"] == patch["diff_digest"]
+    reached = [i["detail"]["decision"] for i in audited if i["kind"] == "lab_apply" and i["detail"]["action"].startswith("lab_apply")]
+    assert reached[-3:] == ["deployed", "health_verified", "business_recovered"], reached
+    # Requirement 7: every GhostTrace lifecycle item is an audit row and shows the state recorded then.
+    lifecycle = [i for i in timeline if i["kind"] in ("transition", "diagnosis", "reproduction", "patch", "verification")]
+    assert lifecycle and all(i["ref"].startswith("audit:") for i in lifecycle)
+    assert "Patch v1 proposed" in [i["title"] for i in timeline if i["kind"] == "patch"]
+    assert not any("applied_to_lab" in i["title"] for i in timeline if i["detail"].get("action") == "patch.created")
+    assert {"none → detected", "awaiting_approval → resolved"} <= {i["title"] for i in lifecycle}
+    alerts = [i for i in timeline if i["kind"] == "alert"]
+    fired = [i for i in alerts if i["title"].endswith(" fired")]
+    resolved = [i for i in alerts if " resolved" in i["title"]]
+    assert fired and resolved and all("(resolved)" not in i["title"] for i in alerts)
+    assert min(i["at"] for i in fired) < min(i["at"] for i in resolved)
 
 
 async def test_incident_resolves_when_recovery_passed_before_the_apply_reported(api, session, lab_db, tmp_path,
@@ -283,6 +311,53 @@ async def test_baseline_change_revokes_approval(api, session, lab_db, tmp_path, 
     assert r.status_code == 409 and r.json()["error"]["code"] == "baseline_changed"
     approval = (await session.execute(select(Approval))).scalar_one()
     assert approval.status == "revoked"
+    # R11 (run 7): without an approval the patch is not "approved_for_lab" any more.
+    p = (await api.get(f"/api/v1/patches/{patch['id']}", headers=AUTH["viewer"])).json()
+    assert p["status"] == "proposed" and p["baseline_state"]["current"] is False
+    assert not (await session.execute(select(LabApply))).scalars().all()
+
+
+def _drift(repo: LabRepo, message: str = "drift") -> str:
+    import subprocess
+    (repo.path / "README.local").write_text(f"{message}\n")
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run([*git, "add", "README.local"], cwd=repo.path, check=True)
+    subprocess.run([*git, "commit", "-qm", message], cwd=repo.path, check=True)
+    return repo.head()
+
+
+async def test_approval_refused_once_the_lab_no_longer_runs_the_baseline(api, session, lab_db, tmp_path, monkeypatch,
+                                                                         settings) -> None:
+    """spec console-approval-clarity R11 (GT-F001 run 7): the TTL restore moved the lab HEAD; approving must fail."""
+    inc, patch, repo, faulty = await verified_patch(api, session, lab_db, tmp_path, monkeypatch, settings)
+    target = (await session.execute(select(Target))).scalar_one()
+    session.add(LabExperiment(target_id=target.id, scenario_id="GT-F001", ttl_seconds=180, status="running",
+                              deadline=datetime.now(UTC) + timedelta(minutes=3), execution_mode="real",
+                              created_by="test-operator", inject_result={"faulty_commit": faulty}))
+    await session.commit()
+    live = (await api.get(f"/api/v1/patches/{patch['id']}", headers=AUTH["viewer"])).json()["baseline_state"]
+    assert live["current"] is True and live["lab_head"] == faulty == live["baseline"]
+    assert live["experiment"]["status"] == "running" and live["experiment"]["deadline"]
+
+    restored_head = _drift(repo, "restore GT-F001")  # what the watchdog restore does to the lab history
+    await session.execute(update(LabExperiment).values(status="restored", restore_reason="TTL expired"))
+    await session.commit()
+    listed = (await api.get(f"/api/v1/incidents/{inc['id']}/patches", headers=AUTH["viewer"])).json()
+    state = listed[0]["baseline_state"]
+    assert state["current"] is False and state["lab_head"] == restored_head
+    assert state["experiment"]["status"] == "restored" and state["experiment"]["restore_reason"] == "TTL expired"
+
+    r = await api.post(f"/api/v1/patches/{patch['id']}/approvals", headers={**AUTH["approver"], "Idempotency-Key": "ap-late-00001"},
+                       json={"decision": "approved", "patch_digest": patch["diff_digest"], "patch_version": patch["version"]})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "baseline_changed", r.text
+    assert "experiment restored" in r.json()["error"]["message"]
+    assert not (await session.execute(select(Approval))).scalars().all()
+    p = (await api.get(f"/api/v1/patches/{patch['id']}", headers=AUTH["viewer"])).json()
+    assert p["status"] == "proposed"
+    # Rejecting stays possible: it authorises nothing.
+    rej = await api.post(f"/api/v1/patches/{patch['id']}/approvals", headers={**AUTH["approver"], "Idempotency-Key": "ap-late-00002"},
+                         json={"decision": "rejected", "patch_digest": patch["diff_digest"], "patch_version": patch["version"]})
+    assert rej.status_code == 201, rej.text
 
 
 async def test_expiry_and_failed_apply_rollback(api, session, lab_db, tmp_path, monkeypatch, settings) -> None:

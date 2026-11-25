@@ -7,6 +7,7 @@ import {
 import { JobStatus } from "../components/JobStatus";
 import { PageTitle, hasRole, useRoles } from "../components/Layout";
 import { Timeline } from "../components/Timeline";
+import { BaselineNotice } from "./Repair";
 import {
   AutoKV, Badge, Card, ConfirmButton, EmptyState, JsonBlock, KeyValue, Mono, QueryState, Segmented, Select, SeverityBadge,
   SourceTag, StatusBadge, Table,
@@ -144,6 +145,39 @@ function HypothesisView({ d }: { d: Diagnosis }) {
   );
 }
 
+const AGREEMENT_HINT: Record<string, Key> = {
+  agrees_with_rules: "diagnosis.agreementAgrees", different_location: "diagnosis.agreementDifferent",
+  rules_insufficient: "diagnosis.agreementRulesInsufficient",
+};
+
+/** Rule evidence strength and LLM agreement are separate facts; "partial" says nothing about the model. */
+function EvidenceVsAgreement({ d }: { d: Diagnosis }) {
+  const { t, status } = useI18n();
+  const top = d.hypotheses.find((h) => h.source !== "llm");
+  const llm = (d.llm ?? {}) as Record<string, unknown>;
+  const agreement = typeof llm.agreement === "string" ? llm.agreement : null;
+  const llmState = agreement ?? (typeof llm.status === "string" ? llm.status : "not_requested");
+  const missing = ((top?.missing_evidence as string[] | undefined) ?? []);
+  return (
+    <div data-testid="evidence-vs-agreement" className="grid gap-3 border-2 border-line p-3 text-sm sm:grid-cols-2">
+      <div className="min-w-0">
+        <div className="font-mono text-xs uppercase">{t("diagnosis.ruleEvidence")}</div>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <StatusBadge status={d.assessment} />
+          {top ? <span className="font-mono text-xs">{t("diagnosis.topRuleSupport", { rule: String(top.rule_id ?? "?"), level: status(String(top.support_level)) })}</span> : null}
+        </div>
+        <p className="mt-1 text-xs text-muted">{t("diagnosis.ruleEvidenceHint")}</p>
+        {missing.length > 0 && <p className="mt-1 text-xs">{t("diagnosis.missing", { items: missing.join("; ") })}</p>}
+      </div>
+      <div className="min-w-0">
+        <div className="font-mono text-xs uppercase">{t("diagnosis.llmAgreement")}</div>
+        <div className="mt-1"><Mono>{llmState}</Mono></div>
+        <p className="mt-1 text-xs text-muted">{t((agreement && AGREEMENT_HINT[agreement]) || "diagnosis.noAgreement")}</p>
+      </div>
+    </div>
+  );
+}
+
 export function DiagnosisSummary({ d }: { d: Diagnosis }) {
   const { t, rule, status } = useI18n();
   const others = d.candidates.slice(1);
@@ -157,6 +191,7 @@ export function DiagnosisSummary({ d }: { d: Diagnosis }) {
         <Badge tone={d.time_confidence === "trusted" ? "done" : "hot"}>{t("diagnosis.time", { value: status(d.time_confidence) })}</Badge>
         <Link className="ml-auto text-sm font-semibold" to={`/diagnoses/${d.id}`}>{t("diagnosis.full")} →</Link>
       </div>
+      <EvidenceVsAgreement d={d} />
       <HypothesisView d={d} />
       <div className="border-t border-line pt-3">
         <h3 className="font-wide text-[13px] font-extrabold uppercase">{t("diagnosis.whyNot")}</h3>
@@ -222,6 +257,7 @@ export function IncidentDetailPage() {
               )}
             </> : null} />
           {job && <JobStatus jobId={job} />}
+          {i.workflow_status === "awaiting_approval" && <AwaitingBaseline id={i.id} />}
           <FlowBar current={i.workflow_status} />
 
           <div className="grid gap-7 lg:grid-cols-12">
@@ -344,6 +380,13 @@ function ReproductionsTab({ id }: { id: string }) {
       ])} />
     )}</QueryState>
   );
+}
+
+/** Spec console-approval-clarity R11: the patch awaiting approval can no longer be approved once the lab moved on. */
+function AwaitingBaseline({ id }: { id: string }) {
+  const patches = useIncidentPatches(id);
+  const pending = (patches.data ?? []).find((p) => ["proposed", "approved_for_lab"].includes(p.status));
+  return pending ? <BaselineNotice p={pending} link /> : null;
 }
 
 function PatchesTab({ id }: { id: string }) {

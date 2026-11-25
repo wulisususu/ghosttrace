@@ -1251,6 +1251,18 @@
             "title": "Reopen Count",
             "type": "integer"
           },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
           "row_version": {
             "title": "Row Version",
             "type": "integer"
@@ -1451,6 +1463,18 @@
           "reopen_count": {
             "title": "Reopen Count",
             "type": "integer"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
           },
           "row_version": {
             "title": "Row Version",
@@ -2111,6 +2135,18 @@
       },
       "PatchOut": {
         "properties": {
+          "baseline_state": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline State"
+          },
           "created_at": {
             "title": "Created At"
           },
