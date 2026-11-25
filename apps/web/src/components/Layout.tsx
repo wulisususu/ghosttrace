@@ -8,6 +8,7 @@ import { Badge } from "./ui";
 
 const NAV: { to: string; key: Key; phone?: boolean }[] = [
   { to: "/", key: "nav.overview", phone: true },
+  { to: "/guide", key: "nav.guide" },
   { to: "/targets", key: "nav.targets" },
   { to: "/traces", key: "nav.traces" },
   { to: "/incidents", key: "nav.incidents", phone: true },

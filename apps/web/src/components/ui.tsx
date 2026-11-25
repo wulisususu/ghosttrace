@@ -285,9 +285,9 @@ export function Select({ label, value, onChange, options }: {
   label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[];
 }) {
   return (
-    <label className="flex flex-col gap-1">
+    <label className="flex min-w-0 flex-col gap-1">
       <span className="font-mono text-xs uppercase">{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="field-input">
+      <select value={value} onChange={(e) => onChange(e.target.value)} className="field-input min-w-0 max-w-full">
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </label>

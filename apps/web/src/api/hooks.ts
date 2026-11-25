@@ -60,20 +60,22 @@ export const useIncidents = (params: Record<string, string>) => {
   const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
   return q<Page<Incident>>(["incidents", qs], `/api/v1/incidents${qs ? `?${qs}` : ""}`, LIVE);
 };
-export const useIncident = (id: string) => q<IncidentDetail>(["incident", id], `/api/v1/incidents/${id}`, LIVE);
+export const useIncident = (id: string) => q<IncidentDetail>(["incident", id], id ? `/api/v1/incidents/${id}` : null, LIVE);
 export const useTimeline = (id: string) => q<TimelineItem[]>(["timeline", id], `/api/v1/incidents/${id}/timeline`, LIVE);
 export const useEvidence = (id: string) => q<Evidence>(["evidence", id], `/api/v1/incidents/${id}/evidence`, LIVE);
-export const useDiagnoses = (id: string) => q<Diagnosis[]>(["diagnoses", id], `/api/v1/incidents/${id}/diagnoses`, LIVE);
+export const useDiagnoses = (id: string) => q<Diagnosis[]>(["diagnoses", id], id ? `/api/v1/incidents/${id}/diagnoses` : null, LIVE);
 export const useDiagnosis = (id: string) => q<Diagnosis>(["diagnosis", id], `/api/v1/diagnoses/${id}`);
 export const useIncidentReproductions = (id: string) =>
-  q<Reproduction[]>(["incident-repros", id], `/api/v1/incidents/${id}/reproductions`, LIVE);
-export const useIncidentPatches = (id: string) => q<Patch[]>(["incident-patches", id], `/api/v1/incidents/${id}/patches`, LIVE);
+  q<Reproduction[]>(["incident-repros", id], id ? `/api/v1/incidents/${id}/reproductions` : null, LIVE);
+export const useIncidentPatches = (id: string) => q<Patch[]>(["incident-patches", id], id ? `/api/v1/incidents/${id}/patches` : null, LIVE);
 export const useReproductions = () => q<Reproduction[]>(["reproductions"], "/api/v1/reproductions", LIVE);
 export const usePatches = () => q<Patch[]>(["patches"], "/api/v1/patches", LIVE);
 export const usePatch = (id: string) => q<Patch>(["patch", id], `/api/v1/patches/${id}`, LIVE);
 export const usePatchVerifications = (id: string) =>
-  q<Verification[]>(["patch-verifications", id], `/api/v1/patches/${id}/verifications`, LIVE);
-export const usePatchApprovals = (id: string) => q<Approval[]>(["patch-approvals", id], `/api/v1/patches/${id}/approvals`, LIVE);
+  q<Verification[]>(["patch-verifications", id], id ? `/api/v1/patches/${id}/verifications` : null, LIVE);
+export const usePatchLabApplies = (id: string) =>
+  q<Schemas["LabApplyOut"][]>(["patch-lab-applies", id], id ? `/api/v1/patches/${id}/lab-applies` : null, LIVE);
+export const usePatchApprovals = (id: string) => q<Approval[]>(["patch-approvals", id], id ? `/api/v1/patches/${id}/approvals` : null, LIVE);
 export const useVerifications = () => q<Verification[]>(["verifications"], "/api/v1/verifications", LIVE);
 export const useVerification = (id: string) => q<Verification>(["verification", id], `/api/v1/verifications/${id}`, LIVE);
 export const useTasks = (status: string) =>
