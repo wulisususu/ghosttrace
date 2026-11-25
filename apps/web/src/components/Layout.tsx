@@ -23,14 +23,24 @@ const NAV: { to: string; key: Key; phone?: boolean }[] = [
 
 type Theme = "system" | "light" | "dark";
 
+export function storedTheme(): Theme {
+  try {
+    const value = localStorage.getItem("gt-theme");
+    return value === "light" || value === "dark" ? value : "system";
+  } catch { return "system"; }
+}
+
+/** Apply a theme to <html>; also used by the login page, which renders without the Layout. */
+export function applyTheme(theme: Theme): void {
+  const root = document.documentElement;
+  if (theme === "system") root.removeAttribute("data-theme");
+  else root.setAttribute("data-theme", theme);
+}
+
 function useTheme(): [Theme, (t: Theme) => void] {
-  const [theme, setTheme] = useState<Theme>(() => {
-    try { return (localStorage.getItem("gt-theme") as Theme) || "system"; } catch { return "system"; }
-  });
+  const [theme, setTheme] = useState<Theme>(storedTheme);
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === "system") root.removeAttribute("data-theme");
-    else root.setAttribute("data-theme", theme);
+    applyTheme(theme);
     try { localStorage.setItem("gt-theme", theme); } catch { /* storage may be unavailable */ }
   }, [theme]);
   return [theme, setTheme];
