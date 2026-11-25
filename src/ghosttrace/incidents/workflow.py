@@ -27,7 +27,7 @@ from ghosttrace.db.models import Incident, IncidentTransition
 TERMINAL_EXITS = {"blocked", "failed", "cancelled", "insufficient_evidence"}
 ALLOWED: dict[str, set[str]] = {
     "detected": {"investigating", "insufficient_evidence", "cancelled", "resolved"},
-    "investigating": {"reproduced", "insufficient_evidence", "blocked", "failed", "cancelled", "investigating"},
+    "investigating": {"reproduced", "insufficient_evidence", "blocked", "failed", "cancelled", "investigating", "resolved"},
     "reproduced": {"patch_proposed", "blocked", "failed", "cancelled", "investigating"},
     "patch_proposed": {"verifying", "patch_proposed", "blocked", "failed", "cancelled"},
     "verifying": {"verified", "patch_proposed", "blocked", "failed", "cancelled"},
@@ -54,6 +54,15 @@ def check(current: str, target: str) -> None:
         raise TransitionError(f"incident workflow does not allow {current} -> {target}")
 
 
+def check_resolution(incident: Incident, target: str) -> None:
+    """The workflow reaches ``resolved`` only after LayerTrace's recovery gate resolved the incident (all alerts
+    resolved by business success, stable window, fresh sources). No actor, manual or automated, can skip it."""
+
+    if target == "resolved" and incident.state != "resolved":
+        raise TransitionError(f"incident workflow can be resolved only after the recovery gate passed "
+                              f"(incident state is {incident.state!r})")
+
+
 async def transition(
     session: AsyncSession,
     incident: Incident,
@@ -65,6 +74,7 @@ async def transition(
     expected_version: int | None = None,
 ) -> Incident:
     check(incident.workflow_status, target)
+    check_resolution(incident, target)
     version = incident.row_version if expected_version is None else expected_version
     result = await session.execute(
         update(Incident)
