@@ -72,19 +72,30 @@ async def record_result(session: AsyncSession, job: Job, token: str, result: Run
     else:
         job = await queue.fail(session, job.id, token, {"code": "runner_failed", "result": payload,
                                                         **(result.error or {})}, retryable=False)
-    hook = RESULT_HOOKS.get(job.kind)
-    if hook is not None:
-        await hook(session, job, result, None)
+    await deliver(session, job, result, None)
     return job
 
 
 async def record_failure(session: AsyncSession, job: Job, token: str, error: dict[str, Any], *, retryable: bool) -> Job:
     job = await queue.fail(session, job.id, token, error, retryable=retryable)
     if job.status in ("failed", "dead", "cancelled"):
-        hook = RESULT_HOOKS.get(job.kind)
-        if hook is not None:
-            await hook(session, job, None, error)
+        await deliver(session, job, None, error)
     return job
+
+
+async def deliver(session: AsyncSession, job: Job, result: RunnerResult | None, error: dict[str, Any] | None) -> None:
+    """Hand a finished runner job to its domain hook and record that it was delivered.
+
+    Jobs that end without a result of their own (failed, dead, cancelled) get
+    ``{"result_hook": "delivered"}`` so the dead-letter sweep never delivers them twice.
+    """
+
+    hook = RESULT_HOOKS.get(job.kind)
+    if hook is not None:
+        await hook(session, job, result, error)
+    if job.result is None:
+        job.result = {"result_hook": "delivered", "status": job.status}
+    await session.flush()
 
 
 async def mark_offline_runners(session: AsyncSession) -> int:
@@ -98,17 +109,22 @@ async def mark_offline_runners(session: AsyncSession) -> int:
     return len(rows)
 
 
-async def sweep_dead_runner_jobs(session: AsyncSession) -> int:
-    """Lease expiry handling for runner jobs (reclaimed or dead-lettered by the queue)."""
+async def sweep_dead_runner_jobs(session: AsyncSession, *, batch: int = 50) -> int:
+    """Hand runner jobs that ended without any runner report to their result hook (spec job-recovery-hardening).
 
-    await queue._expire_leases(session, executor="runner", now=datetime.now(UTC))
-    dead = (await session.execute(select(Job).where(Job.executor == "runner", Job.status == "dead",
-                                                    Job.result.is_(None)))).scalars().all()
+    A runner that dies leaves its job ``running`` with an expired lease; the queue dead-letters it
+    (or cancels it when a cancel was requested). An operator can also cancel a queued runner job.
+    Nothing reports on those jobs, so without this sweep a reproduction or verification stays
+    ``running``, an apply stays ``dispatched`` (its git rollback never scheduled) and an inject
+    stays ``preparing``. Hooks receive ``result=None`` and the job error; each job is delivered once.
+    """
+
+    await queue.expire_leases(session, executor="runner")
+    query = (select(Job).where(Job.executor == "runner", Job.status.in_(("dead", "cancelled")), Job.result.is_(None))
+             .order_by(Job.updated_at.asc()).limit(batch))
+    if session.get_bind().dialect.name == "postgresql":
+        query = query.with_for_update(skip_locked=True)
+    dead = (await session.execute(query)).scalars().all()
     for job in dead:
-        hook = RESULT_HOOKS.get(job.kind)
-        if hook is not None:
-            await hook(session, job, None, job.error or {"code": "lease_expired"})
-        job.result = {"dead_letter_handled": True}
-    if dead:
-        await session.flush()
+        await deliver(session, job, None, job.error or {"code": "lease_expired"})
     return len(dead)

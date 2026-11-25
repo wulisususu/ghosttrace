@@ -31,6 +31,10 @@ class LeaseLost(RuntimeError):
     """The caller no longer owns the job's lease (expired or reassigned)."""
 
 
+class IdempotencyConflict(ValueError):
+    """The idempotency key already names a different job (kind or payload). The API answers 409."""
+
+
 def payload_digest(payload: dict[str, Any]) -> str:
     return "sha256:" + hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
 
@@ -47,7 +51,7 @@ async def enqueue(
         existing = (await session.execute(select(Job).where(Job.idempotency_key == idempotency_key))).scalar_one_or_none()
         if existing is not None:
             if existing.payload_digest != payload_digest(payload) or existing.kind != kind:
-                raise ValueError("idempotency key reused for a different job")
+                raise IdempotencyConflict("idempotency key reused for a different job")
             return existing, False
     job = Job(kind=kind, executor=executor, payload=payload, payload_digest=payload_digest(payload),
               owner_id=owner_id, project_id=project_id, target_id=target_id, idempotency_key=idempotency_key,
@@ -123,7 +127,9 @@ async def _expire_leases(session: AsyncSession, *, executor: str, now: datetime)
 
 
 async def _owned(session: AsyncSession, job_id: uuid.UUID, token: str) -> Job:
-    job = await session.get(Job, job_id, with_for_update=session.get_bind().dialect.name == "postgresql")
+    # Reload: the caller's session may hold the row from before another worker took the lease.
+    job = await session.get(Job, job_id, with_for_update=session.get_bind().dialect.name == "postgresql",
+                            populate_existing=True)
     if job is None:
         raise KeyError(str(job_id))
     if job.lease_token != token or job.status not in ("running", "leased"):
@@ -189,7 +195,10 @@ async def acknowledge_cancel(session: AsyncSession, job_id: uuid.UUID, token: st
 
 
 async def cancel(session: AsyncSession, job_id: uuid.UUID, *, actor_id: str) -> Job:
-    job = await session.get(Job, job_id)
+    # Lock and reload: a job claimed since the caller last read it must get a cancel request, not be
+    # marked "cancelled before start" while a worker runs it.
+    job = await session.get(Job, job_id, with_for_update=session.get_bind().dialect.name == "postgresql",
+                            populate_existing=True)
     if job is None:
         raise KeyError(str(job_id))
     if job.status in TERMINAL:
