@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace.api.auth import Principal, require_role
+from ghosttrace.api.deps import WriteSession
 from ghosttrace.api.errors import api_error
 from ghosttrace.contracts.api import JobOut, Page
 from ghosttrace.db.models import Job
@@ -51,7 +52,7 @@ async def get_job(
 @router.post("/{job_id}/cancel", response_model=JobOut)
 async def cancel_job(
     job_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("operator"))],
 ) -> JobOut:
     job = await session.get(Job, job_id)

@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace.api.auth import Principal, require_role
+from ghosttrace.api.deps import WriteSession
 from ghosttrace.api.errors import api_error
 from ghosttrace.audit import chain
 from ghosttrace.contracts.api import (
@@ -147,7 +148,7 @@ async def incident_evidence(
 async def transition_incident(
     incident_id: uuid.UUID,
     body: TransitionIn,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("operator"))],
 ) -> IncidentSummary:
     incident = await _incident(session, principal, incident_id)
@@ -166,7 +167,7 @@ async def transition_incident(
 async def acknowledge_incident(
     incident_id: uuid.UUID,
     body: AcknowledgeIn,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("operator"))],
 ) -> IncidentSummary:
     from ghosttrace._vendor.layertrace.apps.control_plane.incidents.service import (
@@ -194,7 +195,7 @@ async def acknowledge_incident(
 async def security_review(
     incident_id: uuid.UUID,
     body: SecurityReviewIn,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("approver"))],
 ) -> IncidentSummary:
     """Contain a blocked dangerous tool call after checking the block held (never by running the tool)."""
@@ -214,7 +215,7 @@ async def security_review(
 async def change_severity(
     incident_id: uuid.UUID,
     body: SeverityIn,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("operator"))],
 ) -> IncidentSummary:
     incident = await _incident(session, principal, incident_id)

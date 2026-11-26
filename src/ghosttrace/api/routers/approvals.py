@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace.api import idempotency
 from ghosttrace.api.auth import Principal, require_role
+from ghosttrace.api.deps import WriteSession
 from ghosttrace.api.errors import api_error
 from ghosttrace.api.routers.patches import _patch
 from ghosttrace.approval import lab_apply
@@ -60,7 +61,7 @@ async def decide(
     patch_id: uuid.UUID,
     body: DecisionIn,
     request: Request,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("approver"))],
 ) -> JSONResponse:
     key = idempotency.require_key(request)
@@ -97,7 +98,7 @@ async def list_approvals(
 @router.post("/approvals/{approval_id}/cancel", response_model=ApprovalOut)
 async def cancel_approval(
     approval_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("approver"))],
 ) -> ApprovalOut:
     approval = await session.get(Approval, approval_id)
@@ -114,7 +115,7 @@ async def cancel_approval(
 async def apply_to_lab(
     patch_id: uuid.UUID,
     request: Request,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("approver"))],
 ) -> JSONResponse:
     key = idempotency.require_key(request)
@@ -200,7 +201,7 @@ async def get_lab_apply(
 @router.post("/lab-applies/{apply_id}/reconcile", response_model=LabApplyOut)
 async def reconcile_lab_apply(
     apply_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("approver"))],
 ) -> LabApplyOut:
     """Re-drive an apply out of needs_attention after the lab repository was fixed by hand."""

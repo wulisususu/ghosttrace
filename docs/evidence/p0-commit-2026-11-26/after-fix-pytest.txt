@@ -1,0 +1,29 @@
+HEAD 111b303 spec(transaction-commit-before-response): P0 audit, requirements, design, tasks
+uncommitted:  M scripts/layertrace_live/acceptance.py  M scripts/layertrace_live/run_lab.sh  M scripts/layertrace_live/run_local.sh  M src/ghosttrace/api/deps.py  M src/ghosttrace/api/routers/approvals.py  M src/ghosttrace/api/routers/diagnoses.py  M src/ghosttrace/api/routers/incidents.py  M src/ghosttrace/api/routers/jobs.py  M src/ghosttrace/api/routers/lab.py  M src/ghosttrace/api/routers/patches.py  M src/ghosttrace/api/routers/reconciliation.py  M src/ghosttrace/api/routers/reproductions.py  M src/ghosttrace/api/routers/runners.py  M src/ghosttrace/api/routers/settings_api.py  M src/ghosttrace/api/routers/verifications.py ?? docs/evidence/p0-commit-2026-11-26/ ?? tests/integration/test_commit_before_response.py 
+______________ test_failed_commit_returns_500_and_leaves_no_trace ______________
+ERROR:    Exception in ASGI application
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+ERROR:    Exception in ASGI application
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+ERROR    ghosttrace.api.errors:errors.py:76 unhandled error (request_id=req_6323486bc4bc4dd3)
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+ERROR    uvicorn.error:httptools_impl.py:427 Exception in ASGI application
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+ERROR    ghosttrace.api.errors:errors.py:76 unhandled error (request_id=req_807c453c4190449c)
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+ERROR    uvicorn.error:httptools_impl.py:427 Exception in ASGI application
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+PASSED tests/integration/test_commit_before_response.py::test_every_write_route_has_a_decided_session_scope
+PASSED tests/integration/test_commit_before_response.py::test_incident_transition_is_visible_to_an_immediate_read
+PASSED tests/integration/test_commit_before_response.py::test_experiment_and_its_job_are_visible_to_an_immediate_read
+PASSED tests/integration/test_commit_before_response.py::test_approval_is_visible_to_an_immediate_read
+PASSED tests/integration/test_commit_before_response.py::test_immediate_retry_with_the_same_key_replays
+PASSED tests/integration/test_commit_before_response.py::test_failed_commit_returns_500_and_leaves_no_trace
+6 passed in 10.98s
+done

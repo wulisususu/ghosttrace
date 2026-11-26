@@ -29,6 +29,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace.api.auth import Principal, require_role, require_runner
+from ghosttrace.api.deps import WriteSession
 from ghosttrace.api.errors import api_error
 from ghosttrace.audit import chain
 from ghosttrace.config import get_settings
@@ -270,7 +271,7 @@ async def runner_heartbeat(
 @router.post("/runner/jobs/claim")
 async def claim_job(
     body: ClaimIn,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_runner())],
 ) -> Response:
     runner = await _runner(session, principal)
@@ -304,7 +305,7 @@ async def claim_job(
 @router.post("/runner/jobs/{job_id}/heartbeat")
 async def job_heartbeat(
     job_id: uuid.UUID, body: LeaseIn,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_runner())],
 ) -> dict[str, Any]:
     runner = await _runner(session, principal)
@@ -319,7 +320,7 @@ async def job_heartbeat(
 @router.post("/runner/jobs/{job_id}/complete")
 async def complete_job(
     job_id: uuid.UUID, body: CompleteIn,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_runner())],
 ) -> dict[str, Any]:
     runner = await _runner(session, principal)
@@ -368,7 +369,7 @@ async def complete_job(
 @router.post("/runner/jobs/{job_id}/fail")
 async def fail_job(
     job_id: uuid.UUID, body: FailIn,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_runner())],
 ) -> dict[str, Any]:
     runner = await _runner(session, principal)
@@ -384,7 +385,7 @@ async def fail_job(
 @router.post("/runner/jobs/{job_id}/cancelled")
 async def job_cancelled(
     job_id: uuid.UUID, body: LeaseIn,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_runner())],
 ) -> dict[str, Any]:
     runner = await _runner(session, principal)
@@ -400,7 +401,7 @@ async def job_cancelled(
 @router.post("/runner/jobs/{job_id}/artifacts", status_code=201)
 async def upload_artifact(
     job_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_runner())],
     lease_token: Annotated[str, Form(min_length=8, max_length=64)],
     kind: Annotated[str, Form(pattern=r"^[a-z_]{2,40}$")],

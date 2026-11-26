@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace.api import idempotency
 from ghosttrace.api.auth import Principal, require_role
+from ghosttrace.api.deps import WriteSession
 from ghosttrace.api.errors import api_error
 from ghosttrace.api.routers.incidents import _incident
 from ghosttrace.approval import service as approvals
@@ -85,7 +86,7 @@ async def _patch(session: AsyncSession, principal: Principal, patch_id: uuid.UUI
 async def request_patch(
     diagnosis_id: uuid.UUID,
     request: Request,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("operator"))],
 ) -> JSONResponse:
     key = idempotency.require_key(request)
@@ -111,7 +112,7 @@ async def request_patch(
 async def manual_patch(
     diagnosis_id: uuid.UUID,
     body: ManualPatchIn,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("operator"))],
 ) -> PatchOut:
     d = await _diagnosis(session, principal, diagnosis_id)
@@ -154,7 +155,7 @@ async def list_patches(
 async def reject_patch(
     patch_id: uuid.UUID,
     body: RejectIn,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("operator"))],
 ) -> PatchOut:
     p = await _patch(session, principal, patch_id)

@@ -1,0 +1,32 @@
+# P0 transaction-commit-before-response：复现与修复证据（2026-11-26）
+
+> Kiro IDE 会话。Spec：`.kiro/specs/transaction-commit-before-response/`。环境：VPS `srv-01` 的工作区
+> `/opt/projects/gt-wt/P`，真实 PostgreSQL 16（pgserver），测试内启动真实 uvicorn 服务器（随机端口）。
+
+## 复现（修复前，代码为 `111b303` 加未提交的新测试文件）
+
+`before-fix-pytest.txt`：6 个新测试中 5 个因 commit-after-response 失败，第 6 个失败原因是测试本身的写法错误：
+
+| 测试 | 修复前结果 | 说明 |
+|---|---|---|
+| 路由表守卫 | FAIL | `POST /incidents/{id}/transitions` 等关键写接口是请求作用域 |
+| 事故状态转换后立即读取 | FAIL | 转换接口返回 200，紧接着读到的仍是 `detected` |
+| 实验注入后立即读取 | FAIL | 接口返回 202 和实验 id，紧接着读取该实验返回 404 |
+| 审批后立即读取 | FAIL | 接口返回 201，紧接着列出的审批为空 |
+| 同一个 key 立即重试 | FAIL | 重试看不到未提交的幂等记录，重复执行后在唯一约束上失败，返回 500（日志中的 `UniqueViolationError`） |
+| 提交失败 | FAIL（测试写法错误） | 测试在实例过期后读取属性（`MissingGreenlet`），与被测问题无关 |
+
+测试修正后单独重跑提交失败用例（`before-fix-commit-failure.txt`）：提交失败时服务器**已经开始发送成功响应**，随后连接被中断，客户端得到 `Server disconnected without sending a response`。客户端无法知道写入是否生效。
+
+每次提交前都插入了 0.5 秒延迟，用来稳定地放大时间窗口。这个窗口在真实环境中同样存在：D1 预演的同步接口出现过两次相同的误判，那次没有人为延迟（`docs/evidence/rl04-2026-11-25/README.md`）。
+
+## 修复后（`after-fix-pytest.txt`）
+
+25 个关键写接口改用 `WriteSession = Annotated[AsyncSession, Depends(get_session, scope="function")]`，6 个测试全部 PASS：
+
+- 守卫：25 个关键写接口都恰好有一个函数作用域的会话；另外 23 个写路由都在「已审计、本次不改」清单中；
+- 立即读取（事故状态转换、实验注入及其任务、审批）都能看到写入；
+- 同一个 key 立即重试得到与第一次相同的 202 响应，实验和任务各只有 1 行；
+- 提交失败时，事故状态转换和实验注入都返回 500 `internal_error`；事故的 workflow 和 `row_version`、`incident_transitions`、`audit_events`、实验、任务、幂等记录都没有留下数据；`chain.verify` 为 `ok`；同一个 key 之后重试会真正执行（202），不会回放失败的结果。
+
+日志中的 `RuntimeError: injected commit failure (P0 test)` 是测试注入的提交失败，属于预期输出。

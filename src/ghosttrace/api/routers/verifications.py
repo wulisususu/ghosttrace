@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace.api import idempotency
 from ghosttrace.api.auth import Principal, require_role
+from ghosttrace.api.deps import WriteSession
 from ghosttrace.api.errors import api_error
 from ghosttrace.api.routers.patches import _patch
 from ghosttrace.config import get_settings
@@ -53,7 +54,7 @@ def verification_out(v: VerificationRun) -> VerificationOut:
 async def request_verification(
     patch_id: uuid.UUID,
     request: Request,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("operator"))],
 ) -> JSONResponse:
     if not get_settings().lab_enabled:
