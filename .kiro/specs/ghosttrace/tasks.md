@@ -263,3 +263,4 @@
   - _Requirements: 17.2_
 - [x] 34. Re-run RL-15 end to end: LLM diagnosis → LLM patch → real verification → human approval → apply `business_recovered` — PASS 2026-11-25 (task 7.4): GT-F001 strict runs 8–11 and `ai-smoke-1`, GT-F002 run 4 and `mcp-smoke-1` STRICT_PASS; evidence `docs/evidence/lab-2026-11-23/`, `lab-2026-11-24/`, `lab-2026-11-25/`
 - [ ] 35. Remaining lab-host items: AI Aegis sidecar container (RL-05), container probe on a real daemon (RL-12); LayerTrace live adapter (RL-04) PASS 2026-11-26
+- [ ] 36. Final delivery v1.0.0 (PRD §18.2): evidence archive, documents, tool record, Devpost, release notes, judge guide, publication checks; merge, tag, Release and making the repository public only on the owner's confirmation — spec `final-delivery`
