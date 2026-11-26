@@ -1,7 +1,9 @@
 # Devpost submission — draft (English)
 
-> Draft for the owner to edit and paste into Devpost. Every claim below is backed by a file in this repository.
+> Draft for the owner to edit and paste into Devpost. Every claim below is backed by a file in this repository; the
+> pointers in *Evidence* lines are for the owner and the judges and can be dropped from the pasted text.
 > Items in `<angle brackets>` are the owner's to fill in. Track: **Frankenstein**.
+> The Kiro paragraph is left to the owner (final-delivery task 3 was skipped on 2026-11-26).
 
 ## Tagline
 
@@ -35,6 +37,21 @@ GhostTrace watches a LangGraph support agent (agent → MCP tools → Order API 
 Every tool call the agent makes passes AI Aegis policy first; a denied call is not executed. Every step is written to a
 hash-chained audit log.
 
+*Evidence (code → tests → real runs):*
+
+| Step | Code | Tests | Real runs |
+|---|---|---|---|
+| 1 incident | `src/ghosttrace/incidents/`, `src/ghosttrace/_vendor/layertrace/` | `tests/integration/test_incident_detection.py` | `docs/evidence/final-smokes-2026-11-26/` |
+| 2 diagnosis + LLM validator | `src/ghosttrace/diagnosis/`, `src/ghosttrace/rca/validator.py` | `tests/unit/test_rca_validator_paths.py`, `tests/integration/test_rca_llm.py` | RL-15 in `docs/plan/remote-lab-pending.md` |
+| 3 reproduction | `src/ghosttrace/reproduction/` | `tests/integration/test_repro_and_patch.py` | `docs/evidence/lab-2026-11-23/` |
+| 4 patch + diff policy + Aegis scan | `src/ghosttrace/repair/` | `tests/unit/test_diff_policy.py` | RL-15 |
+| 5 sandbox verification | `src/ghosttrace/verification/`, `src/ghosttrace/runner/executors/docker.py` | `tests/unit/test_verification_verdict.py`, `tests/unit/test_sandbox_mount_policy.py` | RL-06 |
+| 6 approval bound to digest + baseline | `src/ghosttrace/approval/service.py` | `tests/integration/test_approval_and_lab.py` | every applied patch, `docs/limitations.md` ("AI patches applied") |
+| 7 staged apply + rollback | `src/ghosttrace/approval/lab_apply.py`, ADR-0013 | `tests/integration/test_lab_apply_saga.py` | `docs/evidence/lab-2026-11-12/drill-1.json` (RL-13) |
+| 8 recovery gate | `src/ghosttrace/incidents/recovery_evidence.py`, ADR-0017 | `tests/integration/test_alert_recovery.py`, `tests/unit/test_mcp_recovery_evidence.py` | `docs/evidence/final-smokes-2026-11-26/` |
+| tool policy, denied = not executed | `src/ghosttrace/sdk/guard.py`, `src/ghosttrace/security/` | `tests/integration/test_security_api.py`, sentinel checks in `examples/customer-support-agent/tests/` | GT-F004, `docs/evidence/final-smokes-2026-11-26/gt-f004-final-1.json` |
+| audit chain | `src/ghosttrace/audit/chain.py` | `tests/integration/test_commit_before_response.py` | chain ok at 2245 rows, `docs/evidence/final-smokes-2026-11-26/README.md` |
+
 ## How we built it
 
 - **Frankenstein parts.**
@@ -58,11 +75,13 @@ hash-chained audit log.
 ## Challenges we ran into
 
 - **False recoveries.** An early version let one tool's success close another tool's alert. The independent audit of a
-  passing run caught it. The fix made every alert need its own operation's success (ADR-0017, amended 2026-11-24).
+  passing run caught it. The fix made every alert need its own operation's success (`docs/adr/0017-tool-scoped-r3-recovery.md`,
+  amendment 2026-11-24).
 - **Commit after response.** FastAPI committed the transaction after the 2xx was sent, so a client could act on state
   that might still roll back. Fixed for the critical write routes (spec `transaction-commit-before-response`).
-- **LLM patches that look right.** Twice the model's first patch renamed a public field. It failed real verification.
-  The regenerated patch, fed that failure, verified and was approved.
+- **LLM patches that look right.** In 5 GT-F001 runs the model's first patch renamed a public response field. It passed
+  the diff policy and the AI Aegis scan, then failed real verification. The regenerated patch, fed that failure,
+  verified (`docs/limitations.md`, "AI patch first attempts").
 
 ## Accomplishments that we're proud of
 
@@ -71,7 +90,8 @@ On a real Docker lab host (AWS EC2):
 - GT-F001 (code bug): 5/5 strict closed loops plus a final smoke on the release version;
 - GT-F002 (MCP config fault): 3 strict closed loops;
 - GT-F004 (prompt injection in an order note): the dangerous export executed 0 times;
-- an automatic rollback drill.
+- an automatic rollback drill (RL-13);
+- the LayerTrace live adapter against a running LayerTrace in replay mode (RL-04).
 
 Every patch was approved by a human. The agent cannot approve its own work. Results are in
 `docs/plan/remote-lab-pending.md` and `docs/evidence/`.

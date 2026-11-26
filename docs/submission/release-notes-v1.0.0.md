@@ -43,6 +43,25 @@ Final smokes on the release version (2026-11-26): 3/3 PASS. The audit hash chain
   by `/security/decide`.
 - Upstream reuse ratio accepted as measured (ADR-0018): whole tree 57.6 %, core 65.1 %.
 
+## Tests
+
+CI run 45831668998 on the rewritten `main` `e8a1d29` (2026-11-26), same counts as run 45743931762 on the release feature
+code (`8bd5777`, now `a9fe7dc`): 793 backend tests, 79 console tests (Vitest), 103 Playwright end-to-end tests,
+dependency audit (no known vulnerabilities) and secret scan (0 findings), all passed. The CI run on the tagged
+commit is filled in above when the tag is made. The live judge read-only run passed 4/4 against the public site
+(`docs/evidence/browser-2026-11-26/`).
+
+## Try it
+
+- Hosted console, read-only judge account: https://gt.wulisu.top (credentials in the Devpost testing field only).
+- Local run, acceptance checks and the real lab: `docs/submission/judges.md`.
+
+## Commit ids
+
+`main` was rewritten on 2026-11-26: every commit now has the author `Kiro IDE <kiro-ide@ghosttrace.invalid>`, with trees,
+dates and messages unchanged. Documents and evidence keep the ids current when they were written;
+`docs/evidence/commit-id-map-2026-11-26.md` maps all of them.
+
 ## Built on
 
 - LayerTrace `2c50073` (Apache-2.0): evidence correlation and the diagnosis engine, vendored with its upstream tests.
@@ -55,4 +74,5 @@ Final smokes on the release version (2026-11-26): 3/3 PASS. The audit hash chain
 1. Merge the final docs branch into `main` and wait for green CI on the merge commit.
 2. `git tag -a v1.0.0 <commit> -m "GhostTrace v1.0.0"`, then push the tag.
 3. Create the GitHub release from the tag with these notes, with both placeholders filled.
-4. Decide the personal-data items in `docs/submission/public-release-check.md` before making the repository public.
+4. Decide the personal-data items in `docs/submission/public-release-check.md` before making the repository public,
+   including the two `integration/*` branches on GitHub that still carry the old author identities.

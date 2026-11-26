@@ -32,6 +32,12 @@ Read-only checks run before the repository is made public. Nothing was changed b
     - `lab-2026-11-23/ai-8-strict.json`: the host file was regenerated at 09:52Z with a newer checker output format
       (same verdict, STRICT_PASS). The repository copy is the 08:26Z version that was committed.
 
+**Re-check 2026-11-26 (after the rewrite of `main`):** `scripts/secret_scan.py` 0 findings in 858 tracked files
+locally and 0 in CI run 45831668998; no private-key, `sk-…`, `ghp_…` or `AKIA…` value in tracked files; the only
+e-mail addresses in files are test or tool addresses (`example.com`, `*.invalid`, `*.test`, `users.noreply.github.com`).
+`LICENSE` (Apache-2.0), `NOTICE` (LayerTrace, and AI Aegis with its SecureVector notice chain) and
+`THIRD_PARTY_NOTICES.md` are present.
+
 ## 3. Personal data in commit metadata
 
 Making the repository public publishes every commit's author and committer name and e-mail, on every branch.
