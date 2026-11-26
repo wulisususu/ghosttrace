@@ -41,6 +41,14 @@ ALLOWED: dict[str, set[str]] = {
 }
 
 
+# Reconciliation of historical records only (spec incident-workflow-reconciliation): an incident the recovery gate
+# already resolved, with a repair that stopped half way, may be closed by ``ghosttrace:reconcile`` — never by the
+# manual API, never by any other actor, and ``resolved`` still needs the gate (``check_resolution``).
+RECONCILE_ACTOR = "ghosttrace:reconcile"
+RECONCILE_FROM = {"reproduced", "patch_proposed", "verifying", "verified", "awaiting_approval"}
+RECONCILE_EDGES: dict[str, set[str]] = {status: {"resolved", "cancelled"} for status in RECONCILE_FROM}
+
+
 class TransitionError(ValueError):
     pass
 
@@ -72,8 +80,15 @@ async def transition(
     reason: str,
     basis: Mapping[str, Any] | None = None,
     expected_version: int | None = None,
+    reconcile: bool = False,
 ) -> Incident:
-    check(incident.workflow_status, target)
+    if reconcile:
+        if actor_id != RECONCILE_ACTOR:
+            raise TransitionError(f"reconciliation transitions are made by {RECONCILE_ACTOR} only")
+        if target not in RECONCILE_EDGES.get(incident.workflow_status, set()):
+            raise TransitionError(f"reconciliation does not allow {incident.workflow_status} -> {target}")
+    else:
+        check(incident.workflow_status, target)
     check_resolution(incident, target)
     version = incident.row_version if expected_version is None else expected_version
     result = await session.execute(

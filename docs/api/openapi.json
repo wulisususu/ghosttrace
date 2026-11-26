@@ -14,6 +14,20 @@
         "title": "AcknowledgeIn",
         "type": "object"
       },
+      "ApplyIn": {
+        "properties": {
+          "plan_digest": {
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "title": "Plan Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_digest"
+        ],
+        "title": "ApplyIn",
+        "type": "object"
+      },
       "ApprovalOut": {
         "properties": {
           "actor_id": {
@@ -1246,6 +1260,11 @@
               }
             ],
             "title": "Latest Diagnosis Id"
+          },
+          "recovery": {
+            "additionalProperties": true,
+            "title": "Recovery",
+            "type": "object"
           },
           "reopen_count": {
             "title": "Reopen Count",
@@ -6687,6 +6706,78 @@
         "summary": "Register a lab-host probe with the registration secret",
         "tags": [
           "probes"
+        ]
+      }
+    },
+    "/api/v1/reconciliation/incidents": {
+      "get": {
+        "operationId": "incident_plan_api_v1_reconciliation_incidents_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Incident Plan Api V1 Reconciliation Incidents Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Incident Plan",
+        "tags": [
+          "reconciliation"
+        ]
+      }
+    },
+    "/api/v1/reconciliation/incidents:apply": {
+      "post": {
+        "operationId": "apply_incident_plan_api_v1_reconciliation_incidents_apply_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Apply Incident Plan",
+        "tags": [
+          "reconciliation"
         ]
       }
     },

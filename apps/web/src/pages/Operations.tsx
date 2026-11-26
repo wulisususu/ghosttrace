@@ -6,6 +6,7 @@ import {
 } from "../api/hooks";
 import { JobStatus } from "../components/JobStatus";
 import { PageTitle, hasRole, useRoles } from "../components/Layout";
+import { ReconcileCard } from "../components/ReconcileCard";
 import { IntegrationsCard } from "./Observe";
 import {
   AutoKV, Badge, Card, ConfirmButton, EmptyState, KeyValue, Mono, QueryState, Segmented, SourceTag, StatusBadge, Table,
@@ -279,6 +280,7 @@ export function SettingsPage() {
         )}</QueryState>
       </Card>
       <IntegrationsCard index="05" />
+      <ReconcileCard />
       <p className="font-mono text-xs text-muted"><Link to="/runners">{t("nav.runners")}</Link> · <Link to="/security">{t("nav.security")}</Link></p>
     </>
   );

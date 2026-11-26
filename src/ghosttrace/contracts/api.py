@@ -154,6 +154,10 @@ class IncidentDetail(IncidentSummary):
     alerts: list[dict[str, Any]] = Field(default_factory=list)
     transitions: list[dict[str, Any]] = Field(default_factory=list)
     latest_diagnosis_id: uuid.UUID | None = None
+    # Derived, not stored (spec incident-workflow-reconciliation): how the alerts' recovery is evidenced
+    # (business / health_check_legacy / mixed / other / open / none) and whose change it followed
+    # (own_patch / other_run / natural / mixed).
+    recovery: dict[str, Any] = Field(default_factory=dict)
 
 
 class IncidentEvidenceOut(BaseModel):
