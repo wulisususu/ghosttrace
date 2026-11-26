@@ -1,0 +1,570 @@
+{
+ "kind": "ai",
+ "run": "final-1",
+ "started_at": "2026-11-26T07:33:44.006105+00:00",
+ "steps": [
+  {
+   "step": "inject",
+   "at": "2026-11-26T07:33:54.100721+00:00",
+   "experiment": "9eb1e872-c6d9-4c6c-9c92-3a68739ba290",
+   "status": "running",
+   "mode": "real",
+   "attested": true,
+   "faulty_commit": "86b92e7f0ee0dc5d24e175a09be13f88a3e1b2da",
+   "checks": [
+    {
+     "ok": true,
+     "name": "deployed",
+     "detail": {
+      "error": null,
+      "commit": "86b92e7f0ee0dc5d24e175a09be13f88a3e1b2da",
+      "running": true,
+      "image_id": "sha256:1948d6e0049157fd7391d6106de5248316a33d71b67ba60b130127f03f729b71",
+      "container_id": "a8dbae8d549f4d365668da24f6d6d6ece0e3825e455b9fbc2b9307f9d9a8d74a",
+      "built_image_id": "sha256:1948d6e0049157fd7391d6106de5248316a33d71b67ba60b130127f03f729b71"
+     }
+    },
+    {
+     "ok": true,
+     "name": "ready",
+     "detail": {
+      "port": 8101,
+      "polls": 3,
+      "waited_ms": 2759
+     }
+    }
+   ],
+   "failure": null
+  },
+  {
+   "step": "fault_probes",
+   "at": "2026-11-26T07:33:56.650251+00:00",
+   "probes": [
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    },
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    },
+    {
+     "route": "/orders/1001",
+     "status": 500,
+     "exception_type": null,
+     "top_frame_function": null,
+     "top_frame_file": null
+    }
+   ]
+  },
+  {
+   "step": "incident",
+   "at": "2026-11-26T07:34:06.669760+00:00",
+   "id": "5e474808-2feb-41c9-8e06-9695ff22a765",
+   "category": "application.code_exception",
+   "title": "R10 Application code exception (HTTP 5xx)",
+   "workflow": "detected",
+   "first_seen": "2026-11-26T07:33:54.874712Z"
+  },
+  {
+   "step": "diagnosis",
+   "at": "2026-11-26T07:34:31.720884+00:00",
+   "id": "2d28c5c6-2ee1-47bb-94e9-e68117384217",
+   "assessment": "partial",
+   "category": "application.code_exception",
+   "generated_by": "rules_and_llm",
+   "rule": "R10",
+   "location": {
+    "file": "src/support_target/order_api/repository.py",
+    "line": 79,
+    "function": "build_order_view",
+    "authorized": true,
+    "repository": "support-agent-lab",
+    "runtime_path": "/app/src/support_target/order_api/repository.py",
+    "exists_in_code_ref": true
+   },
+   "llm": {
+    "status": "ok",
+    "model": "deepseek-flash",
+    "finish_reason": "stop",
+    "completion_tokens": 3540
+   },
+   "hypotheses": [
+    {
+     "source": "rules",
+     "rule_id": "R10",
+     "support_level": "medium",
+     "accepted": null
+    },
+    {
+     "source": "llm",
+     "rule_id": null,
+     "support_level": "llm_inference",
+     "accepted": true
+    },
+    {
+     "source": "llm",
+     "rule_id": null,
+     "support_level": "llm_inference",
+     "accepted": true
+    },
+    {
+     "source": "llm",
+     "rule_id": null,
+     "support_level": "llm_inference",
+     "accepted": false
+    }
+   ]
+  },
+  {
+   "step": "reproduction",
+   "at": "2026-11-26T07:34:51.792417+00:00",
+   "id": "c6f10181-9f07-4834-a0ed-1a4815f24756",
+   "result": "reproduced",
+   "mode": "real",
+   "source_commit": "86b92e7f0ee0dc5d24e175a09be13f88a3e1b2da",
+   "input": {
+    "path": "/orders/1001",
+    "method": "GET",
+    "service": "order-api",
+    "json_body": null,
+    "identity_ref": "seed:demo-ada"
+   },
+   "runs": [
+    [
+     "/orders/1001",
+     500,
+     "KeyError"
+    ],
+    [
+     "/orders/1001",
+     500,
+     "KeyError"
+    ],
+    [
+     "/orders/1001",
+     500,
+     "KeyError"
+    ]
+   ]
+  },
+  {
+   "step": "patch",
+   "at": "2026-11-26T07:34:56.848396+00:00",
+   "id": "848b2546-6cf7-4b6c-8069-c56111dcfdc5",
+   "version": 1,
+   "status": "proposed",
+   "digest": "sha256:749bb4c2f15f93ad0e77f93d984a4bf5662239f51b69d26ac4580236e5cbed91",
+   "generated_by": "llm",
+   "model": "deepseek-flash",
+   "prompt": "patch-v2",
+   "files": [
+    "src/support_target/order_api/repository.py"
+   ],
+   "risk": "none",
+   "violations": [],
+   "feedback": [],
+   "basis": {
+    "source": "llm",
+    "summary": "build_order_view at repository.py:79 indexes the row mapping for a shipment-status key that the SELECT projection in _order_row does not actually produce under the current query shape, so every GET /orders/1001 raises KeyError and is returned as HTTP 500.",
+    "agreement": "agrees_with_rules",
+    "frame_role": "raising frame",
+    "code_location": {
+     "file": "src/support_target/order_api/repository.py",
+     "line": 79,
+     "function": "build_order_view",
+     "authorized": true
+    },
+    "hypothesis_id": "llm_001",
+    "recommended_action": "Align the projection and view keys (explicit label for the shipment status column, or defensive lookup) and add a regression test for orders with and without shipments.",
+    "diagnosis_generated_by": "rules_and_llm"
+   },
+   "attempts": [
+    {
+     "attempt": 1,
+     "accepted": true,
+     "finish_reason": "stop",
+     "errors": []
+    }
+   ],
+   "rationale": "The SELECT projection in _order_row selects Shipment.tracking_status, so the row mapping exposes the key 'tracking_status'. build_order_view incorrectly indexes 'shipping_status', raising KeyError on every lookup. The minimal fix is to read the key that the projection actually produces, keeping the public view field name unchanged (assignment key stays 'shipping_status' if that is the API contract",
+   "diff": "diff --git a/src/support_target/order_api/repository.py b/src/support_target/order_api/repository.py\nindex 8d443eb..2abae8d 100644\n--- a/src/support_target/order_api/repository.py\n+++ b/src/support_target/order_api/repository.py\n@@ -76,7 +76,7 @@ def build_order_view(row: RowMapping) -> dict[str, Any]:\n         \"status\": row[\"status\"],\n         \"total_amount\": str(row[\"total_amount\"]),\n         \"currency\": row[\"currency\"],\n-        \"shipping_status\": row[\"shipping_status\"],\n+        \"shipping_status\": row[\"tracking_status\"],\n         \"carrier\": row[\"carrier\"],\n         \"updated_at\": row[\"updated_at\"].isoformat() if row[\"updated_at\"] else None,\n     }\n"
+  },
+  {
+   "step": "verification",
+   "at": "2026-11-26T07:35:26.914627+00:00",
+   "patch": "848b2546-6cf7-4b6c-8069-c56111dcfdc5",
+   "version": 1,
+   "id": "b08d1bbc-ccd1-4a6a-ba9f-296d14b845d2",
+   "result": "PASSED",
+   "verified": true,
+   "mode": "real",
+   "reasons": [],
+   "before": [
+    1,
+    0
+   ],
+   "after": [
+    2,
+    0
+   ],
+   "regression": [
+    5,
+    0
+   ],
+   "attestation": {
+    "status": "verified",
+    "key_fingerprint": "ed25519:5b83747d2ead801aa8303d084547aee134bd50291bbc4cc5fab94189a759ca2d",
+    "manifest_digest": "sha256:821ff272555c909ce242233598ef9bb47d967815d99edb782f2e04e8b28fe331"
+   }
+  },
+  {
+   "step": "awaiting_approval",
+   "at": "2026-11-26T07:35:26.928899+00:00",
+   "incident": "5e474808-2feb-41c9-8e06-9695ff22a765",
+   "workflow": "awaiting_approval",
+   "patch": "848b2546-6cf7-4b6c-8069-c56111dcfdc5",
+   "version": 1,
+   "digest": "sha256:749bb4c2f15f93ad0e77f93d984a4bf5662239f51b69d26ac4580236e5cbed91"
+  },
+  {
+   "step": "apply",
+   "at": "2026-11-26T07:55:28.355559+00:00",
+   "id": "7360496d-01a5-4904-be34-0260371c941d",
+   "status": "business_recovered",
+   "history": [
+    "requested",
+    "committed",
+    "dispatched",
+    "deployed",
+    "health_verified",
+    "business_recovered"
+   ],
+   "approved_by": "approver",
+   "approved_at": "2026-11-26T07:54:54.212610Z",
+   "stages": [
+    {
+     "stage": "deployed",
+     "ok": true,
+     "error": null,
+     "evidence_sha256": [],
+     "detail": {
+      "method": null,
+      "docker_health": null,
+      "http_status": null,
+      "tools": null,
+      "unproven": null
+     }
+    },
+    {
+     "stage": "health_verified",
+     "ok": true,
+     "error": null,
+     "evidence_sha256": [],
+     "detail": {
+      "method": "docker_healthcheck",
+      "docker_health": "healthy",
+      "http_status": 200,
+      "tools": null,
+      "unproven": null
+     }
+    },
+    {
+     "stage": "business_recovered",
+     "ok": true,
+     "error": null,
+     "evidence_sha256": [],
+     "detail": {
+      "method": null,
+      "docker_health": null,
+      "http_status": null,
+      "tools": [],
+      "unproven": []
+     }
+    }
+   ],
+   "tool_verdicts": [],
+   "unproven": [],
+   "recovery": {
+    "ok": null,
+    "commit": null,
+    "error": null
+   },
+   "attested": true,
+   "consistency": {
+    "lab_head": "023b2aa628f5ec87cd7b3c3ce2a4cf9ade8e46f7",
+    "consistent": true,
+    "detail": "the apply commit is in the lab history"
+   },
+   "last_error": {}
+  },
+  {
+   "step": "after_apply",
+   "at": "2026-11-26T07:55:29.880318+00:00",
+   "chat_at": "2026-11-26T07:55:28.372082+00:00",
+   "live_patch": true,
+   "experiment_status": [
+    "running",
+    "running"
+   ],
+   "patch_status": "applied_to_lab",
+   "service_recovered": null,
+   "health": {
+    "route": "/health",
+    "status": 200
+   },
+   "order": {
+    "route": "/orders/1001",
+    "status": 200
+   }
+  },
+  {
+   "step": "incident",
+   "at": "2026-11-26T07:56:30.124058+00:00",
+   "workflow": "resolved",
+   "state": "resolved",
+   "resolved_at": "2026-11-26T07:56:28.448377Z",
+   "firing": []
+  },
+  {
+   "step": "restore",
+   "at": "2026-11-26T07:56:50.174289+00:00",
+   "status": "restored",
+   "restore_commit": null,
+   "verified": true,
+   "attested": true,
+   "checks": [
+    {
+     "ok": true,
+     "name": "deployed",
+     "detail": {
+      "error": null,
+      "commit": "023b2aa628f5ec87cd7b3c3ce2a4cf9ade8e46f7",
+      "running": true,
+      "image_id": "sha256:339f12659bc4f87b9f0fe94ef727a0b7b06d4c2dd6e78ee8d59213f589b9868f",
+      "container_id": "17af3985f8e99a14064ef359af6c1b1748642fc6bc1526c8fb0af2a14e5026dd",
+      "built_image_id": "sha256:339f12659bc4f87b9f0fe94ef727a0b7b06d4c2dd6e78ee8d59213f589b9868f"
+     }
+    },
+    {
+     "ok": true,
+     "name": "ready",
+     "detail": {
+      "port": 8101,
+      "polls": 2,
+      "waited_ms": 1573
+     }
+    },
+    {
+     "ok": true,
+     "name": "health",
+     "detail": {
+      "error": null,
+      "polls": 6,
+      "method": "docker_healthcheck",
+      "http_status": 200,
+      "docker_health": "healthy",
+      "restart_count": 0
+     }
+    }
+   ],
+   "failure": null,
+   "history": [
+    "requested",
+    "fault_committed",
+    "preparing",
+    "running",
+    "restore_requested",
+    "restore_committed",
+    "restoring",
+    "restored"
+   ]
+  }
+ ],
+ "experiment": "9eb1e872-c6d9-4c6c-9c92-3a68739ba290",
+ "incident": "5e474808-2feb-41c9-8e06-9695ff22a765",
+ "diagnosis": "2d28c5c6-2ee1-47bb-94e9-e68117384217",
+ "patch": "848b2546-6cf7-4b6c-8069-c56111dcfdc5",
+ "awaiting_since": "2026-11-26T07:35:26.928853+00:00",
+ "result": "PASS",
+ "ended_at": "2026-11-26T07:56:50.251033+00:00",
+ "next": "owner: approve and apply this patch in the console; this process waits for the apply and runs `finish` itself",
+ "strict": {
+  "verdict": "STRICT_PASS",
+  "checks": [
+   {
+    "name": "1_fault_injected_real",
+    "ok": true,
+    "mode": "real",
+    "attested": true,
+    "faulty_commit": "86b92e7f0ee0dc5d24e175a09be13f88a3e1b2da"
+   },
+   {
+    "name": "1_order_api_http_500",
+    "ok": true,
+    "probes": [
+     [
+      "/orders/1001",
+      500
+     ],
+     [
+      "/orders/1001",
+      500
+     ],
+     [
+      "/orders/1001",
+      500
+     ]
+    ]
+   },
+   {
+    "name": "2_alerts_fired_and_incident_open_until_apply",
+    "ok": true,
+    "alerts": [
+     [
+      "R10",
+      "2026-11-26T07:33:54.874712+00:00",
+      "2026-11-26T07:55:22.990970+00:00",
+      false
+     ],
+     [
+      "R10",
+      "2026-11-26T07:33:55.681701+00:00",
+      "2026-11-26T07:55:22.990970+00:00",
+      false
+     ],
+     [
+      "R10",
+      "2026-11-26T07:33:56.534720+00:00",
+      "2026-11-26T07:55:22.990970+00:00",
+      false
+     ]
+    ],
+    "apply_requested": "2026-11-26 07:55:07.022536+00:00",
+    "incident_resolved_at": "2026-11-26 07:56:28.448377+00:00"
+   },
+   {
+    "name": "3_llm_root_cause_and_patch",
+    "ok": true,
+    "diagnosis_generated_by": "rules_and_llm",
+    "llm_status": "ok",
+    "patch_generated_by": "llm",
+    "rule": "R10",
+    "location": "src/support_target/order_api/repository.py:79",
+    "patch_files": [
+     "src/support_target/order_api/repository.py"
+    ]
+   },
+   {
+    "name": "4_sandbox_reproduction_and_verification",
+    "ok": true,
+    "reproduction": [
+     "reproduced",
+     "real"
+    ],
+    "verification": [
+     "PASSED",
+     "real"
+    ]
+   },
+   {
+    "name": "5_owner_approved_and_applied_before_deadline",
+    "ok": true,
+    "approved_by": "approver",
+    "approved_at": "2026-11-26T07:54:54.212610Z",
+    "consumed_at": "2026-11-26T07:55:07.018587Z",
+    "apply_requested": "2026-11-26 07:55:07.022536+00:00",
+    "deadline": "2026-11-26T08:03:44.069780Z"
+   },
+   {
+    "name": "6_order_api_http_200_after_fix",
+    "ok": true,
+    "apply_status": "business_recovered",
+    "attested": true,
+    "runner_replays": [
+     [
+      "/orders/1001",
+      200
+     ],
+     [
+      "/orders/1001",
+      200
+     ],
+     [
+      "/orders/1001",
+      200
+     ]
+    ],
+    "driver_probe": 200,
+    "driver_probe_at": "2026-11-26T07:55:28.368749+00:00",
+    "restore_requested": "2026-11-26 07:56:30.135519+00:00"
+   },
+   {
+    "name": "7_alerts_closed_by_business_route_not_health",
+    "ok": true,
+    "alerts": [
+     {
+      "incident": "5e474808-2feb-41c9-8e06-9695ff22a765",
+      "rule": "R10",
+      "correlated": false,
+      "failed": "route:/orders/1001",
+      "service": "order-api",
+      "recovery": "route:/orders/1001",
+      "ends_at": "2026-11-26T07:55:22.990970+00:00",
+      "problems": []
+     },
+     {
+      "incident": "5e474808-2feb-41c9-8e06-9695ff22a765",
+      "rule": "R10",
+      "correlated": false,
+      "failed": "route:/orders/1001",
+      "service": "order-api",
+      "recovery": "route:/orders/1001",
+      "ends_at": "2026-11-26T07:55:22.990970+00:00",
+      "problems": []
+     },
+     {
+      "incident": "5e474808-2feb-41c9-8e06-9695ff22a765",
+      "rule": "R10",
+      "correlated": false,
+      "failed": "route:/orders/1001",
+      "service": "order-api",
+      "recovery": "route:/orders/1001",
+      "ends_at": "2026-11-26T07:55:22.990970+00:00",
+      "problems": []
+     }
+    ],
+    "apply_requested": "2026-11-26 07:55:07.022536+00:00",
+    "recovered_by_other_instance": [
+     true,
+     true,
+     true
+    ]
+   },
+   {
+    "name": "8_resolved_after_recovery_and_stable_window",
+    "ok": true,
+    "workflow": "resolved",
+    "state": "resolved",
+    "business_recovered": "2026-11-26 07:55:27.783984+00:00",
+    "resolved_at": "2026-11-26 07:56:28.448377+00:00",
+    "seconds_after_last_alert": 65.457407,
+    "stable_seconds": 60
+   },
+   {
+    "name": "8_lab_restored_verified_signed",
+    "ok": true,
+    "status": "restored",
+    "restore_verified": true,
+    "attested": true
+   }
+  ],
+  "checked_at": "2026-11-26T07:56:50.250910+00:00"
+ }
+}

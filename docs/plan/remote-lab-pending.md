@@ -13,8 +13,10 @@ reconciliation plan `sha256:b3a17d4c…` applied (6 cancelled, 2 resolved, 1 pat
 `f50ae267` cancelled by hand with the reason recorded, audit chain ok, D2 PASS (`docs/evidence/acceptance-2026-11-26/`,
 `docs/evidence/browser-2026-11-26/`, `docs/evidence/rl04-2026-11-26-d2/`). The R14 security review was done by the owner
 (approver) at 07:25–07:26Z: `383d4deb` and `a8a4b4b3` are `contained` / `acknowledged`, audit 2110–2113, chain ok
-(`docs/evidence/acceptance-2026-11-26/b-r14-review/`). Final smokes (in progress, no RL status change):
-GT-F004 `final-1` PASS 6/6; GT-F001 `final-1` awaiting the owner's approval; GT-F002 not yet run
+(`docs/evidence/acceptance-2026-11-26/b-r14-review/`). Final smokes on `336aff8` (done, no RL status change):
+GT-F004 `final-1` PASS 6/6; GT-F001 `final-1` STRICT_PASS (experiment `9eb1e872`, owner approved and applied); GT-F002
+`final-1` STRICT_PASS 10/10 (experiment `4dee1a85`, owner approved and applied; both failed tools, `get_order` and
+`track_shipping`, recovered on their own successes); audit 2113 → 2245, chain ok
 (`docs/evidence/final-smokes-2026-11-26/`).
 RL-06 and RL-15 moved from PARTIAL to PASS on 2026-11-25:
 - RL-06 (GT-F001 5/5): five GT-F001 closed loops pass the strict checker (all 10 checks): runs 8, 9, 10, 11
