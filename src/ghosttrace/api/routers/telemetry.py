@@ -15,8 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace._vendor.layertrace.packages.contracts.schemas import ContractLimitError, EventBatch
 from ghosttrace.api.auth import Principal, require_ingest
+from ghosttrace.api.deps import WriteSession
 from ghosttrace.api.errors import api_error
-from ghosttrace.db.session import get_session
 from ghosttrace.ingestion.sources import record_source_error
 from ghosttrace.projects import ensure_default_project
 from ghosttrace.wiring import get_container
@@ -38,7 +38,7 @@ async def _body(request: Request) -> bytes:
 @router.post("/otlp/v1/traces", summary="OTLP/HTTP trace export (protobuf or JSON)")
 async def otlp_traces(
     request: Request,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_ingest())],
 ) -> JSONResponse:
     content_type = request.headers.get("content-type", "application/x-protobuf")
@@ -73,7 +73,7 @@ async def _native(request: Request, session: AsyncSession) -> dict[str, Any]:
 @router.post("/events:batch", status_code=202, summary="LayerTrace-compatible event batch")
 async def events_batch(
     request: Request,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_ingest())],
 ) -> dict[str, Any]:
     return await _native(request, session)
@@ -82,7 +82,7 @@ async def events_batch(
 @router.post("/telemetry/events", status_code=202, summary="Native structured events (same contract)")
 async def telemetry_events(
     request: Request,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_ingest())],
 ) -> dict[str, Any]:
     return await _native(request, session)

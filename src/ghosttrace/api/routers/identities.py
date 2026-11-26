@@ -29,6 +29,7 @@ from ghosttrace._vendor.layertrace.apps.control_plane.inventory.unresolved impor
 )
 from ghosttrace.api import idempotency
 from ghosttrace.api.auth import Principal, require_role
+from ghosttrace.api.deps import WriteSession
 from ghosttrace.api.errors import api_error
 from ghosttrace.audit import chain
 from ghosttrace.db.models import Relationship, Resource
@@ -151,7 +152,7 @@ async def _candidates(session: AsyncSession, kind: str | None, suggested: dict[u
 async def reassociate(
     body: ReassociateIn,
     request: Request,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("operator"))],
 ) -> Any:
     key = idempotency.require_key(request)

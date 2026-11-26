@@ -30,3 +30,22 @@
 - 提交失败时，事故状态转换和实验注入都返回 500 `internal_error`；事故的 workflow 和 `row_version`、`incident_transitions`、`audit_events`、实验、任务、幂等记录都没有留下数据；`chain.verify` 为 `ok`；同一个 key 之后重试会真正执行（202），不会回放失败的结果。
 
 日志中的 `RuntimeError: injected commit failure (P0 test)` 是测试注入的提交失败，属于预期输出。
+
+## 第二轮（剩余 23 个写接口，负责人 2026-11-26 决定）
+
+分类依据和结果见 requirements.md「第二轮分类」：修复 14 个路由（12 个函数，含 `require_probe`），9 个保留请求作用域（其中 3 个不访问数据库）。分支 `fix/commit-before-response-tail`，从 `main` `3eb5e73` 切出。
+
+### 复现（`round2-before-fix-pytest.txt`，代码为 `3130398` 加新测试）
+
+| 测试 | 修复前 | 说明 |
+|---|---|---|
+| 路由表守卫 | FAIL | `POST /otlp/v1/traces` 等是请求作用域 |
+| 事件批提交失败 | FAIL | 提交失败，服务器却返回 `202 {"accepted":1,...}`。`EventEmitter` 收到这个 ACK 会删除 outbox，事件因此永久丢失 |
+| 已登记的 runner 注册后立即使用 | FAIL | `RunnerAgent.register()` 连续发送 enroll-challenge 和 register，register 返回 401，因为 nonce 还没有提交 |
+| 吊销后立即使用旧凭证 | FAIL | 吊销接口返回 200 之后，旧凭证 claim 仍然返回 204（仍可领取任务） |
+
+第一次运行时有两个测试写法问题：事件缺少 `instance_id`；登记和注册之间、注册和吊销之间没有隔开。修正后，以上 4 个测试仍然失败，原因都是本问题。日志中的 401 和 204 就是复现结果。
+
+### 修复后（`round2-after-fix-pytest.txt`）
+
+9 个 P0 测试全部 PASS。守卫改为要求关键写接口的所有会话声明都是函数作用域：探针的 inventory 和 events 路由与 `require_probe` 共用同一个函数作用域会话，FastAPI 按「调用 + 作用域」缓存依赖。VPS 全量检查：ruff、mypy、ledger（57.6 % / 65.1 %）、secret scan、OpenAPI 不变，pytest 793 passed。

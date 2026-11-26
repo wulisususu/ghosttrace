@@ -68,20 +68,24 @@ CRITICAL = {
     ("POST", "/api/v1/runner/jobs/{job_id}/artifacts"),
     ("POST", "/api/v1/reconciliation/incidents:apply"),
     ("POST", "/api/v1/integrations/layertrace/sync"),
-}
-# Audited and deliberately left request-scoped for now (requirements.md, "已审计、本次不改"); the owner decides.
-AUDITED_DEFERRED = {
+    # Second round (requirements.md, "第二轮分类"): a shipped client relies on these writes after the 2xx.
     ("POST", "/api/v1/otlp/v1/traces"), ("POST", "/api/v1/events:batch"), ("POST", "/api/v1/telemetry/events"),
-    ("POST", "/api/v1/session"), ("DELETE", "/api/v1/session"),
-    ("POST", "/api/v1/security/decide"), ("POST", "/api/v1/security/scan"),
-    ("POST", "/api/v1/probes:register"), ("POST", "/api/v1/probes/register"),
-    ("POST", "/api/v1/probes/{probe_id}:heartbeat"), ("POST", "/api/v1/probes/{probe_id}/heartbeat"),
-    ("POST", "/api/v1/probes/{probe_id}:revoke"), ("POST", "/api/v1/probes/{probe_id}/revoke"),
-    ("POST", "/api/v1/probes/{probe_id}:inventory"), ("POST", "/api/v1/probes/{probe_id}/inventory"),
     ("POST", "/api/v1/probes/{probe_id}/events"),
-    ("POST", "/api/v1/runners"), ("POST", "/api/v1/runners/enroll-challenge"), ("POST", "/api/v1/runners/register"),
-    ("POST", "/api/v1/runners/{runner_id}/revoke"), ("POST", "/api/v1/runner/heartbeat"),
-    ("POST", "/api/v1/targets"), ("POST", "/api/v1/identities:reassociate"),
+    ("POST", "/api/v1/probes/{probe_id}:inventory"), ("POST", "/api/v1/probes/{probe_id}/inventory"),
+    ("POST", "/api/v1/probes:register"), ("POST", "/api/v1/probes/register"),
+    ("POST", "/api/v1/probes/{probe_id}:revoke"), ("POST", "/api/v1/probes/{probe_id}/revoke"),
+    ("POST", "/api/v1/runners/enroll-challenge"), ("POST", "/api/v1/runners/register"),
+    ("POST", "/api/v1/runners/{runner_id}/revoke"),
+    ("POST", "/api/v1/identities:reassociate"),
+}
+# Audited twice and deliberately left request-scoped: no shipped client depends on the write right after the 2xx,
+# or the routes do not touch the database (requirements.md, "第二轮分类").
+AUDITED_DEFERRED = {
+    ("POST", "/api/v1/session"), ("DELETE", "/api/v1/session"), ("POST", "/api/v1/security/scan"),
+    ("POST", "/api/v1/security/decide"),
+    ("POST", "/api/v1/probes/{probe_id}:heartbeat"), ("POST", "/api/v1/probes/{probe_id}/heartbeat"),
+    ("POST", "/api/v1/runners"), ("POST", "/api/v1/runner/heartbeat"),
+    ("POST", "/api/v1/targets"),
 }
 
 
@@ -110,8 +114,11 @@ def test_every_write_route_has_a_decided_session_scope() -> None:
             key = (method, route.path)
             seen.add(key)
             if key in CRITICAL:
-                assert _session_scopes(route.dependant) == ["function"], \
-                    f"{key}: a critical write must commit before the response (one function-scoped session)"
+                # Every declaration must be function-scoped: FastAPI caches a dependency per (call, scope), so
+                # same-scope declarations (route + require_probe) share one session; a mixed scope would open two.
+                scopes = _session_scopes(route.dependant)
+                assert scopes and set(scopes) == {"function"}, \
+                    f"{key}: a critical write must commit before the response (function-scoped session only)"
             else:
                 assert key in AUDITED_DEFERRED, f"new write route {key}: decide its session scope (P0 spec)"
     assert CRITICAL <= seen and AUDITED_DEFERRED <= seen  # the lists name real routes
@@ -264,3 +271,70 @@ async def test_failed_commit_returns_500_and_leaves_no_trace(live, session, sett
     assert retry.status_code == 202, retry.text
     assert await _count(session, LabExperiment.id) == 1
     assert (await chain.verify(session))["ok"] is True
+
+
+# --- second round: clients that act on the 2xx (requirements.md, "第二轮分类") ---------------------------
+
+
+async def test_event_batch_failed_commit_is_not_acknowledged(live, session, settings, monkeypatch) -> None:
+    """EventEmitter deletes its outbox on a complete 202 ACK, so a 202 before a failed commit loses the events."""
+    from ghosttrace._vendor.layertrace.workloads.demo_agent.events import build_task_event
+    from ghosttrace.db.models import Event
+
+    batch = {"schema_version": "1.0", "events": [
+        build_task_event("task.failed", "p0-task-1", {"agent": "support"}, service="support-agent",
+                         instance_id="p0-support-agent-1")]}
+    original = AsyncSession.commit
+    failing = {"on": True}
+
+    async def maybe_fail(self: AsyncSession) -> None:
+        if failing["on"]:
+            raise RuntimeError("injected commit failure (P0 test)")
+        await original(self)
+
+    monkeypatch.setattr(AsyncSession, "commit", maybe_fail)
+    r = await live.post("/api/v1/events:batch", json=batch, headers=AUTH["ingest"])
+    failing["on"] = False
+    assert r.status_code == 500, r.text  # not a 202: the emitter keeps its outbox and retries
+    assert await _count(session, Event.id) == 0
+    again = await live.post("/api/v1/events:batch", json=batch, headers=AUTH["ingest"])
+    assert again.status_code == 202 and again.json()["accepted"] == 1, again.text  # the retry stores it
+    assert await _count(session, Event.id) == 1
+
+
+async def test_a_provisioned_runner_can_use_its_credential_right_after_enrolling(live, session, settings, tmp_path,
+                                                                                slow_commit) -> None:
+    """RunnerAgent sends enroll-challenge -> register -> heartbeat back to back; runner auth only sees commits."""
+    from ghosttrace.projects import ensure_default_target
+    from ghosttrace.runner import attestation
+    from ghosttrace.runner.agent import RunnerAgent, RunnerConfig
+    from tests.integration.test_runner_identity import DOCKER_CAPS, SECRET, RealStandIn
+
+    target = await ensure_default_target(session)
+    await session.commit()
+    key = tmp_path / "node.pem"
+    provisioned = await live.post("/api/v1/runners", headers=AUTH["admin"], json={
+        "name": "p0-runner", "executor_kind": "docker", "capabilities": ["docker", "lab.health_check"],
+        "allowed_targets": [str(target.id)],
+        "public_key": attestation.public_key_text(attestation.load_or_create_identity(key))})
+    assert provisioned.status_code == 201, provisioned.text
+    await asyncio.sleep(DELAY * 3)  # provisioning stays request-scoped (an admin step, not followed at once)
+    agent = RunnerAgent(RunnerConfig(api_base=str(live.base_url), name="p0-runner", capabilities=DOCKER_CAPS,
+                                     registration_secret=SECRET, identity_key=key), RealStandIn())
+    await agent.register()  # enroll-challenge then register, immediately
+    assert await agent.heartbeat([]) == []  # the new credential works at once
+    assert await agent.claim() is None
+
+
+async def test_a_revoked_runner_credential_stops_working_immediately(live, session, settings, slow_commit) -> None:
+    """The console reports a revoke as done; the old credential must not authenticate after that response."""
+    register = await live.post("/api/v1/runners/register", json={
+        "registration_secret": "test-runner-registration-secret-0123", "name": "p0-revoke",
+        "capabilities": ["simulated", "repro.run"], "executor_kind": "simulated", "version": "1"})
+    assert register.status_code == 201, register.text
+    cred = {"Authorization": f"Bearer {register.json()['credential']}"}
+    await asyncio.sleep(DELAY * 3)  # isolate the revoke: the register race is covered by the test above
+    assert (await live.post("/api/v1/runner/jobs/claim", json={}, headers=cred)).status_code == 204
+    revoked = await live.post(f"/api/v1/runners/{register.json()['runner_id']}/revoke", headers=AUTH["admin"])
+    assert revoked.status_code == 200, revoked.text
+    assert (await live.post("/api/v1/runner/jobs/claim", json={}, headers=cred)).status_code == 401

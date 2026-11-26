@@ -256,7 +256,9 @@
   - _Requirements: 17.3_
 - [x] 26. Correct `docs/limitations.md` (probe and L9 wired since `b8b3095`; lab-host results synchronised with `remote-lab-pending.md` on 2026-11-09)
   - _Requirements: 17.3_
-- [ ] 27. Rules-owner decisions: reuse-ratio scope (whole tree 60.1 % vs core 68.0 % at `2aa2a83`), ledger additions, ADR-0011 / ADR-0012 / ADR-0013 / ADR-0016, the single-VM lab deviation from ADR-0007
+- [ ] 27. Rules-owner decisions: reuse-ratio scope, ledger additions, ADR-0011 / ADR-0012 / ADR-0013 / ADR-0016, the single-VM lab deviation from ADR-0007
+  - [x] 27.1 Reuse ratio — decided 2026-11-26 by the owner: whole tree 57.6 %, core 65.1 % at `3eb5e73` accepted for the release as measured, no code changed to move them (ADR-0018; history: 60.1 % / 68.0 % at `2aa2a83`)
+  - [ ] 27.2 Ledger additions, ADR-0011 / 0012 / 0013 / 0016, the single-VM deviation from ADR-0007 — still open
   - _Requirements: 17.2_
 - [x] 34. Re-run RL-15 end to end: LLM diagnosis → LLM patch → real verification → human approval → apply `business_recovered` — PASS 2026-11-25 (task 7.4): GT-F001 strict runs 8–11 and `ai-smoke-1`, GT-F002 run 4 and `mcp-smoke-1` STRICT_PASS; evidence `docs/evidence/lab-2026-11-23/`, `lab-2026-11-24/`, `lab-2026-11-25/`
 - [ ] 35. Remaining lab-host items: LayerTrace live adapter (RL-04), AI Aegis sidecar container (RL-05), container probe on a real daemon (RL-12)

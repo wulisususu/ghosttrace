@@ -1,0 +1,42 @@
+HEAD 3130398 spec(transaction-commit-before-response): second-round classification of the remaining 23 write routes
+uncommitted:  M scripts/layertrace_live/acceptance.py  M scripts/layertrace_live/run_lab.sh  M scripts/layertrace_live/run_local.sh  M src/ghosttrace/api/routers/identities.py  M src/ghosttrace/api/routers/probes.py  M src/ghosttrace/api/routers/runners.py  M src/ghosttrace/api/routers/telemetry.py  M tests/integration/test_commit_before_response.py ?? docs/evidence/p0-commit-2026-11-26/round2-before-fix-pytest.txt 
+______________ test_failed_commit_returns_500_and_leaves_no_trace ______________
+ERROR:    Exception in ASGI application
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+ERROR:    Exception in ASGI application
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+ERROR    ghosttrace.api.errors:errors.py:76 unhandled error (request_id=req_a339d199e7fd46d9)
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+ERROR    uvicorn.error:httptools_impl.py:427 Exception in ASGI application
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+ERROR    ghosttrace.api.errors:errors.py:76 unhandled error (request_id=req_bc2c23fb5fa74f21)
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+ERROR    uvicorn.error:httptools_impl.py:427 Exception in ASGI application
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+______________ test_event_batch_failed_commit_is_not_acknowledged ______________
+ERROR:    Exception in ASGI application
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+ERROR    ghosttrace.api.errors:errors.py:76 unhandled error (request_id=req_51e82c58577e49a1)
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+ERROR    uvicorn.error:httptools_impl.py:427 Exception in ASGI application
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+PASSED tests/integration/test_commit_before_response.py::test_every_write_route_has_a_decided_session_scope
+PASSED tests/integration/test_commit_before_response.py::test_incident_transition_is_visible_to_an_immediate_read
+PASSED tests/integration/test_commit_before_response.py::test_experiment_and_its_job_are_visible_to_an_immediate_read
+PASSED tests/integration/test_commit_before_response.py::test_approval_is_visible_to_an_immediate_read
+PASSED tests/integration/test_commit_before_response.py::test_immediate_retry_with_the_same_key_replays
+PASSED tests/integration/test_commit_before_response.py::test_failed_commit_returns_500_and_leaves_no_trace
+PASSED tests/integration/test_commit_before_response.py::test_event_batch_failed_commit_is_not_acknowledged
+PASSED tests/integration/test_commit_before_response.py::test_a_provisioned_runner_can_use_its_credential_right_after_enrolling
+PASSED tests/integration/test_commit_before_response.py::test_a_revoked_runner_credential_stops_working_immediately
+9 passed in 21.76s
+done

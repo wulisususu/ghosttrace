@@ -47,6 +47,7 @@ from ghosttrace._vendor.layertrace.packages.contracts.schemas import (
     ProbeRegistrationResult,
 )
 from ghosttrace.api.auth import Principal, require_role
+from ghosttrace.api.deps import WriteSession
 from ghosttrace.audit import chain
 from ghosttrace.config import get_settings
 from ghosttrace.db.models import Project, Resource, SourceStatus
@@ -239,7 +240,7 @@ async def heartbeat_core(
              summary="Register a lab-host probe with the registration secret")
 async def register_probe(
     request: ProbeRegistration,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)] = None,
 ) -> ProbeRegistrationResult:
     project = await ensure_default_project(session)
@@ -285,7 +286,7 @@ async def heartbeat_probe(
 @router.post("/probes/{probe_id}/revoke", status_code=204, include_in_schema=False)
 async def revoke_probe(
     probe_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("admin"))],
 ) -> Response:
     source = (
@@ -351,7 +352,7 @@ async def authenticate_probe(session: AsyncSession, credential: str) -> ProbePri
 
 async def require_probe(
     probe_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)] = None,
 ) -> ProbePrincipal:
     principal = await authenticate_probe(session, credentials.credentials) if credentials else None
@@ -412,7 +413,7 @@ async def _probe_project(session: AsyncSession, principal: ProbePrincipal) -> Pr
 @router.post("/probes/{probe_id}/inventory", include_in_schema=False)
 async def ingest_probe_inventory(
     request: ProbeInventory,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[ProbePrincipal, Depends(require_probe)],
 ) -> dict[str, Any]:
     project = await _probe_project(session, principal)
@@ -427,7 +428,7 @@ async def ingest_probe_inventory(
 async def ingest_probe_events(
     probe_id: uuid.UUID,
     batch: EventBatch,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[ProbePrincipal, Depends(require_probe)],
 ) -> dict[str, int]:
     project = await _probe_project(session, principal)

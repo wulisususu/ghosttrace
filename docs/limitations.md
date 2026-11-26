@@ -68,13 +68,18 @@ this section summarises the gaps (state of 2026-11-25; integration items 2026-11
   Playwright suite runs in CI against the real API with recorded, redacted
   evidence, not against the lab host.
 - **Commit before response** (P0 spec `transaction-commit-before-response`).
-  25 critical write routes commit before the response is sent. Tests on a real
-  uvicorn server cover immediate reads, immediate idempotent retries and a
-  failed commit, which returns 500 and leaves no data. The other 23 write
-  routes still commit after the response, so a failed commit there can follow
-  a 2xx. They are telemetry ingest, `security/decide`, probes, runner
-  registration and heartbeat, targets and identity reassociation. They were
-  audited and left for a separate decision.
+  39 write routes commit before the response is sent: the 25 critical ones,
+  plus 14 whose shipped clients act on the 2xx. Those 14 are telemetry and
+  probe ingest (the spool is deleted on ACK), runner and probe registration
+  (the credential is used at once), revocation, and identity reassociation.
+  Tests on a real uvicorn server cover immediate reads, immediate idempotent
+  retries, failed commits (500, nothing persisted), registration followed by
+  immediate use, and revocation followed by immediate use. Six write routes
+  still commit after the response because no shipped client depends on the
+  write right after the 2xx. They are `security/decide` (no caller in the
+  system), runner provisioning, the runner and probe heartbeats (the probe
+  heartbeat has two paths), and target creation. Three more do not touch the
+  database.
 - **CLI lab shortcuts** (`make demo-f001`, `verify-demo`, `lab-restore`) are
   not wired to the lab and print `NOT_RUN`. The console and the API drive
   the lab.
@@ -243,8 +248,9 @@ this section summarises the gaps (state of 2026-11-25; integration items 2026-11
   the success path and the failure path with automatic recovery passed (RL-13).
   If the recovery fails, the lab service needs a manual redeploy
   (`lab_apply.service_not_recovered` in the audit log).
-- **Reuse ratio.** The code-line share of upstream code is 60.1 % for the whole
-  `src/ghosttrace` tree and 68.0 % for the core-engine scope of rules §2.3 (at
-  `2aa2a83`, after the original review fixes and the Fault Lab saga); which
-  scope applies is for the rules owner to confirm
+- **Reuse ratio.** The code-line share of upstream code is 57.6 % for the whole
+  `src/ghosttrace` tree, below the rules' 65–75 % band, and 65.1 % for the
+  core-engine scope of rules §2.3 (at `3eb5e73`). The owner accepted both
+  figures for the release as measured (ADR-0018). No code was moved or
+  reclassified to change them
   ([upstream-integration.md](upstream-integration.md#reuse-ratio)).

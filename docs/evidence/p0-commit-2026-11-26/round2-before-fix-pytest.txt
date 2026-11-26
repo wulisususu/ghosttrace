@@ -1,0 +1,63 @@
+HEAD 3130398 spec(transaction-commit-before-response): second-round classification of the remaining 23 write routes
+uncommitted:  M scripts/layertrace_live/acceptance.py  M scripts/layertrace_live/run_lab.sh  M scripts/layertrace_live/run_local.sh  M tests/integration/test_commit_before_response.py 
+>                   assert _session_scopes(route.dependant) == ["function"], \
+E                   AssertionError: ('POST', '/api/v1/otlp/v1/traces'): a critical write must commit before the response (one function-scoped session)
+E                   assert ['request'] == ['function']
+tests/integration/test_commit_before_response.py:117: AssertionError
+______________ test_event_batch_failed_commit_is_not_acknowledged ______________
+    async def test_event_batch_failed_commit_is_not_acknowledged(live, session, settings, monkeypatch) -> None:
+        """EventEmitter deletes its outbox on a complete 202 ACK, so a 202 before a failed commit loses the events."""
+            build_task_event("task.failed", "p0-task-1", {"agent": "support"}, service="support-agent",
+                raise RuntimeError("injected commit failure (P0 test)")
+>       assert r.status_code == 500, r.text  # not a 202: the emitter keeps its outbox and retries
+E       AssertionError: {"accepted":1,"duplicate":0,"unresolved":0,"rejected":0}
+E       assert 202 == 500
+tests/integration/test_commit_before_response.py:295: AssertionError
+ERROR:    Exception in ASGI application
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+ERROR    ghosttrace.api.errors:errors.py:76 unhandled error (request_id=req_60288d76abae4575)
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+ERROR    uvicorn.error:httptools_impl.py:427 Exception in ASGI application
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+        assert provisioned.status_code == 201, provisioned.text
+        Raise the `HTTPStatusError` if one occurred.
+            raise RuntimeError(
+>       raise HTTPStatusError(message, request=request, response=self)
+E       httpx.HTTPStatusError: Client error '401 Unauthorized' for url 'http://127.0.0.1:35185/api/v1/runners/register'
+.venv/lib/python3.12/site-packages/httpx/_models.py:829: HTTPStatusError
+        assert register.status_code == 201, register.text
+        assert (await live.post("/api/v1/runner/jobs/claim", json={}, headers=cred)).status_code == 204
+        assert revoked.status_code == 200, revoked.text
+>       assert (await live.post("/api/v1/runner/jobs/claim", json={}, headers=cred)).status_code == 401
+E       assert 204 == 401
+tests/integration/test_commit_before_response.py:337: AssertionError
+______________ test_failed_commit_returns_500_and_leaves_no_trace ______________
+ERROR:    Exception in ASGI application
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+ERROR:    Exception in ASGI application
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+ERROR    ghosttrace.api.errors:errors.py:76 unhandled error (request_id=req_c9162af21e6e4946)
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+ERROR    uvicorn.error:httptools_impl.py:427 Exception in ASGI application
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+ERROR    ghosttrace.api.errors:errors.py:76 unhandled error (request_id=req_7bd8ecc055f24cea)
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+ERROR    uvicorn.error:httptools_impl.py:427 Exception in ASGI application
+    raise RuntimeError("injected commit failure (P0 test)")
+RuntimeError: injected commit failure (P0 test)
+PASSED tests/integration/test_commit_before_response.py::test_incident_transition_is_visible_to_an_immediate_read
+PASSED tests/integration/test_commit_before_response.py::test_experiment_and_its_job_are_visible_to_an_immediate_read
+PASSED tests/integration/test_commit_before_response.py::test_approval_is_visible_to_an_immediate_read
+PASSED tests/integration/test_commit_before_response.py::test_immediate_retry_with_the_same_key_replays
+PASSED tests/integration/test_commit_before_response.py::test_failed_commit_returns_500_and_leaves_no_trace
+FAILED tests/integration/test_commit_before_response.py::test_every_write_route_has_a_decided_session_scope - AssertionError: ('POST', '/api/v1/otlp/v1/traces'): a critical write must commit before the response (one function-scoped session)
+assert ['request'] == ['function']
+done

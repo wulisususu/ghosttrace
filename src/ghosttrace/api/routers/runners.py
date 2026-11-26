@@ -188,7 +188,7 @@ async def provision(
 
 @router.post("/runners/enroll-challenge", response_model=EnrollChallengeOut, status_code=201)
 async def enroll_challenge(body: EnrollChallengeIn,
-                           session: Annotated[AsyncSession, Depends(get_session)]) -> EnrollChallengeOut:
+                           session: WriteSession) -> EnrollChallengeOut:
     try:
         runner, nonce, expires = await issue_enroll_nonce(session, registration_secret=body.registration_secret,
                                                           name=body.name)
@@ -198,7 +198,7 @@ async def enroll_challenge(body: EnrollChallengeIn,
 
 
 @router.post("/runners/register", response_model=RegisterOut, status_code=201)
-async def register(body: RegisterIn, session: Annotated[AsyncSession, Depends(get_session)]) -> RegisterOut:
+async def register(body: RegisterIn, session: WriteSession) -> RegisterOut:
     try:
         runner, token = await register_runner(
             session, registration_secret=body.registration_secret, name=body.name, capabilities=body.capabilities,
@@ -237,7 +237,7 @@ async def list_runners(
 @router.post("/runners/{runner_id}/revoke", response_model=RunnerOut)
 async def revoke(
     runner_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("admin"))],
 ) -> RunnerOut:
     try:
