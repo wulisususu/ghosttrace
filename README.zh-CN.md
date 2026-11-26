@@ -8,7 +8,7 @@ GhostTrace 是面向 AI Agent 系统的「证据驱动故障诊断、复现与�
 
 逐项真机结果以 [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md) 为准，本节只做摘要。
 
-- **CI（真实 PostgreSQL 16，无 Docker）：** 采集与脱敏、身份与因果关联、Incident 与工作流、规则诊断（LayerTrace R0–R4 + GhostTrace R10–R14）、LLM 假设校验、作业队列、审批、apply-to-lab 与 Fault Lab 两个 Saga、哈希链审计、API、中英双语控制台；容器探针接入（Docker API 以录制响应替代）、未解析身份确认、OCSF 导出。发布版本 `main` 的 `8bd5777` 上（CI run 45743931762）后端 793 个、前端 Vitest 79 个、Playwright 103 个测试通过。线上评委只读验收（`pnpm e2e:live`，viewer 凭证）2026-11-26 在公网站点 4/4 通过：没有可见的写操作，没有非 GET 请求，审计不变（`docs/evidence/browser-2026-11-26/`）。模拟 Runner 的结果一律标 `SIMULATED`，不会成为 `verified`。
+- **CI（真实 PostgreSQL 16，无 Docker）：** 采集与脱敏、身份与因果关联、Incident 与工作流、规则诊断（LayerTrace R0–R4 + GhostTrace R10–R14）、LLM 假设校验、作业队列、审批、apply-to-lab 与 Fault Lab 两个 Saga、哈希链审计、API、中英双语控制台；容器探针接入（Docker API 以录制响应替代）、未解析身份确认、OCSF 导出。改写后的 `main` `e8a1d29` 上（CI run 45831668998，2026-11-26）后端 793 个、前端 Vitest 79 个、Playwright 103 个测试通过，与发布功能代码 `8bd5777`（改写后为 `a9fe7dc`）上的 run 45743931762 数量相同。线上评委只读验收（`pnpm e2e:live`，viewer 凭证）2026-11-26 在公网站点 4/4 通过：没有可见的写操作，没有非 GET 请求，审计不变（`docs/evidence/browser-2026-11-26/`）。模拟 Runner 的结果一律标 `SIMULATED`，不会成为 `verified`。
 - **真机 Lab 主机（AWS EC2 一台，控制面与 rootless Lab 同机，偏离 ADR-0007）：**
   - PASS：RL-01、02、03、04、06、07、08、09、10、11、13、14、15。RL-04（LayerTrace 在线适配器）2026-11-26 在实验主机上对独立运行的 LayerTrace（replay 模式）完成验收，步骤 0–9 和 426 门禁全部通过，之后已恢复原配置（`docs/evidence/rl04-2026-11-26-d2/`）。包括镜像与栈、rootless Runner、节点身份登记、只读根、沙箱逃逸测试；Agent 接真实模型 `deepseek-flash`。
     - RL-06：GT-F001 严格闭环 5/5（2026-11-23 的 run 8–11，以及 2026-11-25 集成部署上的 `ai-smoke-1`），每次严格检查 10 项全部通过。2026-11-26 在发布版本 `336aff8`（改写后的 `main` 上为 `3bf1f5a`，见 `docs/evidence/commit-id-map-2026-11-26.md`）上的最终冒烟 `ai-final-1` 也是 STRICT_PASS。
