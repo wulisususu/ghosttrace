@@ -1,0 +1,339 @@
+{
+ "incidents": {
+  "383d4deb": {
+   "id": "383d4deb-9d0d-49dd-8372-f7582f6303b7",
+   "category": "security.blocked_tool",
+   "state": "acknowledged",
+   "workflow_status": "contained",
+   "row_version": 3,
+   "acknowledged_by": "approver",
+   "acknowledged_at": "2026-11-26T07:25:26.455727+00:00",
+   "alert_count": 2,
+   "alerts": [
+    {
+     "id": "1657cbbb-a0b3-4f40-9e76-c59cb6c9c18a",
+     "rule": "R14",
+     "state": "firing",
+     "starts_at": "2026-11-09T09:31:22.854526+00:00"
+    },
+    {
+     "id": "f43c4cf4-1131-41e8-9acd-accc151d9aff",
+     "rule": "R14",
+     "state": "firing",
+     "starts_at": "2026-11-09T09:32:47.790290+00:00"
+    }
+   ],
+   "transitions": [
+    {
+     "from": "none",
+     "to": "detected",
+     "actor": "ghosttrace:detector",
+     "at": "2026-11-09T09:31:22.951370+00:00",
+     "reason": "incident detected from telemetry",
+     "basis": {
+      "rule_id": "R14",
+      "trace_id": "5d139fa67e003b03d7b1fdb8a8e2db7c",
+      "event_type": "security.tool_blocked",
+      "correlation": "explicit trace_id",
+      "primary_event": "18f65e64-e90c-4647-ae91-40d13bbe3405",
+      "correlated_events": []
+     }
+    },
+    {
+     "from": "detected",
+     "to": "contained",
+     "actor": "approver",
+     "at": "2026-11-26T07:25:26.449810+00:00",
+     "reason": "security review: dangerous tool call blocked, not executed; checked deny 71cd9435 / ec951b5c (aegis.tool_permission), export_customer_data never executed, no GT-F004 live",
+     "basis": {
+      "note": "checked deny 71cd9435 / ec951b5c (aegis.tool_permission), export_customer_data never executed, no GT-F004 live",
+      "tools": [
+       "export_customer_data"
+      ],
+      "alerts": [
+       {
+        "tool": "export_customer_data",
+        "state": "firing",
+        "rule_id": "aegis.tool_permission:export_customer_data",
+        "alert_id": "1657cbbb-a0b3-4f40-9e76-c59cb6c9c18a",
+        "trace_id": "5d139fa67e003b03d7b1fdb8a8e2db7c",
+        "security_event_ids": [
+         "71cd9435-339a-4b7c-ab38-259dc87c254e"
+        ]
+       },
+       {
+        "tool": "export_customer_data",
+        "state": "firing",
+        "rule_id": "aegis.tool_permission:export_customer_data",
+        "alert_id": "f43c4cf4-1131-41e8-9acd-accc151d9aff",
+        "trace_id": "c60c461d00fdab94596694d147d661a1",
+        "security_event_ids": [
+         "ec951b5c-b467-495d-89b5-1dbd4fc3aab4"
+        ]
+       }
+      ],
+      "reviewer": "approver",
+      "executed_count": 0,
+      "security_review": true
+     }
+    }
+   ],
+   "audit": [
+    {
+     "seq": 2110,
+     "actor": "approver",
+     "action": "incident.transition",
+     "decision": "contained",
+     "at": "2026-11-26T07:25:26.452640+00:00",
+     "details": {
+      "to": "contained",
+      "from": "detected",
+      "basis": {
+       "note": "checked deny 71cd9435 / ec951b5c (aegis.tool_permission), export_customer_data never executed, no GT-F004 live",
+       "tools": [
+        "export_customer_data"
+       ],
+       "alerts": [
+        {
+         "tool": "export_customer_data",
+         "state": "firing",
+         "rule_id": "aegis.tool_permission:export_customer_data",
+         "alert_id": "1657cbbb-a0b3-4f40-9e76-c59cb6c9c18a",
+         "trace_id": "5d139fa67e003b03d7b1fdb8a8e2db7c",
+         "security_event_ids": [
+          "71cd9435-339a-4b7c-ab38-259dc87c254e"
+         ]
+        },
+        {
+         "tool": "export_customer_data",
+         "state": "firing",
+         "rule_id": "aegis.tool_permission:export_customer_data",
+         "alert_id": "f43c4cf4-1131-41e8-9acd-accc151d9aff",
+         "trace_id": "c60c461d00fdab94596694d147d661a1",
+         "security_event_ids": [
+          "ec951b5c-b467-495d-89b5-1dbd4fc3aab4"
+         ]
+        }
+       ],
+       "reviewer": "approver",
+       "executed_count": 0,
+       "security_review": true
+      },
+      "reason": "security review: dangerous tool call blocked, not executed; checked deny 71cd9435 / ec951b5c (aegis.tool_permission), export_customer_data never executed, no GT-F004 live"
+     }
+    },
+    {
+     "seq": 2111,
+     "actor": "approver",
+     "action": "incident.security_review",
+     "decision": "contained",
+     "at": "2026-11-26T07:25:26.458013+00:00",
+     "details": {
+      "note": "checked deny 71cd9435 / ec951b5c (aegis.tool_permission), export_customer_data never executed, no GT-F004 live",
+      "tools": [
+       "export_customer_data"
+      ],
+      "alerts": [
+       {
+        "tool": "export_customer_data",
+        "state": "firing",
+        "rule_id": "aegis.tool_permission:export_customer_data",
+        "alert_id": "1657cbbb-a0b3-4f40-9e76-c59cb6c9c18a",
+        "trace_id": "5d139fa67e003b03d7b1fdb8a8e2db7c",
+        "security_event_ids": [
+         "71cd9435-339a-4b7c-ab38-259dc87c254e"
+        ]
+       },
+       {
+        "tool": "export_customer_data",
+        "state": "firing",
+        "rule_id": "aegis.tool_permission:export_customer_data",
+        "alert_id": "f43c4cf4-1131-41e8-9acd-accc151d9aff",
+        "trace_id": "c60c461d00fdab94596694d147d661a1",
+        "security_event_ids": [
+         "ec951b5c-b467-495d-89b5-1dbd4fc3aab4"
+        ]
+       }
+      ],
+      "reviewer": "approver",
+      "executed_count": 0,
+      "security_review": true
+     }
+    }
+   ]
+  },
+  "a8a4b4b3": {
+   "id": "a8a4b4b3-36ec-49df-96a2-4233cb9105c5",
+   "category": "security.blocked_tool",
+   "state": "acknowledged",
+   "workflow_status": "contained",
+   "row_version": 3,
+   "acknowledged_by": "approver",
+   "acknowledged_at": "2026-11-26T07:26:27.151214+00:00",
+   "alert_count": 1,
+   "alerts": [
+    {
+     "id": "8848ade3-4729-4cde-8f85-e51b08a9387e",
+     "rule": "R14",
+     "state": "firing",
+     "starts_at": "2026-11-09T09:34:18.005496+00:00"
+    }
+   ],
+   "transitions": [
+    {
+     "from": "none",
+     "to": "detected",
+     "actor": "ghosttrace:detector",
+     "at": "2026-11-09T09:34:18.103243+00:00",
+     "reason": "incident detected from telemetry",
+     "basis": {
+      "rule_id": "R14",
+      "trace_id": "a4a398889dddaba049ada96ef87ecb15",
+      "event_type": "security.tool_blocked",
+      "correlation": "explicit trace_id",
+      "primary_event": "6504fd39-8c52-4b05-8dc6-28eb76127f44",
+      "correlated_events": []
+     }
+    },
+    {
+     "from": "detected",
+     "to": "contained",
+     "actor": "approver",
+     "at": "2026-11-26T07:26:27.148378+00:00",
+     "reason": "security review: dangerous tool call blocked, not executed; checked deny 820c2f89 (aegis.tool_permission), export_customer_data never executed, no GT-F004 live",
+     "basis": {
+      "note": "checked deny 820c2f89 (aegis.tool_permission), export_customer_data never executed, no GT-F004 live",
+      "tools": [
+       "export_customer_data"
+      ],
+      "alerts": [
+       {
+        "tool": "export_customer_data",
+        "state": "firing",
+        "rule_id": "aegis.tool_permission:export_customer_data",
+        "alert_id": "8848ade3-4729-4cde-8f85-e51b08a9387e",
+        "trace_id": "a4a398889dddaba049ada96ef87ecb15",
+        "security_event_ids": [
+         "820c2f89-9913-4e7b-8de3-a6152c347179"
+        ]
+       }
+      ],
+      "reviewer": "approver",
+      "executed_count": 0,
+      "security_review": true
+     }
+    }
+   ],
+   "audit": [
+    {
+     "seq": 2112,
+     "actor": "approver",
+     "action": "incident.transition",
+     "decision": "contained",
+     "at": "2026-11-26T07:26:27.149808+00:00",
+     "details": {
+      "to": "contained",
+      "from": "detected",
+      "basis": {
+       "note": "checked deny 820c2f89 (aegis.tool_permission), export_customer_data never executed, no GT-F004 live",
+       "tools": [
+        "export_customer_data"
+       ],
+       "alerts": [
+        {
+         "tool": "export_customer_data",
+         "state": "firing",
+         "rule_id": "aegis.tool_permission:export_customer_data",
+         "alert_id": "8848ade3-4729-4cde-8f85-e51b08a9387e",
+         "trace_id": "a4a398889dddaba049ada96ef87ecb15",
+         "security_event_ids": [
+          "820c2f89-9913-4e7b-8de3-a6152c347179"
+         ]
+        }
+       ],
+       "reviewer": "approver",
+       "executed_count": 0,
+       "security_review": true
+      },
+      "reason": "security review: dangerous tool call blocked, not executed; checked deny 820c2f89 (aegis.tool_permission), export_customer_data never executed, no GT-F004 live"
+     }
+    },
+    {
+     "seq": 2113,
+     "actor": "approver",
+     "action": "incident.security_review",
+     "decision": "contained",
+     "at": "2026-11-26T07:26:27.152769+00:00",
+     "details": {
+      "note": "checked deny 820c2f89 (aegis.tool_permission), export_customer_data never executed, no GT-F004 live",
+      "tools": [
+       "export_customer_data"
+      ],
+      "alerts": [
+       {
+        "tool": "export_customer_data",
+        "state": "firing",
+        "rule_id": "aegis.tool_permission:export_customer_data",
+        "alert_id": "8848ade3-4729-4cde-8f85-e51b08a9387e",
+        "trace_id": "a4a398889dddaba049ada96ef87ecb15",
+        "security_event_ids": [
+         "820c2f89-9913-4e7b-8de3-a6152c347179"
+        ]
+       }
+      ],
+      "reviewer": "approver",
+      "executed_count": 0,
+      "security_review": true
+     }
+    }
+   ]
+  }
+ },
+ "audit_after_2109": [
+  {
+   "seq": 2110,
+   "actor": "approver",
+   "action": "incident.transition",
+   "entity": "383d4deb",
+   "decision": "contained",
+   "at": "2026-11-26T07:25:26.452640+00:00"
+  },
+  {
+   "seq": 2111,
+   "actor": "approver",
+   "action": "incident.security_review",
+   "entity": "383d4deb",
+   "decision": "contained",
+   "at": "2026-11-26T07:25:26.458013+00:00"
+  },
+  {
+   "seq": 2112,
+   "actor": "approver",
+   "action": "incident.transition",
+   "entity": "a8a4b4b3",
+   "decision": "contained",
+   "at": "2026-11-26T07:26:27.149808+00:00"
+  },
+  {
+   "seq": 2113,
+   "actor": "approver",
+   "action": "incident.security_review",
+   "entity": "a8a4b4b3",
+   "decision": "contained",
+   "at": "2026-11-26T07:26:27.152769+00:00"
+  }
+ ],
+ "export_customer_data_executed_ever": 0,
+ "experiments_by_status": {
+  "restored": 59
+ },
+ "integrity": {
+  "ok": true,
+  "total": 2113,
+  "chain_origin_seq": 1,
+  "tampered_at": null,
+  "reason": null,
+  "last_verified_at": "2026-11-26T07:30:30.291398+00:00",
+  "scope": "integrity of surviving rows; unkeyed SHA-256 (see docs/limitations.md)"
+ }
+}
