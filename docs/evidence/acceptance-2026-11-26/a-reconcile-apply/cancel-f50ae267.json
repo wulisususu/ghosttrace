@@ -1,0 +1,28 @@
+{
+ "status": 200,
+ "request_reason": "owner decision 2026-11-26 (reconciliation, option b): the recorded recovery evidence does not qualify: 2 of its 8 alerts were closed on 2026-11-23 09:59:43 by event 1c8ae048, a success of another tool or another service (bbd2fa32 and 2aba1854 (caller alerts closed by the order-mcp server span)), before the ADR-0017 fix; the GT-F002 experiment 97fbdfed was restored with verified, attested evidence; the repair is no longer needed. Not resolved: no qualifying recovery. Audit: docs/evidence/acceptance-2026-11-26/a-reconcile-audit/",
+ "response": {
+  "id": "f50ae267-fbeb-4daf-927c-8740d0df5161",
+  "title": "R11 Dependency connection refused",
+  "severity": "P2",
+  "state": "resolved",
+  "workflow_status": "cancelled",
+  "category": "dependency.connection_refused",
+  "first_seen": "2026-11-22T17:36:01.788244Z",
+  "last_seen": "2026-11-22T17:36:06.451109Z",
+  "resolved_at": "2026-11-23T10:00:53.255836Z",
+  "alert_count": 6,
+  "reopen_count": 0,
+  "trace_id": "ec7111ab7f4fd3a5c2d2a2815771d5f4",
+  "task_id": "task_1ea5582ce2984fc28b7be24009f9a36a",
+  "target_id": "624a2720-d4d3-47a4-afa3-1cae396611ad",
+  "row_version": 8,
+  "data_reliability": {
+   "sources": 4,
+   "worst_state": "disconnected",
+   "data_gaps": 64,
+   "unresolved_identities": 0
+  },
+  "kind": "business"
+ }
+}

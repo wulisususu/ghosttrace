@@ -1,0 +1,222 @@
+2026-11-26T06:09:32Z == 0 preflight
+--- idle (must be 0 / 0)
+live_experiments|0
+unfinished_jobs|0
+--- resources
+               total        used        free      shared  buff/cache   available
+Mem:            3811        1615         282         152        2368        2195
+/dev/root        38G   21G   17G  55% /
+--- state
+0
+bridge bridge
+ghosttrace_backend bridge
+host host
+none null
+/opt/layertrace-rl04 absent
+LAYERTRACE_ENABLED
+b64509116477c79ff5e904d8a7e29dabb5de9cd7aaeff0f73e4d0fe69930de29  /opt/ghosttrace/.env
+172.31.42.216:8080
+127.0.0.1:8080
+2026-11-26T06:09:32Z available memory 2192 MiB
+2026-11-26T06:09:32Z free disk 17 GiB
+2026-11-26T06:09:32Z .env baseline sha256 b64509116477c79ff5e904d8a7e29dabb5de9cd7aaeff0f73e4d0fe69930de29 (mode 600)
+2026-11-26T06:09:32Z == 1 prepare
+127f7e08c47f49df899aaf6d72ecda7894cddde1df9e54c9b6a29891b38f0802  /tmp/lt-2c50073.tar
+127f7e08c47f49df899aaf6d72ecda7894cddde1df9e54c9b6a29891b38f0802  /tmp/lt-2c50073.tar
+2026-11-26T06:09:32Z prepared /opt/layertrace-rl04
+2026-11-26T06:09:32Z == 2 build
+sha256:bbd237139e607a40e904a4194ab9db50ba9b2166e862443a632edf577c4a42f1
+2026-11-26T06:09:58Z build seconds 26
+2026-11-26T06:09:58Z == 3 up
+ Network layertrace-rl04_rl04 Creating 
+ Volume layertrace-rl04_rl04-pg Creating 
+ Volume layertrace-rl04_rl04-pg Creating 
+ Network layertrace-rl04_rl04 Creating 
+ Volume layertrace-rl04_rl04-pg Created 
+ Volume layertrace-rl04_rl04-pg Created 
+ Network layertrace-rl04_rl04 Created 
+ Network layertrace-rl04_rl04 Created 
+ Container layertrace-rl04-postgres-1 Creating 
+ Container layertrace-rl04-prometheus-stub-1 Creating 
+ Container layertrace-rl04-prometheus-stub-1 Created 
+ Container layertrace-rl04-postgres-1 Created 
+ Container layertrace-rl04-migrate-1 Creating 
+ Container layertrace-rl04-migrate-1 Created 
+ Container layertrace-rl04-control-plane-1 Creating 
+ Container layertrace-rl04-worker-1 Creating 
+ Container layertrace-rl04-worker-1 Created 
+ Container layertrace-rl04-control-plane-1 Created 
+ Container layertrace-rl04-prometheus-stub-1 Starting 
+ Container layertrace-rl04-postgres-1 Starting 
+ Container layertrace-rl04-prometheus-stub-1 Started 
+ Container layertrace-rl04-postgres-1 Started 
+ Container layertrace-rl04-postgres-1 Waiting 
+ Container layertrace-rl04-postgres-1 Healthy 
+ Container layertrace-rl04-migrate-1 Starting 
+ Container layertrace-rl04-migrate-1 Started 
+ Container layertrace-rl04-migrate-1 Waiting 
+ Container layertrace-rl04-migrate-1 Exited 
+ Container layertrace-rl04-control-plane-1 Starting 
+ Container layertrace-rl04-worker-1 Starting 
+ Container layertrace-rl04-control-plane-1 Started 
+ Container layertrace-rl04-worker-1 Started 
+curl: (7) Failed to connect to 172.30.250.10 port 8000 after 1 ms: Could not connect to server
+2026-11-26T06:10:09Z layertrace-rl04 up
+
+2026-11-26T06:10:09Z == 4 gt-env tokens
+2026-11-26T06:10:09Z .env backed up sha256=b64509116477c79ff5e904d8a7e29dabb5de9cd7aaeff0f73e4d0fe69930de29
+.env written for mode=tokens; replaced keys: []
+2026-11-26T06:10:09Z gt-env tokens applied
+ Container ghosttrace-postgres-1 Running 
+ Container ghosttrace-migrate-1 Recreate 
+ Container ghosttrace-migrate-1 Recreated 
+ Container ghosttrace-api-1 Recreate 
+ Container ghosttrace-worker-1 Recreate 
+ Container ghosttrace-api-1 Recreated 
+ Container ghosttrace-worker-1 Recreated 
+ Container ghosttrace-postgres-1 Waiting 
+ Container ghosttrace-postgres-1 Healthy 
+ Container ghosttrace-migrate-1 Starting 
+ Container ghosttrace-migrate-1 Started 
+ Container ghosttrace-migrate-1 Waiting 
+ Container ghosttrace-migrate-1 Exited 
+ Container ghosttrace-worker-1 Starting 
+ Container ghosttrace-api-1 Starting 
+ Container ghosttrace-api-1 Started 
+ Container ghosttrace-worker-1 Started 
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+2026-11-26T06:10:27Z api/worker recreated; 8080 listeners=2
+2026-11-26T06:10:27Z == 5 step0
+[00] not-configured: PASS 
+2026-11-26T06:10:28Z == 6 gt-env full
+.env written for mode=full; replaced keys: ['LAYERTRACE_ENABLED']
+2026-11-26T06:10:28Z gt-env full applied
+ Container ghosttrace-postgres-1 Running 
+ Container ghosttrace-migrate-1 Recreate 
+ Container ghosttrace-migrate-1 Recreated 
+ Container ghosttrace-api-1 Recreate 
+ Container ghosttrace-worker-1 Recreate 
+ Container ghosttrace-api-1 Recreated 
+ Container ghosttrace-worker-1 Recreated 
+ Container ghosttrace-postgres-1 Waiting 
+ Container ghosttrace-postgres-1 Healthy 
+ Container ghosttrace-migrate-1 Starting 
+ Container ghosttrace-migrate-1 Started 
+ Container ghosttrace-migrate-1 Waiting 
+ Container ghosttrace-migrate-1 Exited 
+ Container ghosttrace-worker-1 Starting 
+ Container ghosttrace-api-1 Starting 
+ Container ghosttrace-worker-1 Started 
+ Container ghosttrace-api-1 Started 
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+2026-11-26T06:10:45Z api/worker recreated; 8080 listeners=2
+2026-11-26T06:10:45Z api linked to layertrace-rl04_rl04
+2026-11-26T06:10:45Z == 7 acceptance steps 1-8
+[01] seed: PASS 
+[02] first-sync: PASS 
+[03] ghosttrace evidence rows {'count': 33}
+[03] mapping: PASS 
+[04] ghosttrace evidence rows {'count': 33}
+[04] ghosttrace evidence rows {'count': 33}
+[04] repeat-sync: PASS 
+[05] ghosttrace evidence rows {'count': 33}
+[05] waiting for an upstream incident state change {'seconds': 120}
+[05] upstream state changes {'changed': {'2073db2f-3857-49ca-9831-b0a826055513': 'acknowledged'}, 'how': 'LayerTrace public API POST /incidents/{id}:acknowledge'}
+[05] ghosttrace evidence rows {'count': 36}
+[05] ghosttrace evidence rows {'count': 36}
+[05] upstream-change: PASS 
+[06] ghosttrace evidence rows {'count': 36}
+[06] hook lt-start-alt {'argv': ['bash', '/opt/ghosttrace/scripts/layertrace_live/run_lab.sh', 'lt-start-alt']}
+[06] hook lt-start-alt exited {'code': 0, 'stdout': '2026-11-26T06:12:52Z control plane started (rotated token)\n', 'stderr': ' Container layertrace-rl04-control-plane-1 Recreate \n Container layertrace-rl04-control-plane-1 Recreated \n Container layertrace-rl04-control-plane-1 Starting \n Container layertrace-rl04-control-plane-1 Started \ncurl: (7) Failed to connect to 172.30.250.10 port 8000 after 0 ms: Could not connect to server\n'}
+[06] ghosttrace evidence rows {'count': 36}
+[06] hook lt-start {'argv': ['bash', '/opt/ghosttrace/scripts/layertrace_live/run_lab.sh', 'lt-start']}
+[06] hook lt-start exited {'code': 0, 'stdout': '2026-11-26T06:12:55Z control plane started (configured token)\n', 'stderr': ' Container layertrace-rl04-control-plane-1 Recreate \n Container layertrace-rl04-control-plane-1 Recreated \n Container layertrace-rl04-control-plane-1 Starting \n Container layertrace-rl04-control-plane-1 Started \ncurl: (7) Failed to connect to 172.30.250.10 port 8000 after 0 ms: Could not connect to server\n'}
+[06] wrong-token: PASS 
+[07] ghosttrace evidence rows {'count': 36}
+[07] hook lt-stop {'argv': ['bash', '/opt/ghosttrace/scripts/layertrace_live/run_lab.sh', 'lt-stop']}
+[07] hook lt-stop exited {'code': 0, 'stdout': '2026-11-26T06:12:56Z control plane stopped\n', 'stderr': ' Container layertrace-rl04-control-plane-1 Stopping \n Container layertrace-rl04-control-plane-1 Stopped \n'}
+[07] outage begins 
+[07] ghosttrace evidence rows {'count': 36}
+[07] outage: PASS 
+[08] status before recovery {'status': 'stale'}
+[08] hook lt-start {'argv': ['bash', '/opt/ghosttrace/scripts/layertrace_live/run_lab.sh', 'lt-start']}
+[08] hook lt-start exited {'code': 0, 'stdout': '2026-11-26T06:14:59Z control plane started (configured token)\n', 'stderr': ' Container layertrace-rl04-control-plane-1 Recreate \n Container layertrace-rl04-control-plane-1 Recreated \n Container layertrace-rl04-control-plane-1 Starting \n Container layertrace-rl04-control-plane-1 Started \ncurl: (7) Failed to connect to 172.30.250.10 port 8000 after 0 ms: Could not connect to server\n'}
+[08] outage ends 
+[08] recovery: PASS 
+2026-11-26T06:14:59Z acceptance rc=0
+2026-11-26T06:14:59Z == 8 check-426
+ Container layertrace-rl04-control-plane-1 Recreate 
+ Container layertrace-rl04-control-plane-1 Recreated 
+ Container layertrace-rl04-control-plane-1 Starting 
+ Container layertrace-rl04-control-plane-1 Started 
+curl: (7) Failed to connect to 172.30.250.10 port 8000 after 0 ms: Could not connect to server
+2026-11-26T06:15:03Z 426 check: request from 172.30.250.14 with allow-list 172.30.250.1/32 -> HTTP 426
+ Container layertrace-rl04-control-plane-1 Recreate 
+ Container layertrace-rl04-control-plane-1 Recreated 
+ Container layertrace-rl04-control-plane-1 Starting 
+ Container layertrace-rl04-control-plane-1 Started 
+curl: (7) Failed to connect to 172.30.250.10 port 8000 after 0 ms: Could not connect to server
+2026-11-26T06:15:06Z check-426 rc=0
+2026-11-26T06:15:03Z 426 check: request from 172.30.250.14 with allow-list 172.30.250.1/32 -> HTTP 426
+2026-11-26T06:15:06Z == 9 cleanup
+2026-11-26T06:15:06Z .env restored sha256=b64509116477c79ff5e904d8a7e29dabb5de9cd7aaeff0f73e4d0fe69930de29
+ Container ghosttrace-postgres-1 Running 
+ Container ghosttrace-migrate-1 Recreate 
+ Container ghosttrace-migrate-1 Recreated 
+ Container ghosttrace-api-1 Recreate 
+ Container ghosttrace-worker-1 Recreate 
+ Container ghosttrace-api-1 Recreated 
+ Container ghosttrace-worker-1 Recreated 
+ Container ghosttrace-postgres-1 Waiting 
+ Container ghosttrace-postgres-1 Healthy 
+ Container ghosttrace-migrate-1 Starting 
+ Container ghosttrace-migrate-1 Started 
+ Container ghosttrace-migrate-1 Waiting 
+ Container ghosttrace-migrate-1 Exited 
+ Container ghosttrace-worker-1 Starting 
+ Container ghosttrace-api-1 Starting 
+ Container ghosttrace-api-1 Started 
+ Container ghosttrace-worker-1 Started 
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+2026-11-26T06:15:23Z api/worker recreated; 8080 listeners=2
+2026-11-26T06:15:23Z gt-env-restore ok
+ Container layertrace-rl04-prometheus-stub-1 Stopping 
+ Container layertrace-rl04-control-plane-1 Stopping 
+ Container layertrace-rl04-worker-1 Stopping 
+ Container layertrace-rl04-control-plane-1 Stopped 
+ Container layertrace-rl04-control-plane-1 Removing 
+ Container layertrace-rl04-control-plane-1 Removed 
+ Container layertrace-rl04-prometheus-stub-1 Stopped 
+ Container layertrace-rl04-prometheus-stub-1 Removing 
+ Container layertrace-rl04-worker-1 Stopped 
+ Container layertrace-rl04-worker-1 Removing 
+ Container layertrace-rl04-prometheus-stub-1 Removed 
+ Container layertrace-rl04-worker-1 Removed 
+ Container layertrace-rl04-migrate-1 Stopping 
+ Container layertrace-rl04-migrate-1 Stopped 
+ Container layertrace-rl04-migrate-1 Removing 
+ Container layertrace-rl04-migrate-1 Removed 
+ Container layertrace-rl04-postgres-1 Stopping 
+ Container layertrace-rl04-postgres-1 Stopped 
+ Container layertrace-rl04-postgres-1 Removing 
+ Container layertrace-rl04-postgres-1 Removed 
+ Volume layertrace-rl04_rl04-pg Removing 
+ Network layertrace-rl04_rl04 Removing 
+ Volume layertrace-rl04_rl04-pg Removed 
+ Network layertrace-rl04_rl04 Removed 
+2026-11-26T06:15:34Z layertrace-rl04 removed
+2026-11-26T06:15:34Z down ok
+# 步骤 9：清理记录（D2，实验主机）
+
+- `.env` sha256：b64509116477c79ff5e904d8a7e29dabb5de9cd7aaeff0f73e4d0fe69930de29（基准 b64509116477c79ff5e904d8a7e29dabb5de9cd7aaeff0f73e4d0fe69930de29）：一致
+- GhostTrace `layertrace_enabled`：False；`/health/ready`：200；8080 监听：127.0.0.1:8080 172.31.42.216:8080 
+- runner：active
+- 残留：layertrace-rl04 容器 0 个，rl04 网络 0 个，layertrace-control-plane 镜像 0 个，`/opt/layertrace-rl04` removed
+- 审计链：True 2109
+- 结束：2026-11-26T06:15:37Z
+finalized 22 files; no token or userinfo found
+2026-11-26T06:15:37Z finalize rc=0
+2026-11-26T06:15:37Z D2 RESULT PASS; evidence /var/lib/ghosttrace-evidence/rl04-d2-20261126T060932Z

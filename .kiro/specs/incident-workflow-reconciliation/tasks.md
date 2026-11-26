@@ -38,10 +38,11 @@
   - web typecheck 通过、Vitest 74 passed、build 通过。
 - [x] 7b. 推送分支 `31fe848`，CI 45663440115 通过；2026-11-26 按负责人授权以 `--no-ff` 合并进 `integration/2026-11-26`（第一个合并），集成 CI 45738680851 通过。
   - _Requirements: 7.2_
-- [ ] 8. 实验主机（需负责人授权）：
+- [x] 8. 实验主机（需负责人授权）：
   - 空闲时部署，先做 `pg_dump` 备份；
   - 以 operator 身份生成 dry-run 计划，存证后提交负责人审核；
   - 负责人以 admin 身份执行；
   - 复查计划为空、审计链完整，同步文档。
-  - 进度（2026-11-26）：已在空闲时部署 `336aff8`（功能代码 `8bd5777`），部署前做了 `pg_dump` 备份；dry-run 计划已在只读事务中生成并存证（`docs/evidence/deploy-2026-11-26/reconcile-dry-run.json`，`plan_digest` `sha256:b3a17d4c…`）：cancelled 6，resolved 2，跳过 2，补丁回到 proposed 1。比第一阶段审计少 2 个 RB，原因见证据 README。负责人选择方案 (b)：对 dec2d775 和 f50ae267 做了只读逐条核查，17 条告警中有 5 条是被其他工具或其他服务的成功关闭的，所以这两个事故不能按 RB 协调。重新生成的计划 digest 不变（`docs/evidence/acceptance-2026-11-26/a-reconcile-audit/`）。负责人最终授权和 admin 执行尚未进行
+  - 进度（2026-11-26）：已在空闲时部署 `336aff8`（功能代码 `8bd5777`），部署前做了 `pg_dump` 备份；dry-run 计划已在只读事务中生成并存证（`docs/evidence/deploy-2026-11-26/reconcile-dry-run.json`，`plan_digest` `sha256:b3a17d4c…`）：cancelled 6，resolved 2，跳过 2，补丁回到 proposed 1。比第一阶段审计少 2 个 RB，原因见证据 README。负责人选择方案 (b)：对 dec2d775 和 f50ae267 做了只读逐条核查，17 条告警中有 5 条是被其他工具或其他服务的成功关闭的，所以这两个事故不能按 RB 协调。重新生成的计划 digest 不变（`docs/evidence/acceptance-2026-11-26/a-reconcile-audit/`）。
+  - 执行（2026-11-26 06:07Z）：负责人授权执行 digest `sha256:b3a17d4c4b1de47954440344d73bab6d0be6153b3f8106ad29e4587695127902` 对应的计划。Kiro 按授权用 admin 令牌调用 apply（令牌只在进程内读取），执行前重新核对 digest 一致。结果：RH 6 个 → cancelled，RB 2 个 → resolved，补丁 `9181ed7b` → proposed。`dec2d775` 和 `f50ae267` 没有标为 resolved，而是通过已有的人工转换接口（operator，`POST /incidents/{id}/transitions`）改为 cancelled，理由里写明历史恢复证据不合格、实验已验证复原、修复流程不再需要。审计 seq 2090 → 2102，最终计划为空，审计链 ok（2102 行）。证据：`docs/evidence/acceptance-2026-11-26/a-reconcile-apply/`。注：需求里预估的 "RB 4" 实际为 RB 2 + 人工取消 2
   - _Requirements: 7.3_

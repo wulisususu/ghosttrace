@@ -17,7 +17,7 @@
   - D1 中发现：同步响应先于提交返回（已在同步路由内修复；其他路由记为范围外发现）；replay 数据不会自然恢复（步骤 5 改用 acknowledge）
   - _Requirements: 2–5_
 - [x] 5. 本地全量检查（VPS：ruff、mypy、ledger、secret scan、web、pytest 761 passed）；推送 `b67025c`；远端 CI 45680937025 PASS；2026-11-26 合并进 `integration/2026-11-26`（在 A、B、C 之后，无冲突），集成 CI 45738680851 通过。同步路由的显式提交已被 P0 spec `transaction-commit-before-response` 的函数作用域会话取代
-- [ ] 6. D2 实验主机验收（需负责人授权）：操作与回滚方案见 `d2-plan.md`（2026-11-26 已按部署版本 `336aff8` 更新，含只读资源检查；尚未执行）
+- [x] 6. D2 实验主机验收（负责人授权，2026-11-26 06:09–06:15Z，按 `d2-plan.md` 的 `336aff8` 版执行）：预检通过；`.env` 先备份并记录 sha256；带 compose override；步骤 0–9 和 426 门禁全部 PASS；恢复原配置（`.env` sha256 一致，`layertrace_enabled=False`，没有 rl04 残留），审计链 ok；`docs/evidence/rl04-2026-11-26-d2/`
   - _Requirements: 1–6_
-- [ ] 7. 判定 RL-04：全部通过记 PASS，部分通过记 PARTIAL 并列明哪些通过；同步 `remote-lab-pending.md`、README、limitations、`ghosttrace` tasks 4.5 和 35
+- [x] 7. 判定 RL-04：**PASS**（负责人授权：「全部满足验收标准后，允许将 RL-04 改为 PASS」）；已同步 `remote-lab-pending.md`、README（中英文）、limitations、`ghosttrace` tasks 4.5 和 35
   - _Requirements: 7.1_

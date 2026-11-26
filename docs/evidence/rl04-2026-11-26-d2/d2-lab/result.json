@@ -1,0 +1,505 @@
+{
+  "steps": {
+    "00": {
+      "at": "2026-11-26T06:10:28.479844+00:00",
+      "checks": [
+        {
+          "check": "layertrace_live is not_configured",
+          "detail": {
+            "detail": {
+              "note": "optional read-only adapter for a running LayerTrace"
+            },
+            "name": "layertrace_live",
+            "status": "not_configured"
+          },
+          "result": "PASS"
+        }
+      ],
+      "name": "not-configured",
+      "status": "PASS"
+    },
+    "01": {
+      "at": "2026-11-26T06:10:46.103385+00:00",
+      "checks": [
+        {
+          "check": "LayerTrace /healthz 200",
+          "detail": null,
+          "result": "PASS"
+        },
+        {
+          "check": "LayerTrace mode recorded",
+          "detail": {
+            "mode": "replay",
+            "status": "ok"
+          },
+          "result": "PASS"
+        },
+        {
+          "check": "replay scenario story-host-pressure accepted",
+          "detail": {
+            "deadline_at": "2026-11-26T06:13:45.754945Z",
+            "ended_at": "2026-11-26T06:10:46.066506Z",
+            "id": "b85c8c49-9d36-4108-a12e-637e1dc38fec",
+            "mode": "replay",
+            "restore_result": null,
+            "scenario_name": "story-host-pressure",
+            "started_at": "2026-11-26T06:10:45.754945Z",
+            "state": "succeeded",
+            "verification_result": null
+          },
+          "result": "PASS"
+        },
+        {
+          "check": "LayerTrace incidents non-empty",
+          "detail": 1,
+          "result": "PASS"
+        },
+        {
+          "check": "LayerTrace tasks non-empty",
+          "detail": 32,
+          "result": "PASS"
+        }
+      ],
+      "name": "seed",
+      "status": "PASS"
+    },
+    "02": {
+      "at": "2026-11-26T06:10:47.375338+00:00",
+      "checks": [
+        {
+          "check": "sync HTTP 200",
+          "detail": 200,
+          "result": "PASS"
+        },
+        {
+          "check": "ok=true",
+          "detail": {
+            "imported": 33,
+            "ok": true,
+            "seen": {
+              "incidents": 1,
+              "tasks": 32
+            },
+            "upstream_mode": "replay",
+            "upstream_sources": [
+              "postgres",
+              "prometheus",
+              "zsvirt"
+            ]
+          },
+          "result": "PASS"
+        },
+        {
+          "check": "imported > 0",
+          "detail": 33,
+          "result": "PASS"
+        },
+        {
+          "check": "not truncated",
+          "detail": null,
+          "result": "PASS"
+        },
+        {
+          "check": "layertrace_live connected",
+          "detail": {
+            "detail": {
+              "base_url": "http://layertrace-rl04:8000",
+              "data_gaps": 0,
+              "error_code": null,
+              "error_summary": null,
+              "last_success_at": "2026-11-26T06:10:46.239266+00:00",
+              "probe": {
+                "at": "2026-11-26T06:10:46.483081+00:00",
+                "base_url": "http://layertrace-rl04:8000",
+                "error": null,
+                "latency_ms": 26,
+                "ok": true,
+                "state": "healthy"
+              },
+              "received_count": 33,
+              "source_state": "healthy"
+            },
+            "name": "layertrace_live",
+            "status": "connected"
+          },
+          "result": "PASS"
+        }
+      ],
+      "name": "first-sync",
+      "status": "PASS"
+    },
+    "03": {
+      "at": "2026-11-26T06:10:47.558496+00:00",
+      "checks": [
+        {
+          "check": "every upstream item maps field-by-field",
+          "detail": {
+            "extra_rows": [],
+            "failed": [],
+            "items": 33
+          },
+          "result": "PASS"
+        }
+      ],
+      "name": "mapping",
+      "status": "PASS"
+    },
+    "04": {
+      "at": "2026-11-26T06:10:48.107352+00:00",
+      "checks": [
+        {
+          "check": "sync ok",
+          "detail": {
+            "imported": 0,
+            "ok": true,
+            "seen": {
+              "incidents": 1,
+              "tasks": 32
+            },
+            "upstream_mode": "replay",
+            "upstream_sources": [
+              "postgres",
+              "prometheus",
+              "zsvirt"
+            ]
+          },
+          "result": "PASS"
+        },
+        {
+          "check": "upstream unchanged between syncs",
+          "detail": [],
+          "result": "PASS"
+        },
+        {
+          "check": "imported = 0",
+          "detail": 0,
+          "result": "PASS"
+        },
+        {
+          "check": "evidence row count unchanged",
+          "detail": {
+            "after": 33,
+            "before": 33
+          },
+          "result": "PASS"
+        }
+      ],
+      "name": "repeat-sync",
+      "status": "PASS"
+    },
+    "05": {
+      "at": "2026-11-26T06:12:49.174610+00:00",
+      "checks": [
+        {
+          "check": "restore of story-host-pressure accepted",
+          "detail": {
+            "deadline_at": "2026-11-26T06:13:45.754945Z",
+            "ended_at": "2026-11-26T06:10:48.212352Z",
+            "id": "b85c8c49-9d36-4108-a12e-637e1dc38fec",
+            "mode": "replay",
+            "restore_result": {
+              "mode": "replay",
+              "noop": true,
+              "note": "回放不修改真实环境；真实注入恢复由 scenarios/executor.py 执行",
+              "restored_at": "2026-11-26T06:10:48.212323+00:00",
+              "success": true
+            },
+            "scenario_name": "story-host-pressure",
+            "started_at": "2026-11-26T06:10:45.754945Z",
+            "state": "restored",
+            "verification_result": null
+          },
+          "result": "PASS"
+        },
+        {
+          "check": "replay scenario story-oom accepted",
+          "detail": {
+            "deadline_at": "2026-11-26T06:13:48.223826Z",
+            "ended_at": "2026-11-26T06:10:48.418017Z",
+            "id": "9d5047ac-a31a-45d6-9b0b-f5fe630cc370",
+            "mode": "replay",
+            "restore_result": null,
+            "scenario_name": "story-oom",
+            "started_at": "2026-11-26T06:10:48.223826Z",
+            "state": "succeeded",
+            "verification_result": null
+          },
+          "result": "PASS"
+        },
+        {
+          "check": "LayerTrace acknowledge accepted",
+          "detail": {
+            "alert_count": 1,
+            "fingerprint": "82705acb84306da396c7a07e0c4a48af4b795e55ad6848adb5d13c25b87b5bbe",
+            "first_seen": "2026-11-26T06:21:05.754945Z",
+            "id": "2073db2f-3857-49ca-9831-b0a826055513",
+            "last_seen": "2026-11-26T06:21:05.754945Z",
+            "severity": "P3",
+            "silenced_until": null,
+            "state": "acknowledged"
+          },
+          "result": "PASS"
+        },
+        {
+          "check": "an upstream incident changed state",
+          "detail": {
+            "changed": {
+              "2073db2f-3857-49ca-9831-b0a826055513": "acknowledged"
+            },
+            "how": "LayerTrace public API POST /incidents/{id}:acknowledge"
+          },
+          "result": "PASS"
+        },
+        {
+          "check": "upstream stable across the sync",
+          "detail": null,
+          "result": "PASS"
+        },
+        {
+          "check": "sync ok",
+          "detail": {
+            "imported": 3,
+            "ok": true,
+            "seen": {
+              "incidents": 2,
+              "tasks": 33
+            },
+            "upstream_mode": "replay",
+            "upstream_sources": [
+              "postgres",
+              "prometheus",
+              "zsvirt"
+            ]
+          },
+          "result": "PASS"
+        },
+        {
+          "check": "imported = new or changed upstream items only",
+          "detail": {
+            "expected": 3,
+            "imported": 3,
+            "refs": [
+              "layertrace:incident:2073db2f-3857-49ca-9831-b0a826055513:rev:1:state:acknowledged",
+              "layertrace:incident:bce985e7-1301-4dc8-869d-e7cb9bfd9fa2:rev:1:state:open",
+              "layertrace:task:3ed35bab-0bb3-4d15-95bd-7900e66a6497:interrupted"
+            ]
+          },
+          "result": "PASS"
+        },
+        {
+          "check": "earlier observations kept (append-only)",
+          "detail": null,
+          "result": "PASS"
+        },
+        {
+          "check": "new state visible in GhostTrace evidence",
+          "detail": {
+            "2073db2f-3857-49ca-9831-b0a826055513": "acknowledged"
+          },
+          "result": "PASS"
+        },
+        {
+          "check": "mapping still exact after the change",
+          "detail": {
+            "failed": []
+          },
+          "result": "PASS"
+        }
+      ],
+      "name": "upstream-change",
+      "status": "PASS"
+    },
+    "06": {
+      "at": "2026-11-26T06:12:56.020361+00:00",
+      "checks": [
+        {
+          "check": "LayerTrace back on the rotated token",
+          "detail": null,
+          "result": "PASS"
+        },
+        {
+          "check": "ok=false permission_denied",
+          "detail": {
+            "error": "permission_denied",
+            "ok": false,
+            "stage": "status"
+          },
+          "result": "PASS"
+        },
+        {
+          "check": "source error_code permission_denied",
+          "detail": {
+            "base_url": "http://layertrace-rl04:8000",
+            "data_gaps": 0,
+            "error_code": "permission_denied",
+            "error_summary": "status: LayerTrace rejected the credentials",
+            "last_success_at": "2026-11-26T06:12:48.603795+00:00",
+            "probe": {
+              "at": "2026-11-26T06:12:52.575990+00:00",
+              "base_url": "http://layertrace-rl04:8000",
+              "error": "HTTP 401",
+              "latency_ms": 81,
+              "ok": false,
+              "state": "permission_denied"
+            },
+            "received_count": 36,
+            "source_state": "degraded"
+          },
+          "result": "PASS"
+        },
+        {
+          "check": "layertrace_live disconnected",
+          "detail": "disconnected",
+          "result": "PASS"
+        },
+        {
+          "check": "no rows written",
+          "detail": null,
+          "result": "PASS"
+        },
+        {
+          "check": "LayerTrace back on the configured token",
+          "detail": null,
+          "result": "PASS"
+        },
+        {
+          "check": "sync recovers",
+          "detail": {
+            "imported": 0,
+            "ok": true,
+            "seen": {
+              "incidents": 2,
+              "tasks": 33
+            },
+            "upstream_mode": "replay",
+            "upstream_sources": [
+              "postgres",
+              "prometheus",
+              "zsvirt"
+            ]
+          },
+          "result": "PASS"
+        },
+        {
+          "check": "no token in any response",
+          "detail": [],
+          "result": "PASS"
+        }
+      ],
+      "name": "wrong-token",
+      "status": "PASS"
+    },
+    "07": {
+      "at": "2026-11-26T06:12:56.810420+00:00",
+      "checks": [
+        {
+          "check": "ok=false unavailable",
+          "detail": {
+            "error": "unavailable",
+            "ok": false,
+            "stage": "status"
+          },
+          "result": "PASS"
+        },
+        {
+          "check": "layertrace_live disconnected",
+          "detail": {
+            "detail": {
+              "base_url": "http://layertrace-rl04:8000",
+              "data_gaps": 0,
+              "error_code": "unavailable",
+              "error_summary": "status: LayerTrace unreachable",
+              "last_success_at": "2026-11-26T06:12:55.567109+00:00",
+              "probe": {
+                "at": "2026-11-26T06:12:56.698310+00:00",
+                "base_url": "http://layertrace-rl04:8000",
+                "error": "ConnectError",
+                "latency_ms": 23,
+                "ok": false,
+                "state": "unavailable"
+              },
+              "received_count": 36,
+              "source_state": "degraded"
+            },
+            "name": "layertrace_live",
+            "status": "disconnected"
+          },
+          "result": "PASS"
+        },
+        {
+          "check": "no rows written",
+          "detail": null,
+          "result": "PASS"
+        }
+      ],
+      "name": "outage",
+      "status": "PASS"
+    },
+    "08": {
+      "at": "2026-11-26T06:14:59.874749+00:00",
+      "checks": [
+        {
+          "check": "staleness sweep marked the source stale",
+          "detail": {
+            "detail": {
+              "base_url": "http://layertrace-rl04:8000",
+              "data_gaps": 0,
+              "error_code": "unavailable",
+              "error_summary": "status: LayerTrace unreachable",
+              "last_success_at": "2026-11-26T06:12:55.567109+00:00",
+              "probe": {
+                "at": "2026-11-26T06:12:56.698310+00:00",
+                "base_url": "http://layertrace-rl04:8000",
+                "error": "ConnectError",
+                "latency_ms": 23,
+                "ok": false,
+                "state": "unavailable"
+              },
+              "received_count": 36,
+              "source_state": "stale"
+            },
+            "name": "layertrace_live",
+            "status": "stale"
+          },
+          "result": "PASS"
+        },
+        {
+          "check": "LayerTrace healthy again",
+          "detail": null,
+          "result": "PASS"
+        },
+        {
+          "check": "sync ok=true",
+          "detail": {
+            "imported": 0,
+            "ok": true,
+            "seen": {
+              "incidents": 2,
+              "tasks": 33
+            },
+            "upstream_mode": "replay",
+            "upstream_sources": [
+              "postgres",
+              "prometheus",
+              "zsvirt"
+            ]
+          },
+          "result": "PASS"
+        },
+        {
+          "check": "layertrace_live connected",
+          "detail": "connected",
+          "result": "PASS"
+        },
+        {
+          "check": "data gap recorded",
+          "detail": 1,
+          "result": "PASS"
+        }
+      ],
+      "name": "recovery",
+      "status": "PASS"
+    }
+  },
+  "token_leaks": []
+}

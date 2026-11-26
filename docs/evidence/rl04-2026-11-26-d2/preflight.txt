@@ -1,0 +1,18 @@
+--- idle (must be 0 / 0)
+live_experiments|0
+unfinished_jobs|0
+--- resources
+               total        used        free      shared  buff/cache   available
+Mem:            3811        1615         282         152        2368        2195
+/dev/root        38G   21G   17G  55% /
+--- state
+0
+bridge bridge
+ghosttrace_backend bridge
+host host
+none null
+/opt/layertrace-rl04 absent
+LAYERTRACE_ENABLED
+b64509116477c79ff5e904d8a7e29dabb5de9cd7aaeff0f73e4d0fe69930de29  /opt/ghosttrace/.env
+172.31.42.216:8080
+127.0.0.1:8080

@@ -2,6 +2,21 @@
 
 > Kiro IDE。部署版本 `336aff8`（功能代码 `8bd5777`）。按负责人本轮决策执行。所有只读核查都在只读事务中完成，审计 seq 不变；写入状态的只有 B 的 R12 验证，已获授权。
 
+## 更新（06:07Z – 06:16Z，负责人第二轮授权）
+
+- **A 已执行**：执行前重新核对 digest，结果一致，然后按 `sha256:b3a17d4c4b1de47954440344d73bab6d0be6153b3f8106ad29e4587695127902` 执行。结果：
+  - RH 6 个 → cancelled，RB 2 个 → resolved，补丁 `9181ed7b` → proposed；
+  - `dec2d775` 和 `f50ae267` 没有标为 resolved，由 operator 通过已有的人工转换接口改为 cancelled，理由写明：历史恢复证据不合格、实验已验证复原、修复流程不再需要；
+  - 审计 seq 2090 → 2102，最终计划为空，审计链 ok。
+  - 证据：`docs/evidence/acceptance-2026-11-26/a-reconcile-apply/`。
+- **B**：负责人接受 R12 的结果。R14 的复核链接和操作步骤见 `docs/evidence/acceptance-2026-11-26/B-R14-REVIEW-STEPS.md`，等负责人以 approver 身份提交。
+- **C**：负责人正式接受 4/4 PASS，工作包 C 完成。
+- **D2 已执行**：步骤 0–9 和 426 门禁全部 PASS，**RL-04 改为 PASS**。
+  - 验收后没有保留 LayerTrace 接入：`.env` sha256 与修改前一致（`b6450911…de29`），`layertrace_enabled=False`，没有 rl04 残留，审计链 ok（2109 行）。
+  - 证据：`docs/evidence/rl04-2026-11-26-d2/`。
+
+以下是第一轮的记录，保持原样。
+
 ## A：历史事故协调（方案 (b)：只读核查，已完成，待最终授权）
 
 证据：`docs/evidence/acceptance-2026-11-26/a-reconcile-audit/`。

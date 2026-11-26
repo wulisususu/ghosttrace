@@ -1,0 +1,710 @@
+{
+  "diagnoses": {
+    "2073db2f-3857-49ca-9831-b0a826055513": [
+      {
+        "candidates": [
+          {
+            "contradicting": [],
+            "detail": {
+              "reasons": [
+                "guest steal ≥ 10.0%"
+              ],
+              "variant": "R4b"
+            },
+            "missing": [
+              "ZSvirt 平台侧宿主机 CPU 指标（缺少直接证据，最高 medium）"
+            ],
+            "recommendations": [
+              "R4a：限制/迁移高占用邻居容器，或上调 VM CPU",
+              "R4b：联系平台侧确认宿主机超卖与迁移选项"
+            ],
+            "rule_id": "R4",
+            "score": null,
+            "support_level": "medium",
+            "supporting": [
+              "1bc6f968-8604-44df-8c7e-86609ca69080"
+            ],
+            "title": "宿主机资源压力 / guest steal（R4b）",
+            "verification": [
+              "对比症状容器与邻居容器的 CPU 序列",
+              "R4b 需平台侧宿主机指标（当前环境未验证，见数据源状态）"
+            ]
+          }
+        ],
+        "context_truncated": false,
+        "contradicting_evidence_ids": [],
+        "created_at": "2026-11-26T06:10:45.752315Z",
+        "id": "66871a04-2c6b-4a7a-9507-c21354116272",
+        "incident_id": "2073db2f-3857-49ca-9831-b0a826055513",
+        "missing_evidence": [
+          "ZSvirt 平台侧宿主机 CPU 指标（缺少直接证据，最高 medium）",
+          "[R0] 同容器非零退出码（可信 OOM 已由 R1 处理）",
+          "[R1] OOMKilled 直接证据",
+          "[R1] cgroup memory.events 的 oom_kill 增量",
+          "[R1] 可信内核 OOM 事件",
+          "[R2] 窗口内与症状容器自身执行阶段匹配的延迟样本",
+          "[R3] 同任务的工具失败事件（deadline/503/错误）"
+        ],
+        "observed_impact": {
+          "failed_task_count": 0,
+          "incident_id": "2073db2f-3857-49ca-9831-b0a826055513",
+          "symptom_resource_id": "81ce7a11-fea4-4590-9c64-7911470de084",
+          "task_ids": []
+        },
+        "potential_impact": {
+          "note": "若根因为资源层压力，同 VM 任务与兄弟容器可能受同样影响",
+          "running_task_count_on_topology": 0,
+          "running_task_ids": [],
+          "vm_ids": [
+            "81ce7a11-fea4-4590-9c64-7911470de084"
+          ]
+        },
+        "revision": 1,
+        "rule_versions": {
+          "R0": "1.0.0",
+          "R1": "1.0.0",
+          "R2": "1.0.2",
+          "R3": "1.0.0",
+          "R4": "1.0.0"
+        },
+        "supporting_evidence_ids": [
+          "1bc6f968-8604-44df-8c7e-86609ca69080"
+        ],
+        "time_confidence": "trusted"
+      }
+    ],
+    "bce985e7-1301-4dc8-869d-e7cb9bfd9fa2": [
+      {
+        "candidates": [
+          {
+            "contradicting": [
+              "c6031e1c-d02b-4d29-a0cd-daf52bde2862"
+            ],
+            "detail": {
+              "affected_task_ids": [
+                "story-oom-task-1"
+              ],
+              "container_id": "dbcae13e-2b7b-4cc3-bd6b-e4e30b2e379c",
+              "direct_evidence_events": [
+                "0df5a050-72d2-40b6-babb-4f0150565de7"
+              ],
+              "thresholds": {
+                "exit_code_oom": 137,
+                "vm_memory_available_low": 0.1,
+                "vm_memory_available_normal": 0.5
+              },
+              "vm_normal_samples": [
+                "c6031e1c-d02b-4d29-a0cd-daf52bde2862"
+              ],
+              "window": [
+                "2026-11-26T06:08:56.223826+00:00",
+                "2026-11-26T06:11:26.223826+00:00"
+              ]
+            },
+            "missing": [],
+            "recommendations": [
+              "检查容器内存限制，按工作集峰值与安全余量上调限制并滚动重启",
+              "对比同镜像其他实例的内存曲线，确认是否存在内存泄漏",
+              "若为批处理峰值负载，考虑分片或限流以降低单实例峰值"
+            ],
+            "rule_id": "R1",
+            "score": null,
+            "support_level": "high",
+            "supporting": [
+              "0df5a050-72d2-40b6-babb-4f0150565de7",
+              "7f46fdbe-79e6-411e-85d8-e809148da5cf"
+            ],
+            "title": "容器内存不足（OOM）",
+            "verification": [
+              "在目标节点执行 docker inspect <container> 确认 OOMKilled 标记",
+              "读取 cgroup memory.events，确认 oom_kill 计数在窗口内增加",
+              "复查 dmesg / 内核日志中的 oom-killer 记录与受杀进程"
+            ]
+          }
+        ],
+        "context_truncated": false,
+        "contradicting_evidence_ids": [
+          "c6031e1c-d02b-4d29-a0cd-daf52bde2862"
+        ],
+        "created_at": "2026-11-26T06:10:48.223262Z",
+        "id": "75b5bfcd-71b2-4d01-984b-cc1014eecc8f",
+        "incident_id": "bce985e7-1301-4dc8-869d-e7cb9bfd9fa2",
+        "missing_evidence": [
+          "[R0] 同容器非零退出码（可信 OOM 已由 R1 处理）",
+          "[R2] 基线不足（样本 < 30，无法判断延迟升高）",
+          "[R3] 同任务的工具失败事件（deadline/503/错误）",
+          "[R4] VM 未饱和且无高 steal（资源压力反例）",
+          "[R4] 基线不足（样本 < 30）",
+          "[R4] 延迟未同时满足 2 倍相对与 500ms 绝对升高门槛"
+        ],
+        "observed_impact": {
+          "failed_task_count": 1,
+          "incident_id": "bce985e7-1301-4dc8-869d-e7cb9bfd9fa2",
+          "symptom_resource_id": "dbcae13e-2b7b-4cc3-bd6b-e4e30b2e379c",
+          "task_ids": [
+            "story-oom-task-1"
+          ]
+        },
+        "potential_impact": {
+          "note": "若根因为资源层压力，同 VM 任务与兄弟容器可能受同样影响",
+          "running_task_count_on_topology": 0,
+          "running_task_ids": [],
+          "vm_ids": [
+            "54917c4f-c1fe-40fb-801b-56ba343594ab"
+          ]
+        },
+        "revision": 1,
+        "rule_versions": {
+          "R0": "1.0.0",
+          "R1": "1.0.0",
+          "R2": "1.0.2",
+          "R3": "1.0.0",
+          "R4": "1.0.0"
+        },
+        "supporting_evidence_ids": [
+          "0df5a050-72d2-40b6-babb-4f0150565de7",
+          "7f46fdbe-79e6-411e-85d8-e809148da5cf"
+        ],
+        "time_confidence": "trusted"
+      }
+    ]
+  },
+  "incidents": [
+    {
+      "alert_count": 1,
+      "fingerprint": "82705acb84306da396c7a07e0c4a48af4b795e55ad6848adb5d13c25b87b5bbe",
+      "first_seen": "2026-11-26T06:21:05.754945Z",
+      "id": "2073db2f-3857-49ca-9831-b0a826055513",
+      "last_seen": "2026-11-26T06:21:05.754945Z",
+      "severity": "P3",
+      "silenced_until": null,
+      "state": "acknowledged"
+    },
+    {
+      "alert_count": 1,
+      "fingerprint": "e6afe2e9779dc1162b0e9b31928a325ac4c82e68aedab7ad7d5d9dfe9398d126",
+      "first_seen": "2026-11-26T06:10:56.223826Z",
+      "id": "bce985e7-1301-4dc8-869d-e7cb9bfd9fa2",
+      "last_seen": "2026-11-26T06:10:56.223826Z",
+      "severity": "P2",
+      "silenced_until": null,
+      "state": "open"
+    }
+  ],
+  "status": {
+    "diagnosis_error_count": 0,
+    "generated_at": "2026-11-26T06:12:48.897913Z",
+    "mode": "replay",
+    "sources": [
+      {
+        "capabilities": {},
+        "data_gaps": [],
+        "dropped_count": 0,
+        "error_summary": null,
+        "instance": "layertrace-rl04",
+        "last_success_at": "2026-11-26T06:12:48.872009Z",
+        "latency_ms": 1,
+        "missing_permissions": [],
+        "queue_lag_seconds": null,
+        "state": "healthy",
+        "type": "postgres",
+        "unresolved_count": 0
+      },
+      {
+        "capabilities": {},
+        "data_gaps": [],
+        "dropped_count": 0,
+        "error_summary": null,
+        "instance": "prometheus",
+        "last_success_at": "2026-11-26T06:12:48.891348Z",
+        "latency_ms": 17,
+        "missing_permissions": [],
+        "queue_lag_seconds": null,
+        "state": "healthy",
+        "type": "prometheus",
+        "unresolved_count": 0
+      },
+      {
+        "capabilities": {},
+        "data_gaps": [],
+        "dropped_count": 0,
+        "error_summary": null,
+        "instance": "zsvirt",
+        "last_success_at": null,
+        "latency_ms": null,
+        "missing_permissions": [],
+        "queue_lag_seconds": null,
+        "state": "not_configured",
+        "type": "zsvirt",
+        "unresolved_count": 0
+      }
+    ],
+    "unresolved_count": 0
+  },
+  "tag": "after-sync-3",
+  "taken_at": "2026-11-26T06:12:48.928162+00:00",
+  "tasks": [
+    {
+      "duration_ms": 3200,
+      "ended_at": "2026-11-26T06:21:00.754945Z",
+      "error_class": null,
+      "id": "faeec26c-1915-4e67-a39a-fccae21dcc2c",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:21:00.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t-slow",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 780,
+      "ended_at": "2026-11-26T06:20:45.754945Z",
+      "error_class": null,
+      "id": "1caa163e-599f-4908-817f-82dac97bc9ea",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:20:45.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t30",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 860,
+      "ended_at": "2026-11-26T06:20:25.754945Z",
+      "error_class": null,
+      "id": "260efad5-a67d-4a06-80d3-2d0d76b260e8",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:20:25.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t29",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 840,
+      "ended_at": "2026-11-26T06:20:05.754945Z",
+      "error_class": null,
+      "id": "a1bc8ce0-d7bc-4840-a104-7679133d0b9b",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:20:05.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t28",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 820,
+      "ended_at": "2026-11-26T06:19:45.754945Z",
+      "error_class": null,
+      "id": "0674e899-f6a9-44a9-8380-2c91a4fc0f5f",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:19:45.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t27",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 800,
+      "ended_at": "2026-11-26T06:19:25.754945Z",
+      "error_class": null,
+      "id": "41c7abce-c42a-470a-92b8-b616158893b2",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:19:25.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t26",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 780,
+      "ended_at": "2026-11-26T06:19:05.754945Z",
+      "error_class": null,
+      "id": "b19584b2-4ce0-4fde-8443-b37089b81acd",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:19:05.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t25",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 860,
+      "ended_at": "2026-11-26T06:18:45.754945Z",
+      "error_class": null,
+      "id": "c3d69a5a-5a7c-4860-be8b-119c3efe0f85",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:18:45.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t24",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 840,
+      "ended_at": "2026-11-26T06:18:25.754945Z",
+      "error_class": null,
+      "id": "969346e2-791c-48df-8f5a-727ef48693fc",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:18:25.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t23",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 820,
+      "ended_at": "2026-11-26T06:18:05.754945Z",
+      "error_class": null,
+      "id": "38bebeb5-2ba9-4f00-92b3-3104384f0686",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:18:05.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t22",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 800,
+      "ended_at": "2026-11-26T06:17:45.754945Z",
+      "error_class": null,
+      "id": "dca95d9a-ff19-47ea-96ff-0a66d5633bdd",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:17:45.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t21",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 780,
+      "ended_at": "2026-11-26T06:17:25.754945Z",
+      "error_class": null,
+      "id": "10d0f647-afc9-4c8c-b896-cc85221cdc0b",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:17:25.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t20",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 860,
+      "ended_at": "2026-11-26T06:17:05.754945Z",
+      "error_class": null,
+      "id": "46baf024-96d4-4bf5-87f8-2d710f733416",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:17:05.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t19",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 840,
+      "ended_at": "2026-11-26T06:16:45.754945Z",
+      "error_class": null,
+      "id": "4866e626-82fd-4072-9f4d-863fd04c3ebc",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:16:45.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t18",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 820,
+      "ended_at": "2026-11-26T06:16:25.754945Z",
+      "error_class": null,
+      "id": "4bf46bb4-251a-437a-b087-65b5350887c1",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:16:25.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t17",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 800,
+      "ended_at": "2026-11-26T06:16:05.754945Z",
+      "error_class": null,
+      "id": "97d2dc7c-4d8b-486a-8f6f-04d6b6a6a3d6",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:16:05.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t16",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 780,
+      "ended_at": "2026-11-26T06:15:45.754945Z",
+      "error_class": null,
+      "id": "68d91a41-6f2d-4bc8-bcfa-9d19143ddb6f",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:15:45.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t15",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 860,
+      "ended_at": "2026-11-26T06:15:25.754945Z",
+      "error_class": null,
+      "id": "446b62a4-a1c8-4778-b6c8-ad7cc2d65e2e",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:15:25.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t14",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 840,
+      "ended_at": "2026-11-26T06:15:05.754945Z",
+      "error_class": null,
+      "id": "1cd2e46d-b78f-494d-9795-e61a29709be9",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:15:05.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t13",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 820,
+      "ended_at": "2026-11-26T06:14:45.754945Z",
+      "error_class": null,
+      "id": "dc4843f9-d922-47b7-8569-bbf361e86f97",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:14:45.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t12",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 800,
+      "ended_at": "2026-11-26T06:14:25.754945Z",
+      "error_class": null,
+      "id": "7e83d67a-7dab-4a73-9e63-f15868dab0dc",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:14:25.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t11",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 780,
+      "ended_at": "2026-11-26T06:14:05.754945Z",
+      "error_class": null,
+      "id": "2af40e05-e609-4aae-a7c8-f75028d7cd9c",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:14:05.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t10",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 860,
+      "ended_at": "2026-11-26T06:13:45.754945Z",
+      "error_class": null,
+      "id": "92b66de4-ce0e-439f-9ec4-7ef947295e9b",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:13:45.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t09",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 840,
+      "ended_at": "2026-11-26T06:13:25.754945Z",
+      "error_class": null,
+      "id": "7b10cf1f-a6fe-4648-8cde-fc79bd23d1c6",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:13:25.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t08",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 820,
+      "ended_at": "2026-11-26T06:13:05.754945Z",
+      "error_class": null,
+      "id": "761236a0-48b0-4956-91c6-5b1b39ea2497",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:13:05.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t07",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 800,
+      "ended_at": "2026-11-26T06:12:45.754945Z",
+      "error_class": null,
+      "id": "2a7f9f76-e39c-4a1c-9b76-1d6d36d8bb6a",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:12:45.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t06",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 780,
+      "ended_at": "2026-11-26T06:12:25.754945Z",
+      "error_class": null,
+      "id": "f33567be-7eed-4162-9a09-dfd7ff974f7a",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:12:25.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t05",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 860,
+      "ended_at": "2026-11-26T06:12:05.754945Z",
+      "error_class": null,
+      "id": "b93a0dcd-6fe3-4541-b7ee-b5f65046397a",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:12:05.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t04",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 840,
+      "ended_at": "2026-11-26T06:11:45.754945Z",
+      "error_class": null,
+      "id": "bb4c49c2-7a20-432c-8817-6072713b2738",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:11:45.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t03",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 820,
+      "ended_at": "2026-11-26T06:11:25.754945Z",
+      "error_class": null,
+      "id": "37b33717-297b-4361-a065-51fa0d031137",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:11:25.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t02",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 800,
+      "ended_at": "2026-11-26T06:11:05.754945Z",
+      "error_class": null,
+      "id": "ac04de00-a287-43ef-9c8b-0481860ece4c",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:11:05.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t01",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": null,
+      "ended_at": "2026-11-26T06:10:54.223826Z",
+      "error_class": null,
+      "id": "3ed35bab-0bb3-4d15-95bd-7900e66a6497",
+      "model_duration_ms": null,
+      "service_instance_id": "a81a9838-9ad5-406c-a2fd-93f2034e4650",
+      "started_at": "2026-11-26T06:10:48.223826Z",
+      "status": "interrupted",
+      "status_provenance": "inferred",
+      "task_id": "story-oom-task-1",
+      "tool_duration_ms": null,
+      "trace_id": null
+    },
+    {
+      "duration_ms": 780,
+      "ended_at": "2026-11-26T06:10:45.754945Z",
+      "error_class": null,
+      "id": "a82b56b5-6edc-40b7-811d-24b6b8887bad",
+      "model_duration_ms": null,
+      "service_instance_id": "f1407d4d-825a-4679-97fe-5a700960a70f",
+      "started_at": "2026-11-26T06:10:45.754945Z",
+      "status": "succeeded",
+      "status_provenance": "replayed",
+      "task_id": "story-hp-t00",
+      "tool_duration_ms": null,
+      "trace_id": null
+    }
+  ]
+}

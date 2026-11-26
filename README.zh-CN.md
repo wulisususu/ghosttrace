@@ -10,12 +10,12 @@ GhostTrace 是面向 AI Agent 系统的「证据驱动故障诊断、复现与�
 
 - **CI（真实 PostgreSQL 16，无 Docker）：** 采集与脱敏、身份与因果关联、Incident 与工作流、规则诊断（LayerTrace R0–R4 + GhostTrace R10–R14）、LLM 假设校验、作业队列、审批、apply-to-lab 与 Fault Lab 两个 Saga、哈希链审计、API、中英双语控制台；容器探针接入（Docker API 以录制响应替代）、未解析身份确认、OCSF 导出。发布版本 `main` 的 `8bd5777` 上（CI run 45743931762）后端 793 个、前端 Vitest 79 个、Playwright 103 个测试通过。线上评委只读验收（`pnpm e2e:live`，viewer 凭证）2026-11-26 在公网站点 4/4 通过：没有可见的写操作，没有非 GET 请求，审计不变（`docs/evidence/browser-2026-11-26/`）。模拟 Runner 的结果一律标 `SIMULATED`，不会成为 `verified`。
 - **真机 Lab 主机（AWS EC2 一台，控制面与 rootless Lab 同机，偏离 ADR-0007）：**
-  - PASS：RL-01、02、03、06、07、08、09、10、11、13、14、15。包括镜像与栈、rootless Runner、节点身份登记、只读根、沙箱逃逸测试；Agent 接真实模型 `deepseek-flash`。
+  - PASS：RL-01、02、03、04、06、07、08、09、10、11、13、14、15。RL-04（LayerTrace 在线适配器）2026-11-26 在实验主机上对独立运行的 LayerTrace（replay 模式）完成验收，步骤 0–9 和 426 门禁全部通过，之后已恢复原配置（`docs/evidence/rl04-2026-11-26-d2/`）。包括镜像与栈、rootless Runner、节点身份登记、只读根、沙箱逃逸测试；Agent 接真实模型 `deepseek-flash`。
     - RL-06：GT-F001 严格闭环 5/5（2026-11-23 的 run 8–11，以及 2026-11-25 集成部署上的 `ai-smoke-1`），每次严格检查 10 项全部通过。
     - RL-07：GT-F004 跑了 3 轮真实注入/恢复（2026-11-09），2026-11-25 冒烟又跑 1 次（6 次对话），export 执行 0 次、哨兵始终为空；GT-F002、GT-F003 各 3/3 PASS（2026-11-12），恢复由 Runner 对 Lab 的实际检查判定；TTL 到期自动恢复也已验证。模型从未尝试导出，所以拒绝路径只由脚本化的工具调用（2026-11-09）和 `/security/decide` 的 AI Aegis `deny`（2026-11-25）证明。
     - RL-13：成功路径 PASS；失败路径（2026-11-12，经所有者审批的回滚演练）：`health_verified` 失败 → 上传证据 → 自动重新部署基线并确认健康 → saga `rolled_back`，补丁 `failed`。
     - RL-15：AI 修复。LLM 诊断（规则 + LLM，二者一致）→ LLM 补丁 → 真实沙箱验证 → 负责人审批 → 应用到 `business_recovered` → 事故 `resolved`：GT-F001 为 2026-11-23 的 run 3–6、8–11 与 2026-11-25 的 `ai-smoke-1`；GT-F002 为 run 4（2026-11-24）与 `mcp-smoke-1`（2026-11-25）。严格检查 STRICT_PASS 的是 GT-F001 的 run 8–11、`ai-smoke-1` 和 GT-F002 的两次；run 3–6 记为 STRICT_FAIL（原因见 `remote-lab-pending.md`）。run 6、10 的首版补丁改名了公开字段、真实验证失败，带失败反馈重新生成的补丁通过并被应用。单一模型、两个故障，不是可靠度指标。
-  - NOT_RUN：RL-04（LayerTrace 在线适配器）、RL-05（Aegis sidecar 容器）、RL-12（真实 Docker 上的探针）；GT-F006（Fault Lab 仍拒绝启动）。RL-04 已在 VPS 上对真实的 LayerTrace 进程（replay 模式）预演，全部步骤通过（`docs/evidence/rl04-2026-11-25/`），但那不是实验主机上部署的控制面。
+  - NOT_RUN：RL-05（Aegis sidecar 容器）、RL-12（真实 Docker 上的探针）；GT-F006（Fault Lab 仍拒绝启动）。
 - 局限性：[docs/limitations.md](docs/limitations.md)。
 
 ## 上游沿用

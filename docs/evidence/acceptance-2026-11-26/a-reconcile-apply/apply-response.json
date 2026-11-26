@@ -1,0 +1,52 @@
+{
+ "plan_digest": "sha256:b3a17d4c4b1de47954440344d73bab6d0be6153b3f8106ad29e4587695127902",
+ "requested_by": "admin",
+ "incidents": [
+  {
+   "incident_id": "5534448e-73ea-4e7d-90c6-a7bbb4ba0be4",
+   "class": "RH",
+   "to": "cancelled"
+  },
+  {
+   "incident_id": "55f78d69-b120-45a5-bbb1-27dcc75a34a7",
+   "class": "RB",
+   "to": "resolved"
+  },
+  {
+   "incident_id": "84e566cd-56d7-41b0-83b6-e11d6e80c2cb",
+   "class": "RH",
+   "to": "cancelled"
+  },
+  {
+   "incident_id": "b2eb821a-22e0-4f91-95d1-1afbaa6b0a8d",
+   "class": "RH",
+   "to": "cancelled"
+  },
+  {
+   "incident_id": "cba93b58-5c5a-4342-8c03-8707581c8718",
+   "class": "RB",
+   "to": "resolved"
+  },
+  {
+   "incident_id": "e7b0272b-ec16-4457-ba91-ac137a2160c2",
+   "class": "RH",
+   "to": "cancelled"
+  },
+  {
+   "incident_id": "efb8e465-cfeb-4f2b-a635-900448f32d6f",
+   "class": "RH",
+   "to": "cancelled"
+  },
+  {
+   "incident_id": "f1007871-e0d7-434e-be76-d4bb9aad7cce",
+   "class": "RH",
+   "to": "cancelled"
+  }
+ ],
+ "patches": [
+  {
+   "patch_id": "9181ed7b-ab93-4ea6-85de-fa733eafc2f0",
+   "to": "proposed"
+  }
+ ]
+}

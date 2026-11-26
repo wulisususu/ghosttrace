@@ -16,7 +16,7 @@
 > checked part (what ran) and an unchecked part (what did not).
 >
 > **Last synchronised with `remote-lab-pending.md`:** 2026-11-26, `main` = `8bd5777`
-> (PASS RL-01, 02, 03, 06, 07, 08, 09, 10, 11, 13, 14, 15; NOT_RUN RL-04, 05, 12; no RL change on 2026-11-26,
+> (PASS RL-01, 02, 03, 04, 06, 07, 08, 09, 10, 11, 13, 14, 15; NOT_RUN RL-05, 12; RL-04 PASS on 2026-11-26 (D2),
 > the release version `336aff8` (code `8bd5777`) is deployed since 2026-11-26, `docs/evidence/deploy-2026-11-26/`).
 
 ## M0 — Engineering base and upstream vendoring
@@ -66,7 +66,7 @@
   - [x] 4.3 LayerTrace live adapter validated with LayerTrace's response models; `POST /integrations/layertrace/sync`
   - [x] 4.4 Lease job queue (`SKIP LOCKED`), worker, `POST /incidents/{id}/diagnoses` (202), lab repository and GT-F001 fault patch; GT-F001 diagnosis points at the exact faulty line
     - _Requirements: 14.5_
-- [ ] 4.5 Connect the adapter to a running LayerTrace control plane — NOT_RUN on the lab host (RL-04); VPS rehearsal against a real LayerTrace process PASS 2026-11-25 (`docs/evidence/rl04-2026-11-25/`, spec `layertrace-live-acceptance`)
+- [x] 4.5 Connect the adapter to a running LayerTrace control plane — PASS on the lab host 2026-11-26 (RL-04, D2, `docs/evidence/rl04-2026-11-26-d2/`); VPS rehearsal 2026-11-25 (`docs/evidence/rl04-2026-11-25/`, spec `layertrace-live-acceptance`)
 
 ## M4 — AI Aegis security integration
 
@@ -261,4 +261,4 @@
   - [ ] 27.2 Ledger additions, ADR-0011 / 0012 / 0013 / 0016, the single-VM deviation from ADR-0007 — still open
   - _Requirements: 17.2_
 - [x] 34. Re-run RL-15 end to end: LLM diagnosis → LLM patch → real verification → human approval → apply `business_recovered` — PASS 2026-11-25 (task 7.4): GT-F001 strict runs 8–11 and `ai-smoke-1`, GT-F002 run 4 and `mcp-smoke-1` STRICT_PASS; evidence `docs/evidence/lab-2026-11-23/`, `lab-2026-11-24/`, `lab-2026-11-25/`
-- [ ] 35. Remaining lab-host items: LayerTrace live adapter (RL-04), AI Aegis sidecar container (RL-05), container probe on a real daemon (RL-12)
+- [ ] 35. Remaining lab-host items: AI Aegis sidecar container (RL-05), container probe on a real daemon (RL-12); LayerTrace live adapter (RL-04) PASS 2026-11-26

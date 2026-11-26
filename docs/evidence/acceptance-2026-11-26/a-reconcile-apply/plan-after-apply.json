@@ -1,0 +1,377 @@
+{
+ "generated_at": "2026-11-26T06:07:43.433965+00:00",
+ "plan_digest": "sha256:b4f975c9ee25a7a5dad3db4752909ddbd966e8aa42cab0e595fb6551eafe6d1d",
+ "incidents": [
+  {
+   "incident_id": "dec2d775-25d7-4b27-a1a1-266952481204",
+   "row_version": 6,
+   "workflow_status": "patch_proposed",
+   "category": "dependency.connection_refused",
+   "klass": "skip",
+   "action": null,
+   "reason": "needs review: alert recovery evidence is business, other",
+   "attribution": null,
+   "alerts": [
+    {
+     "alert_id": "1aa92f6f-5073-47a0-99a8-6a02b68c689d",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "923c7ff7-2fd4-4dbb-99ce-549354a5dd7b",
+     "rule_id": "R11",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "30cbc259-694e-4ff3-9534-fcfcdf7196ad",
+     "rule_id": "R11",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "e26db3f7-3232-4ca1-b18b-ce00d2fdc704",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "ccb85be0-0a18-4bb7-b2ca-cee49aff5805",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "other",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "17514d42-fbcb-4785-8242-af97b4f488e9",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "d76e3771-317e-4181-83fc-27320aaed26d",
+     "rule_id": "R11",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "b5facc1f-23b9-4e8b-b427-b4ce71391f54",
+     "rule_id": "R11",
+     "state": "resolved",
+     "evidence": "other",
+     "failed_operation": "tool:get_order",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "edd25396-1d45-4a2d-a3fc-3429e20c6a82",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "other",
+     "failed_operation": "tool:get_order",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    }
+   ],
+   "patches": [
+    {
+     "patch_id": "266ffa8b-6eba-4467-89b1-4fa178fa8141",
+     "version": 1,
+     "status": "proposed",
+     "source_commit": "ded030a9efb2c97e539e53f6f5cc7324f49f228b",
+     "verification": {
+      "id": "a4082bef-5fc5-4f20-8c23-1bc5e37a0c48",
+      "result": "FAILED",
+      "execution_mode": "real",
+      "verified": false
+     },
+     "approvals": [],
+     "lab_applies": []
+    },
+    {
+     "patch_id": "2f9a45e7-b40a-477e-ae23-ee90ae117348",
+     "version": 2,
+     "status": "failed",
+     "source_commit": "ded030a9efb2c97e539e53f6f5cc7324f49f228b",
+     "verification": null,
+     "approvals": [],
+     "lab_applies": []
+    },
+    {
+     "patch_id": "11f25827-0811-49b5-9a3d-16357ec531c2",
+     "version": 3,
+     "status": "failed",
+     "source_commit": "ded030a9efb2c97e539e53f6f5cc7324f49f228b",
+     "verification": null,
+     "approvals": [],
+     "lab_applies": []
+    }
+   ],
+   "experiments": [
+    {
+     "experiment_id": "4d2184bd-3f78-434c-a2f1-f3c5629e991d",
+     "scenario_id": "GT-F002",
+     "status": "restored",
+     "faulty_commit": "ded030a9efb2c97e539e53f6f5cc7324f49f228b",
+     "restore_reason": "manual restore",
+     "restore_requested_by": "operator",
+     "ended_at": "2026-11-22T17:32:56.424004+00:00",
+     "restore_verified": true,
+     "attested": true
+    }
+   ]
+  },
+  {
+   "incident_id": "f50ae267-fbeb-4daf-927c-8740d0df5161",
+   "row_version": 7,
+   "workflow_status": "awaiting_approval",
+   "category": "dependency.connection_refused",
+   "klass": "skip",
+   "action": null,
+   "reason": "needs review: alert recovery evidence is business, other",
+   "attribution": null,
+   "alerts": [
+    {
+     "alert_id": "2df122ef-cc5e-4462-985f-996c02d0dcb4",
+     "rule_id": "R11",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "f20e206b-88e7-40f5-950c-bdbe43e0659e",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "bbd2fa32-a8e3-437b-88bd-9b12df7ea0b8",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "other",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "09bf6277-5977-4e80-88ad-9772d3fd5fb0",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "3dcfc055-6461-4db1-a39a-b231a10c1b3a",
+     "rule_id": "R11",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "922ba91c-ffd9-4427-bb65-718456f07662",
+     "rule_id": "R11",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "dfd4dcb4-51d4-4c9f-8470-df816590472b",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "2aba1854-bdd0-4af0-9cfe-b7c7e3bfe0d3",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "other",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    }
+   ],
+   "patches": [
+    {
+     "patch_id": "5425b303-bb70-4f48-91c1-1a95cfa64c72",
+     "version": 1,
+     "status": "proposed",
+     "source_commit": "bbe54427d0c0c7acf648371d898daaef9bf3a5ae",
+     "verification": {
+      "id": "7e52f75a-fcfc-4660-af73-799b4af51fc1",
+      "result": "PASSED",
+      "execution_mode": "real",
+      "verified": true
+     },
+     "approvals": [],
+     "lab_applies": []
+    }
+   ],
+   "experiments": [
+    {
+     "experiment_id": "97fbdfed-111f-4f49-b65d-d3d9b52871aa",
+     "scenario_id": "GT-F002",
+     "status": "restored",
+     "faulty_commit": "bbe54427d0c0c7acf648371d898daaef9bf3a5ae",
+     "restore_reason": "manual restore",
+     "restore_requested_by": "operator",
+     "ended_at": "2026-11-22T17:37:52.492197+00:00",
+     "restore_verified": true,
+     "attested": true
+    }
+   ]
+  }
+ ],
+ "patches": [],
+ "counts": {
+  "resolved": 0,
+  "cancelled": 0,
+  "skipped": 2,
+  "patches_to_proposed": 0
+ }
+}

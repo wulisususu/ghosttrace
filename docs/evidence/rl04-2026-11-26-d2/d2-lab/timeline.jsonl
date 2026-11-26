@@ -1,0 +1,32 @@
+{"at": "2026-11-26T06:10:28.480325+00:00", "step": "00", "event": "not-configured: PASS"}
+{"at": "2026-11-26T06:10:46.104346+00:00", "step": "01", "event": "seed: PASS"}
+{"at": "2026-11-26T06:10:47.376756+00:00", "step": "02", "event": "first-sync: PASS"}
+{"at": "2026-11-26T06:10:47.555310+00:00", "step": "03", "event": "ghosttrace evidence rows", "count": 33}
+{"at": "2026-11-26T06:10:47.560400+00:00", "step": "03", "event": "mapping: PASS"}
+{"at": "2026-11-26T06:10:47.678700+00:00", "step": "04", "event": "ghosttrace evidence rows", "count": 33}
+{"at": "2026-11-26T06:10:48.107066+00:00", "step": "04", "event": "ghosttrace evidence rows", "count": 33}
+{"at": "2026-11-26T06:10:48.108475+00:00", "step": "04", "event": "repeat-sync: PASS"}
+{"at": "2026-11-26T06:10:48.208063+00:00", "step": "05", "event": "ghosttrace evidence rows", "count": 33}
+{"at": "2026-11-26T06:10:48.421481+00:00", "step": "05", "event": "waiting for an upstream incident state change", "seconds": 120}
+{"at": "2026-11-26T06:12:48.540326+00:00", "step": "05", "event": "upstream state changes", "changed": {"2073db2f-3857-49ca-9831-b0a826055513": "acknowledged"}, "how": "LayerTrace public API POST /incidents/{id}:acknowledge"}
+{"at": "2026-11-26T06:12:49.019411+00:00", "step": "05", "event": "ghosttrace evidence rows", "count": 36}
+{"at": "2026-11-26T06:12:49.172277+00:00", "step": "05", "event": "ghosttrace evidence rows", "count": 36}
+{"at": "2026-11-26T06:12:49.177732+00:00", "step": "05", "event": "upstream-change: PASS"}
+{"at": "2026-11-26T06:12:49.265830+00:00", "step": "06", "event": "ghosttrace evidence rows", "count": 36}
+{"at": "2026-11-26T06:12:49.266054+00:00", "step": "06", "event": "hook lt-start-alt", "argv": ["bash", "/opt/ghosttrace/scripts/layertrace_live/run_lab.sh", "lt-start-alt"]}
+{"at": "2026-11-26T06:12:52.489264+00:00", "step": "06", "event": "hook lt-start-alt exited", "code": 0, "stdout": "2026-11-26T06:12:52Z control plane started (rotated token)\n", "stderr": " Container layertrace-rl04-control-plane-1 Recreate \n Container layertrace-rl04-control-plane-1 Recreated \n Container layertrace-rl04-control-plane-1 Starting \n Container layertrace-rl04-control-plane-1 Started \ncurl: (7) Failed to connect to 172.30.250.10 port 8000 after 0 ms: Could not connect to server\n"}
+{"at": "2026-11-26T06:12:52.684662+00:00", "step": "06", "event": "ghosttrace evidence rows", "count": 36}
+{"at": "2026-11-26T06:12:52.684920+00:00", "step": "06", "event": "hook lt-start", "argv": ["bash", "/opt/ghosttrace/scripts/layertrace_live/run_lab.sh", "lt-start"]}
+{"at": "2026-11-26T06:12:55.561985+00:00", "step": "06", "event": "hook lt-start exited", "code": 0, "stdout": "2026-11-26T06:12:55Z control plane started (configured token)\n", "stderr": " Container layertrace-rl04-control-plane-1 Recreate \n Container layertrace-rl04-control-plane-1 Recreated \n Container layertrace-rl04-control-plane-1 Starting \n Container layertrace-rl04-control-plane-1 Started \ncurl: (7) Failed to connect to 172.30.250.10 port 8000 after 0 ms: Could not connect to server\n"}
+{"at": "2026-11-26T06:12:56.021314+00:00", "step": "06", "event": "wrong-token: PASS"}
+{"at": "2026-11-26T06:12:56.112371+00:00", "step": "07", "event": "ghosttrace evidence rows", "count": 36}
+{"at": "2026-11-26T06:12:56.112583+00:00", "step": "07", "event": "hook lt-stop", "argv": ["bash", "/opt/ghosttrace/scripts/layertrace_live/run_lab.sh", "lt-stop"]}
+{"at": "2026-11-26T06:12:56.671515+00:00", "step": "07", "event": "hook lt-stop exited", "code": 0, "stdout": "2026-11-26T06:12:56Z control plane stopped\n", "stderr": " Container layertrace-rl04-control-plane-1 Stopping \n Container layertrace-rl04-control-plane-1 Stopped \n"}
+{"at": "2026-11-26T06:12:56.671687+00:00", "step": "07", "event": "outage begins"}
+{"at": "2026-11-26T06:12:56.810240+00:00", "step": "07", "event": "ghosttrace evidence rows", "count": 36}
+{"at": "2026-11-26T06:12:56.811226+00:00", "step": "07", "event": "outage: PASS"}
+{"at": "2026-11-26T06:14:56.908934+00:00", "step": "08", "event": "status before recovery", "status": "stale"}
+{"at": "2026-11-26T06:14:56.909184+00:00", "step": "08", "event": "hook lt-start", "argv": ["bash", "/opt/ghosttrace/scripts/layertrace_live/run_lab.sh", "lt-start"]}
+{"at": "2026-11-26T06:14:59.390323+00:00", "step": "08", "event": "hook lt-start exited", "code": 0, "stdout": "2026-11-26T06:14:59Z control plane started (configured token)\n", "stderr": " Container layertrace-rl04-control-plane-1 Recreate \n Container layertrace-rl04-control-plane-1 Recreated \n Container layertrace-rl04-control-plane-1 Starting \n Container layertrace-rl04-control-plane-1 Started \ncurl: (7) Failed to connect to 172.30.250.10 port 8000 after 0 ms: Could not connect to server\n"}
+{"at": "2026-11-26T06:14:59.392485+00:00", "step": "08", "event": "outage ends"}
+{"at": "2026-11-26T06:14:59.876379+00:00", "step": "08", "event": "recovery: PASS"}

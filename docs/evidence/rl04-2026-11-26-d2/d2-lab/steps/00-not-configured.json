@@ -1,0 +1,81 @@
+{
+  "calls": [
+    {
+      "at": "2026-11-26T06:10:27.834586+00:00",
+      "elapsed_ms": 645,
+      "method": "GET",
+      "request_json": null,
+      "response": [
+        {
+          "detail": {
+            "commit": "2c500731c4011d1a0d510856ae82956e54cec531",
+            "mode": "vendored-in-process",
+            "note": "LayerTrace diagnosis/correlation code executes inside GhostTrace; this is not a connection to a running LayerTrace deployment"
+          },
+          "name": "layertrace_engine",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "note": "optional read-only adapter for a running LayerTrace"
+          },
+          "name": "layertrace_live",
+          "status": "not_configured"
+        },
+        {
+          "detail": {
+            "last_decision_at": "2026-11-25T07:42:26.249531+00:00",
+            "mode": "in_process",
+            "provider": "aegis_in_process",
+            "registry_tools": 4,
+            "status": "available",
+            "version": "ai-aegis==1.0.3"
+          },
+          "name": "ai_aegis",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "last_success_at": "2026-11-25T07:31:16.631386+00:00",
+            "profiles": [
+              "default"
+            ]
+          },
+          "name": "llm",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "note": null,
+            "online": [
+              {
+                "executor": "docker",
+                "name": "lab-runner-1"
+              }
+            ]
+          },
+          "name": "lab_runner",
+          "status": "connected"
+        }
+      ],
+      "status": 200,
+      "url": "http://127.0.0.1:8080/api/v1/integrations"
+    }
+  ],
+  "checks": [
+    {
+      "check": "layertrace_live is not_configured",
+      "detail": {
+        "detail": {
+          "note": "optional read-only adapter for a running LayerTrace"
+        },
+        "name": "layertrace_live",
+        "status": "not_configured"
+      },
+      "result": "PASS"
+    }
+  ],
+  "name": "not-configured",
+  "status": "PASS",
+  "step": "00"
+}

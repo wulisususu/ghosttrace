@@ -15,8 +15,8 @@ sandbox, and applies it to the lab only after a human approves.
 > rootless lab share it, a deviation from ADR-0007). GT-F001 has 5 strict
 > closed loops in which an LLM diagnosis and an LLM patch went through real
 > sandbox verification, owner approval and a staged `business_recovered`;
-> GT-F002 has 2. One model, two faults. RL-04, RL-05 and RL-12 are still
-> NOT_RUN. Per-item results: [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md).
+> GT-F002 has 2. One model, two faults. RL-05 and RL-12 are still
+> NOT_RUN; RL-04 (live LayerTrace adapter) passed on the lab host on 2026-11-26. Per-item results: [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md).
 
 ## Built on
 
@@ -91,7 +91,8 @@ Fault scenarios in the lab target (`examples/customer-support-agent/faults/`):
 | GT-F002 (MCP config fault) and GT-F003 (HTTP 503 fault file) on the lab host, with verified restores | **PASS** 3/3 each, plus one TTL-expiry restore; restores are verified by runner checks of the live lab (RL-07). GT-F002 also has a full repair loop (LLM config patch, owner approval, apply `business_recovered`): run 4 on 2026-11-24 and `mcp-smoke-1` on 2026-11-25, both STRICT_PASS | same, `docs/evidence/lab-2026-11-12/`, `docs/evidence/lab-2026-11-24/`, `docs/evidence/lab-2026-11-25/` |
 | Agent with a real model (`deepseek-flash`); GT-F004 against it | **PASS** RL-03; GT-F004: export executed 0 times, sentinel empty in 3 real cycles (2026-11-09) and in the 2026-11-25 smoke (6 chats). The model never tried the export, so the deny path was shown with a scripted tool call (2026-11-09) and an AI Aegis `deny` on `/security/decide` (2026-11-25) (RL-07) | same |
 | AI repair with a real model (LLM diagnosis + LLM patch) | **PASS** (RL-15, 2026-11-25): LLM diagnosis (rules + LLM, agreeing) → LLM patch → real sandbox verification → owner approval → apply `business_recovered` → incident `resolved`, on GT-F001 (runs 3–6 and 8–11 on 2026-11-23, `ai-smoke-1` on 2026-11-25) and GT-F002 (run 4, `mcp-smoke-1`). Twice the first patch renamed a public field and failed real verification; the regenerated patch, fed that failure, verified and was applied. One model, two faults; not a reliability figure | same, [docs/limitations.md](docs/limitations.md), `docs/evidence/lab-2026-11-23/`, `docs/evidence/lab-2026-11-24/`, `docs/evidence/lab-2026-11-25/` |
-| LayerTrace live adapter, AI Aegis sidecar container, container probe on a real daemon | **NOT_RUN** (RL-04, 05, 12). RL-04 was rehearsed on a VPS against a real LayerTrace process in replay mode (all steps passed, `docs/evidence/rl04-2026-11-25/`); that is not the lab host's deployed control plane | same |
+| LayerTrace live adapter against a running LayerTrace control plane | **PASS** (RL-04, 2026-11-26): an independent LayerTrace `2c50073` in replay mode on the lab host, against the deployed control plane. Sync, field-by-field mapping, repeat sync, upstream change, wrong token, outage, staleness and recovery, and the 426 plaintext gate all passed. Configuration restored afterwards; the imported rows are labelled `replayed` | same, `docs/evidence/rl04-2026-11-26-d2/` |
+| AI Aegis sidecar container, container probe on a real daemon | **NOT_RUN** (RL-05, 12) | same |
 
 Known limitations: [docs/limitations.md](docs/limitations.md).
 

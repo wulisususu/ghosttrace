@@ -1,0 +1,14 @@
+2026-11-26T06:09:32Z prepared /opt/layertrace-rl04
+sha256:bbd237139e607a40e904a4194ab9db50ba9b2166e862443a632edf577c4a42f1
+2026-11-26T06:10:09Z layertrace-rl04 up
+2026-11-26T06:10:09Z .env backed up sha256=b64509116477c79ff5e904d8a7e29dabb5de9cd7aaeff0f73e4d0fe69930de29
+2026-11-26T06:10:09Z gt-env tokens applied
+2026-11-26T06:10:27Z api/worker recreated; 8080 listeners=2
+2026-11-26T06:10:28Z gt-env full applied
+2026-11-26T06:10:45Z api/worker recreated; 8080 listeners=2
+2026-11-26T06:10:45Z api linked to layertrace-rl04_rl04
+2026-11-26T06:12:52Z control plane started (rotated token)
+2026-11-26T06:12:55Z control plane started (configured token)
+2026-11-26T06:12:56Z control plane stopped
+2026-11-26T06:14:59Z control plane started (configured token)
+2026-11-26T06:15:03Z 426 check: request from 172.30.250.14 with allow-list 172.30.250.1/32 -> HTTP 426

@@ -1,0 +1,12 @@
+{
+ "generated_at": "2026-11-26T06:07:43.566021+00:00",
+ "plan_digest": "sha256:b4f975c9ee25a7a5dad3db4752909ddbd966e8aa42cab0e595fb6551eafe6d1d",
+ "incidents": [],
+ "patches": [],
+ "counts": {
+  "resolved": 0,
+  "cancelled": 0,
+  "skipped": 0,
+  "patches_to_proposed": 0
+ }
+}

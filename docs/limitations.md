@@ -54,23 +54,25 @@ this section summarises the gaps (state of 2026-11-25; integration items 2026-11
   response models, and rehearsed once (2026-11-25, VPS) against a real
   LayerTrace `2c50073` process in replay mode: sync, field mapping, repeat
   sync, upstream change, wrong token, outage, staleness and recovery all
-  passed (`docs/evidence/rl04-2026-11-25/`). It has not been run on the lab
-  host's deployed control plane, so RL-04 stays NOT_RUN. Data imported from a
-  replay-mode LayerTrace is labelled `replayed`, never as live observations.
-- **Deployed, acceptance pending** (state of 2026-11-26). The release
-  version (`main` = `336aff8`, feature code `8bd5777`) runs on the lab host
-  with migration `0005` applied. The infrastructure checks passed. These have
-  not run on the lab host yet:
-  - the workflow reconciliation of the stuck incidents: the dry-run report
-    exists, the apply waits for the owner. Two incidents (`dec2d775`,
-    `f50ae267`) cannot be reconciled from their records, because 5 of their 17
-    alerts were closed by another tool's or another service's success before
-    the ADR-0017 fix;
-  - the security review that sets `contained`: the review list is ready, and
-    the owner reviews as approver.
-  Done on the lab host on 2026-11-26: the R12 recovery (one real
-  `GET /health` closed the alert and the gate resolved the incident) and the
-  live judge read-only console run (4/4). The CI Playwright suite uses
+  passed (`docs/evidence/rl04-2026-11-25/`). On 2026-11-26 the same
+  acceptance passed on the lab host against the deployed control plane (RL-04
+  PASS, `docs/evidence/rl04-2026-11-26-d2/`). The upstream was an independent
+  LayerTrace in replay mode with its own replay fixtures, not a LayerTrace
+  watching production systems. The integration was removed afterwards
+  (`LAYERTRACE_ENABLED=false`). Data imported from a replay-mode LayerTrace is
+  labelled `replayed`, never as live observations.
+- **Deployed** (state of 2026-11-26). The release version (`main` =
+  `336aff8`, feature code `8bd5777`) runs on the lab host with migration
+  `0005` applied. Done there on 2026-11-26:
+  - the R12 recovery: one real `GET /health` closed the alert, and the gate
+    resolved the incident;
+  - the live judge read-only console run (4/4);
+  - the reconciliation plan: 6 cancelled, 2 resolved, 1 patch back to
+    proposed. Two more incidents (`dec2d775`, `f50ae267`) were cancelled by
+    hand, not resolved, because 5 of their 17 alerts had been closed by another
+    tool's or another service's success before the ADR-0017 fix;
+  - RL-04.
+  The security review that sets `contained` waits for the owner (approver). The CI Playwright suite uses
   recorded, redacted evidence, not the lab host.
 - **Commit before response** (P0 spec `transaction-commit-before-response`).
   39 write routes commit before the response is sent: the 25 critical ones,

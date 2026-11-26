@@ -591,9 +591,12 @@ Evidence-based log. Test counts come from actual runs in this environment
 | 11-26 | 第二次集成 `integration/2026-11-26`：A→B→C→D `--no-ff`，A/B 冲突两边保留；集成 CI 45734750948（pytest 784、Vitest 79、Playwright 103） | `docs/plan/integration-report-2026-11-26.zh-CN.md` |
 | 11-26 | P0 commit-before-response 第一轮：25 个关键写接口，先复现后修复（`df349bf`），集成 CI 45738680851（pytest 790）；`main` 快进到 `3eb5e73`（CI 45741183169） | `.kiro/specs/transaction-commit-before-response/`、`docs/evidence/p0-commit-2026-11-26/` |
 | 11-26 | P0 第二轮：剩余 23 个写接口分类，修复 14 个有实际客户端依赖的路由（`8bd5777`），pytest 793；ADR-0018 接受复用比例；`main` 快进到 `8bd5777` | 同上；`docs/adr/0018-reuse-ratio-accepted.md` |
+| 11-26 | 正式部署 `336aff8`（03:44Z，0005 迁移，检查全部 PASS）；A 的 dry-run | `docs/evidence/deploy-2026-11-26/` |
+| 11-26 | 部署后验收：B 的 R12 真实恢复 PASS；C 线上评委只读验收 4/4，负责人接受；A 协调执行（RH 6 → cancelled，RB 2 → resolved，人工取消 2，补丁回到 proposed 1；审计链 ok）；D2 步骤 0–9 和 426 门禁 PASS，**RL-04 改为 PASS**，之后恢复原配置 | `docs/plan/acceptance-report-2026-11-26.zh-CN.md`、`docs/evidence/acceptance-2026-11-26/`、`docs/evidence/rl04-2026-11-26-d2/` |
 
-### 尚未完成（截至 2026-11-26）
+### 尚未完成（截至 2026-11-26 06:20Z）
 
-- **部署前准备**：实验主机上的备份、恢复演练和 0005 演练，见部署前检查报告。正式迁移和部署等负责人确认。
-- **部署后验收**：A 的 dry-run、B 的 R12 真实恢复验证和 R14 安全复核、C 的线上只读验收、D2、GT-F001/F002/F004 冒烟，都按负责人要求逐项授权。
-- RL-04、RL-05、RL-12 仍为 NOT_RUN。
+- **B 的 R14 安全复核**：等负责人以 approver 身份在控制台提交（`docs/evidence/acceptance-2026-11-26/B-R14-REVIEW-STEPS.md`）。
+- **GT-F001、GT-F002、GT-F004 真实冒烟**：在 R14 之后进行。代理准备到 `awaiting_approval`，审批和应用由负责人操作。
+- 之后：最终 CI、审计链、实验恢复状态和公网服务的确认，文档同步，代码冻结。
+- RL-05、RL-12 仍为 NOT_RUN。

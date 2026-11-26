@@ -1,0 +1,136 @@
+{
+  "calls": [
+    {
+      "at": "2026-11-26T06:12:56.671726+00:00",
+      "elapsed_ms": 33,
+      "method": "POST",
+      "request_json": null,
+      "response": {
+        "error": "unavailable",
+        "ok": false,
+        "stage": "status"
+      },
+      "status": 200,
+      "url": "http://127.0.0.1:8080/api/v1/integrations/layertrace/sync"
+    },
+    {
+      "at": "2026-11-26T06:12:56.705003+00:00",
+      "elapsed_ms": 14,
+      "method": "GET",
+      "request_json": null,
+      "response": [
+        {
+          "detail": {
+            "commit": "2c500731c4011d1a0d510856ae82956e54cec531",
+            "mode": "vendored-in-process",
+            "note": "LayerTrace diagnosis/correlation code executes inside GhostTrace; this is not a connection to a running LayerTrace deployment"
+          },
+          "name": "layertrace_engine",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "base_url": "http://layertrace-rl04:8000",
+            "data_gaps": 0,
+            "error_code": "unavailable",
+            "error_summary": "status: LayerTrace unreachable",
+            "last_success_at": "2026-11-26T06:12:55.567109+00:00",
+            "probe": {
+              "at": "2026-11-26T06:12:56.698310+00:00",
+              "base_url": "http://layertrace-rl04:8000",
+              "error": "ConnectError",
+              "latency_ms": 23,
+              "ok": false,
+              "state": "unavailable"
+            },
+            "received_count": 36,
+            "source_state": "degraded"
+          },
+          "name": "layertrace_live",
+          "status": "disconnected"
+        },
+        {
+          "detail": {
+            "last_decision_at": "2026-11-25T07:42:26.249531+00:00",
+            "mode": "in_process",
+            "provider": "aegis_in_process",
+            "registry_tools": 4,
+            "status": "available",
+            "version": "ai-aegis==1.0.3"
+          },
+          "name": "ai_aegis",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "last_success_at": "2026-11-25T07:31:16.631386+00:00",
+            "profiles": [
+              "default"
+            ]
+          },
+          "name": "llm",
+          "status": "connected"
+        },
+        {
+          "detail": {
+            "note": null,
+            "online": [
+              {
+                "executor": "docker",
+                "name": "lab-runner-1"
+              }
+            ]
+          },
+          "name": "lab_runner",
+          "status": "connected"
+        }
+      ],
+      "status": 200,
+      "url": "http://127.0.0.1:8080/api/v1/integrations"
+    }
+  ],
+  "checks": [
+    {
+      "check": "ok=false unavailable",
+      "detail": {
+        "error": "unavailable",
+        "ok": false,
+        "stage": "status"
+      },
+      "result": "PASS"
+    },
+    {
+      "check": "layertrace_live disconnected",
+      "detail": {
+        "detail": {
+          "base_url": "http://layertrace-rl04:8000",
+          "data_gaps": 0,
+          "error_code": "unavailable",
+          "error_summary": "status: LayerTrace unreachable",
+          "last_success_at": "2026-11-26T06:12:55.567109+00:00",
+          "probe": {
+            "at": "2026-11-26T06:12:56.698310+00:00",
+            "base_url": "http://layertrace-rl04:8000",
+            "error": "ConnectError",
+            "latency_ms": 23,
+            "ok": false,
+            "state": "unavailable"
+          },
+          "received_count": 36,
+          "source_state": "degraded"
+        },
+        "name": "layertrace_live",
+        "status": "disconnected"
+      },
+      "result": "PASS"
+    },
+    {
+      "check": "no rows written",
+      "detail": null,
+      "result": "PASS"
+    }
+  ],
+  "name": "outage",
+  "status": "PASS",
+  "step": "07"
+}

@@ -1,0 +1,9 @@
+{
+ "ok": true,
+ "total": 2102,
+ "chain_origin_seq": 1,
+ "tampered_at": null,
+ "reason": null,
+ "last_verified_at": "2026-11-26T06:07:43.595596+00:00",
+ "scope": "integrity of surviving rows; unkeyed SHA-256 (see docs/limitations.md)"
+}
