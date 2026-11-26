@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace.api import idempotency
 from ghosttrace.api.auth import Principal, require_role
+from ghosttrace.api.deps import WriteSession
 from ghosttrace.api.errors import api_error
 from ghosttrace.api.routers.incidents import _incident
 from ghosttrace.config import get_settings
@@ -59,7 +60,7 @@ def repro_out(r: Reproduction) -> ReproductionOut:
 async def request_reproduction(
     incident_id: uuid.UUID,
     request: Request,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("operator"))],
     body: ReproductionRequest | None = None,
 ) -> JSONResponse:

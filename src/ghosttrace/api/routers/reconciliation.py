@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace.api import idempotency
 from ghosttrace.api.auth import Principal, require_role
+from ghosttrace.api.deps import WriteSession
 from ghosttrace.api.errors import api_error
 from ghosttrace.db.session import get_session
 from ghosttrace.incidents.reconciliation import PlanChanged, apply_plan, build_plan
@@ -45,7 +46,7 @@ async def incident_plan(
 async def apply_incident_plan(
     request: Request,
     body: ApplyIn,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("admin"))],
 ) -> JSONResponse:
     if principal.actor_id.startswith(AUTOMATED):

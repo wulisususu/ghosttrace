@@ -1,0 +1,10 @@
+HEAD 111b303 spec(transaction-commit-before-response): P0 audit, requirements, design, tasks + uncommitted test file with the instance-expiry fix
+______________ test_failed_commit_returns_500_and_leaves_no_trace ______________
+E                   httpcore.RemoteProtocolError: Server disconnected without sending a response.
+    async def test_failed_commit_returns_500_and_leaves_no_trace(live, session, settings, monkeypatch) -> None:
+E           httpx.RemoteProtocolError: Server disconnected without sending a response.
+RuntimeError: injected commit failure (P0 test)
+RuntimeError: injected commit failure (P0 test)
+RuntimeError: injected commit failure (P0 test)
+FAILED tests/integration/test_commit_before_response.py::test_failed_commit_returns_500_and_leaves_no_trace
+1 failed, 5 deselected in 4.73s

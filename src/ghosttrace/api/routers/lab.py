@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace.api import idempotency
 from ghosttrace.api.auth import Principal, require_role
+from ghosttrace.api.deps import WriteSession
 from ghosttrace.api.errors import api_error
 from ghosttrace.config import get_settings
 from ghosttrace.db.models import LabExperiment, Runner, Target
@@ -89,7 +90,7 @@ async def scenarios(
 async def create_experiment(
     body: ExperimentIn,
     request: Request,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("operator"))],
 ) -> JSONResponse:
     key = idempotency.require_key(request)
@@ -138,7 +139,7 @@ async def get_experiment(
 @router.post("/experiments/{experiment_id}/restore", response_model=ExperimentOut)
 async def restore(
     experiment_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("operator"))],
 ) -> ExperimentOut:
     e = await session.get(LabExperiment, experiment_id)

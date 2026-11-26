@@ -7,16 +7,15 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace import __version__
 from ghosttrace.adapters.layertrace.client import LayerTraceClient
 from ghosttrace.adapters.layertrace.importer import sync_snapshot
 from ghosttrace.api.auth import Principal, require_role
+from ghosttrace.api.deps import WriteSession
 from ghosttrace.api.errors import api_error
 from ghosttrace.audit import chain
 from ghosttrace.config import get_settings
-from ghosttrace.db.session import get_session
 from ghosttrace.projects import ensure_default_project
 
 router = APIRouter(prefix="/api/v1", tags=["settings"])
@@ -50,7 +49,7 @@ async def read_settings(principal: Annotated[Principal, Depends(require_role("vi
 
 @router.post("/integrations/layertrace/sync")
 async def layertrace_sync(
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("operator"))],
 ) -> dict[str, Any]:
     s = get_settings()
@@ -66,7 +65,4 @@ async def layertrace_sync(
     result = await sync_snapshot(session, project, client, limit=s.layertrace_page_size)
     await chain.append(session, actor_id=principal.actor_id, action="layertrace.sync", entity_type="integration",
                        entity_id="layertrace", decision="ok" if result.get("ok") else "error", details=result)
-    # get_session is request-scoped: its commit runs after the response is sent. Commit here so a
-    # client reading /integrations right after the sync sees the source status it was told about.
-    await session.commit()
-    return result
+    return result  # WriteSession commits before this response is sent (D1 found the post-response commit)

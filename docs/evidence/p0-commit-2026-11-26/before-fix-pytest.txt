@@ -1,0 +1,50 @@
+HEAD 111b303 spec(transaction-commit-before-response): P0 audit, requirements, design, tasks
+uncommitted:  M scripts/layertrace_live/acceptance.py  M scripts/layertrace_live/run_lab.sh  M scripts/layertrace_live/run_local.sh ?? tests/integration/test_commit_before_response.py 
+>                   assert _session_scopes(route.dependant) == ["function"], \
+E                   AssertionError: ('POST', '/api/v1/incidents/{incident_id}/transitions'): a critical write must commit before the response (one function-scoped session)
+E                   assert ['request'] == ['function']
+tests/integration/test_commit_before_response.py:106: AssertionError
+        assert r.status_code == 200, r.text
+>       assert detail["workflow_status"] == "investigating" and detail["row_version"] == 2
+E       AssertionError: assert ('detected' == 'investigating'
+tests/integration/test_commit_before_response.py:179: AssertionError
+        assert r.status_code == 202, r.text
+>       assert exp.status_code == 200 and exp.json()["step_job_id"] == r.json()["job_id"]
+E       assert (404 == 200)
+tests/integration/test_commit_before_response.py:187: AssertionError
+        assert r.status_code == 201, r.text
+>       assert [a["id"] for a in listed] == [r.json()["id"]]
+E       AssertionError: assert [] == ['2065e30f-83...627aabec8a96']
+tests/integration/test_commit_before_response.py:208: AssertionError
+        assert first.status_code == 202, first.text
+>       assert again.status_code == 202 and again.json() == first.json(), again.text
+E       AssertionError: {"error":{"code":"internal_error","message":"internal server error"},"request_id":"req_6d3fe9ce32ee4b28"}
+E       assert (500 == 202)
+E        +  where 500 = <Response [500 Internal Server Error]>.status_code
+tests/integration/test_commit_before_response.py:219: AssertionError
+ERROR:    Exception in ASGI application
+asyncpg.exceptions.UniqueViolationError: duplicate key value violates unique constraint "pk_projects"
+sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.UniqueViolationError: duplicate key value violates unique constraint "pk_projects"
+sqlalchemy.exc.IntegrityError: (sqlalchemy.dialects.postgresql.asyncpg.UniqueViolationError) duplicate key value violates unique constraint "pk_projects"
+ERROR    ghosttrace.api.errors:errors.py:76 unhandled error (request_id=req_6d3fe9ce32ee4b28)
+asyncpg.exceptions.UniqueViolationError: duplicate key value violates unique constraint "pk_projects"
+sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.UniqueViolationError: duplicate key value violates unique constraint "pk_projects"
+sqlalchemy.exc.IntegrityError: (sqlalchemy.dialects.postgresql.asyncpg.UniqueViolationError) duplicate key value violates unique constraint "pk_projects"
+ERROR    uvicorn.error:httptools_impl.py:427 Exception in ASGI application
+asyncpg.exceptions.UniqueViolationError: duplicate key value violates unique constraint "pk_projects"
+sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.UniqueViolationError: duplicate key value violates unique constraint "pk_projects"
+sqlalchemy.exc.IntegrityError: (sqlalchemy.dialects.postgresql.asyncpg.UniqueViolationError) duplicate key value violates unique constraint "pk_projects"
+______________ test_failed_commit_returns_500_and_leaves_no_trace ______________
+    async def test_failed_commit_returns_500_and_leaves_no_trace(live, session, settings, monkeypatch) -> None:
+                raise RuntimeError("injected commit failure (P0 test)")
+FAILED tests/integration/test_commit_before_response.py::test_every_write_route_has_a_decided_session_scope - AssertionError: ('POST', '/api/v1/incidents/{incident_id}/transitions'): a critical write must commit before the response (one function-scoped session)
+assert ['request'] == ['function']
+FAILED tests/integration/test_commit_before_response.py::test_incident_transition_is_visible_to_an_immediate_read - AssertionError: assert ('detected' == 'investigating'
+FAILED tests/integration/test_commit_before_response.py::test_experiment_and_its_job_are_visible_to_an_immediate_read - assert (404 == 200)
+FAILED tests/integration/test_commit_before_response.py::test_approval_is_visible_to_an_immediate_read - AssertionError: assert [] == ['2065e30f-83...627aabec8a96']
+FAILED tests/integration/test_commit_before_response.py::test_immediate_retry_with_the_same_key_replays - AssertionError: {"error":{"code":"internal_error","message":"internal server error"},"request_id":"req_6d3fe9ce32ee4b28"}
+assert (500 == 202)
+ +  where 500 = <Response [500 Internal Server Error]>.status_code
+FAILED tests/integration/test_commit_before_response.py::test_failed_commit_returns_500_and_leaves_no_trace - sqlalchemy.exc.MissingGreenlet: greenlet_spawn has not been called; can't call await_() here. Was IO attempted in an unexpected place? (Background on this error at: https://sqlalche.me/e/21/xd2s)
+6 failed in 10.97s
+done

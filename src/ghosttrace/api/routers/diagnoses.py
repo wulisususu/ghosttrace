@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace.api import idempotency
 from ghosttrace.api.auth import Principal, require_role
+from ghosttrace.api.deps import WriteSession
 from ghosttrace.api.errors import api_error
 from ghosttrace.api.routers.incidents import _incident
 from ghosttrace.db.models import Diagnosis, Incident
@@ -69,7 +70,7 @@ def diagnosis_out(d: Diagnosis) -> DiagnosisOut:
 async def request_diagnosis(
     incident_id: uuid.UUID,
     request: Request,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: WriteSession,
     principal: Annotated[Principal, Depends(require_role("operator"))],
     body: DiagnosisRequest | None = None,
 ) -> JSONResponse:
