@@ -15,8 +15,9 @@
 > for lab-host results) records it as PASS. A PARTIAL item is split into a
 > checked part (what ran) and an unchecked part (what did not).
 >
-> **Last synchronised with `remote-lab-pending.md`:** 2026-11-25, branch `integration/2026-11-24`
-> (PASS RL-01, 02, 03, 06, 07, 08, 09, 10, 11, 13, 14, 15; NOT_RUN RL-04, 05, 12).
+> **Last synchronised with `remote-lab-pending.md`:** 2026-11-26, branch `integration/2026-11-26`
+> (PASS RL-01, 02, 03, 06, 07, 08, 09, 10, 11, 13, 14, 15; NOT_RUN RL-04, 05, 12; no RL change on 2026-11-26,
+> the integration branch is not deployed — the lab host still runs `e0605a4`).
 
 ## M0 — Engineering base and upstream vendoring
 
