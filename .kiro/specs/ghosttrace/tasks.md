@@ -17,7 +17,8 @@
 >
 > **Last synchronised with `remote-lab-pending.md`:** 2026-11-26, `main` = `8bd5777`
 > (PASS RL-01, 02, 03, 04, 06, 07, 08, 09, 10, 11, 13, 14, 15; NOT_RUN RL-05, 12; RL-04 PASS on 2026-11-26 (D2),
-> the release version `336aff8` (code `8bd5777`) is deployed since 2026-11-26, `docs/evidence/deploy-2026-11-26/`).
+> the release version `336aff8` (code `8bd5777`) is deployed since 2026-11-26, `docs/evidence/deploy-2026-11-26/`;
+> final smokes on it 3/3 PASS: GT-F004 6/6, GT-F001 and GT-F002 STRICT_PASS, `docs/evidence/final-smokes-2026-11-26/`).
 
 ## M0 — Engineering base and upstream vendoring
 

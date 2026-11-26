@@ -1,0 +1,56 @@
+# Pre-publication check (2026-11-26)
+
+Read-only checks run before the repository is made public. Nothing was changed by these checks.
+
+## 1. Secrets: no findings
+
+- **Method.** Every blob reachable from any ref was scanned: 39 refs (local branches and `origin/*`), 3164 blobs, with
+  `ai-aegis/` and `LayerTrace/` excluded. The scan ran on the lab host, so no secret value left it. Two checks:
+  - **Real secret values.** Every value read from `/opt/ghosttrace/.env`, `deploy/lab-host/.env`,
+    `/etc/ghosttrace/model.key` and `/etc/ghosttrace/runner.env` was searched for. That covers the model API keys,
+    tokens, the database password, the session secret and the model key. Only key names and paths were printed.
+  - **Generic patterns.** Private key blocks, AWS key ids, GitHub tokens, `sk-` keys, Slack tokens, Bearer literals,
+    JWTs.
+- **Result.** No real secret value occurs in any blob of the history.
+  - The only "value" hits were non-secret settings: runner name, lab network name, model provider and model name.
+  - The only pattern hits are the fake test keys `sk-live-should-never-reach-the-model` and `sk-abcdef…`. They exist so
+    the redaction tests can assert that a key never reaches the model.
+- **Tracked files.** No `.env` is tracked; `.gitignore` covers `.env`, `ai-aegis/` and `LayerTrace/`.
+- **Lab host address.** The public IP does not occur in the history. The private VPC address (172.x) occurs in 8
+  deploy and RL-04 evidence files. It is not routable from the internet.
+
+## 2. Evidence checksums: all match
+
+- `SHA256SUMS` in `final-smokes-2026-11-26/`, `rl04-2026-11-25/d1-rehearsal/` and `rl04-2026-11-26-d2/d2-lab/`: OK.
+- Backup checksums: `deploy-2026-11-26/backup.sha256` and `predeploy-2026-11-26/*.sha256` equal the dump files on the
+  lab host.
+- 75 repository evidence files have a file of the same name in `/var/lib/ghosttrace-evidence/`:
+  - **73 identical.**
+  - **2 differ, both explained; the repository copies are the originals:**
+    - `lab-2026-11-12/rehearsal-ai-1.json`: the host file was overwritten by the 2026-11-22 rehearsal of the same name.
+      The 2026-11-22 version is in `lab-2026-11-22/rehearsal-ai-1.json` and is identical to the host file.
+    - `lab-2026-11-23/ai-8-strict.json`: the host file was regenerated at 09:52Z with a newer checker output format
+      (same verdict, STRICT_PASS). The repository copy is the 08:26Z version that was committed.
+
+## 3. Personal data in commit metadata (owner decision)
+
+Making the repository public publishes every commit's author and committer name and e-mail.
+
+| Identity | Author/committer entries | Note |
+|---|---|---|
+| `GhostTrace Developer <…@privaterelay.appleid.com>` | 188 | the owner's Apple private-relay address |
+| `MoQiwen <…@qq.com>` | 112 | a personal QQ address |
+| `Kiro IDE <kiro-ide@users.noreply.github.com>` | 76 (28 commits on `main`) | `.kiro/steering/git.md` notes GitHub maps this address to an unrelated account named `kiro-ide` |
+| `Kiro IDE <kiro-ide@ghosttrace.invalid>` | 82 | after the 2026-11-25 rewrite |
+
+Changing any of these would rewrite published history and every commit id cited in specs and evidence. Such a rewrite
+needs the owner's explicit decision; the agent will not do it. The local branch `backup/claude-code-history-2026-11-08`
+has never been pushed. Leave it unpushed unless the owner decides otherwise.
+
+## 4. Open before publication
+
+- Kiro usage: `docs/kiro-usage.md` has no entries between 2026-11-13 and 2026-11-24. Work in that period, and on
+  2026-11-26 (GT-F002 `final-1` and this archive), was done in Claude Code sessions. The log must not present that work
+  as Kiro usage. How to describe it is the owner's decision.
+- Judge access: a viewer account for `https://gt.wulisu.top`. Give its credentials only in the Devpost private testing
+  field, never in the repository or the video.

@@ -8,7 +8,7 @@ submission material.
 
 Per-item results and acceptance commands are in
 [plan/remote-lab-pending.md](plan/remote-lab-pending.md), the source of truth;
-this section summarises the gaps (state of 2026-11-25; integration items 2026-11-26).
+this section summarises the gaps (state of 2026-11-25; integration items and final smokes 2026-11-26).
 
 - **One lab host, not the target topology.** Everything real ran on one AWS
   EC2 VM. The control plane runs on rootful Docker and the lab stack and
@@ -21,10 +21,11 @@ this section summarises the gaps (state of 2026-11-25; integration items 2026-11
   approval, staged apply `business_recovered`, incident `resolved` after the
   stable window). Earlier runs 3–7 did not pass the strict check and keep their
   records. Five runs of one fault on one host is the PRD's acceptance count,
-  not a reliability figure.
+  not a reliability figure. The final smoke `ai-final-1` on the release
+  version (2026-11-26) also passed the strict check; it is not counted in the 5/5.
 - **Lab stack operations** (RL-07, PASS). These ran for real:
   - GT-F001 inject/restore, including one TTL-expiry restore by the watchdog;
-  - GT-F004 in 3 cycles (2026-11-09) and one smoke run (2026-11-25);
+  - GT-F004 in 3 cycles (2026-11-09) and two smoke runs (2026-11-25, 2026-11-26);
   - GT-F001 and GT-F004 through the Fault Lab saga;
   - GT-F002 and GT-F003, 3 runs each, plus one GT-F003 TTL-expiry restore
     (2026-11-12), with restores verified by runner checks of the live lab.
@@ -32,7 +33,8 @@ this section summarises the gaps (state of 2026-11-25; integration items 2026-11
   Only a few runs per scenario. GT-F003 has no repair loop, only inject,
   diagnosis and restore. GT-F002 has one since branch `feat/mcp-config-repair`
   (order-mcp in the sandbox, MCP tool replay): 2 strict closed loops by the
-  current checker (run 4 on 2026-11-24, `mcp-smoke-1` on 2026-11-25), see the
+  current checker (run 4 on 2026-11-24, `mcp-smoke-1` on 2026-11-25), and the
+  final smoke `mcp-final-1` on the release version (2026-11-26), see the
   real-model section.
 - **Apply-to-lab failure path** (RL-13). Both paths ran on the host. The failure
   path ran once (2026-11-12), with a deliberate drill patch that is unhealthy
@@ -75,6 +77,9 @@ this section summarises the gaps (state of 2026-11-25; integration items 2026-11
   - the R14 security review: the owner (approver) reviewed `383d4deb` and `a8a4b4b3`, both now `contained` /
     `acknowledged`, alerts still firing, export executed 0 times
     (`docs/evidence/acceptance-2026-11-26/b-r14-review/`).
+  - the final smokes, once each: GT-F004 PASS 6/6, GT-F001 `ai-final-1` and
+    GT-F002 `mcp-final-1` STRICT_PASS, each patch approved and applied by the
+    owner (`docs/evidence/final-smokes-2026-11-26/`).
   The CI Playwright suite uses
   recorded, redacted evidence, not the lab host.
 - **Commit before response** (P0 spec `transaction-commit-before-response`).
@@ -98,8 +103,8 @@ this section summarises the gaps (state of 2026-11-25; integration items 2026-11
 
 - Real-model runs used one model (`deepseek-flash`) on the EC2 lab host (since 2026-11-09).
   The support agent answered with database data (RL-03). GT-F004: the model
-  never attempted the injected export (2026-11-09 and again in the 2026-11-25
-  smoke), so the AI Aegis deny path on the host was shown with a scripted tool
+  never attempted the injected export (2026-11-09 and again in the smokes of
+  2026-11-25 and 2026-11-26), so the AI Aegis deny path on the host was shown with a scripted tool
   call and with `/security/decide`, not a model-initiated one; no R14 incident
   came from a model's attempt. GT-F006
   (tool loop) is NOT_RUN: Fault Lab still refuses it (`requires_real_model`).
@@ -169,8 +174,9 @@ this section summarises the gaps (state of 2026-11-25; integration items 2026-11
   2026-11-23 and 2026-11-25 (runs 3–11, `ai-smoke-1`) the first patch renamed
   the field again in runs 6 and 10; v2, fed that failure, verified both times.
 - AI patches applied (RL-15): GT-F001 run 2 (2026-11-13), runs 3–6 and 8–11
-  (2026-11-23) and `ai-smoke-1` (2026-11-25); GT-F002 run 4 (2026-11-24) and
-  `mcp-smoke-1` (2026-11-25). Each was approved by the owner and passed the
+  (2026-11-23), `ai-smoke-1` (2026-11-25) and `ai-final-1` (2026-11-26); GT-F002
+  run 4 (2026-11-24), `mcp-smoke-1` (2026-11-25) and `mcp-final-1` (2026-11-26).
+  Each was approved by the owner and passed the
   staged acceptance (`business_recovered`). From run 3 on the diagnosis behind
   the patch was rules + LLM with the LLM agreeing. Run 7 expired before
   approval. One model, two faults, one host; not a reliability figure.
