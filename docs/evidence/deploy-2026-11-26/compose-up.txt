@@ -1,0 +1,430 @@
+ Image ghosttrace:dev Building 
+ Image ghosttrace:dev Building 
+ Image ghosttrace:dev Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.30kB done
+#1 DONE 0.0s
+
+#2 [api internal] load build definition from Dockerfile
+#2 transferring dockerfile:
+#2 transferring dockerfile: 3.53kB done
+#2 DONE 0.0s
+
+#3 [api] resolve image config for docker-image://docker.io/docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
+#3 DONE 0.2s
+
+#4 [worker] docker-image://docker.io/docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
+#4 resolve docker.io/docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e 0.0s done
+#4 CACHED
+
+#5 [worker internal] load build definition from Dockerfile
+#5 transferring dockerfile: 3.53kB done
+#5 DONE 0.0s
+
+#6 [api internal] load build definition from Dockerfile
+#6 transferring dockerfile: 3.53kB done
+#6 DONE 0.0s
+
+#7 [migrate internal] load build definition from Dockerfile
+#7 transferring dockerfile: 3.53kB done
+#7 DONE 0.0s
+
+#8 [migrate internal] load metadata for docker.io/library/python:3.12-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df
+#8 DONE 0.2s
+
+#9 [worker internal] load metadata for docker.io/library/node:24-bookworm-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9
+#9 DONE 0.2s
+
+#10 [worker internal] load metadata for ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490
+#10 DONE 0.2s
+
+#11 [worker internal] load .dockerignore
+#11 transferring context: 587B done
+#11 DONE 0.0s
+
+#12 [api internal] load .dockerignore
+#12 transferring context: 587B done
+#12 DONE 0.0s
+
+#13 [migrate internal] load .dockerignore
+#13 transferring context: 587B done
+#13 DONE 0.0s
+
+#14 [migrate web 1/7] FROM docker.io/library/node:24-bookworm-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9
+#14 resolve docker.io/library/node:24-bookworm-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9 0.0s done
+#14 DONE 0.0s
+
+#15 [api uv 1/1] FROM ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490
+#15 resolve ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490 0.0s done
+#15 DONE 0.1s
+
+#16 [worker build  1/12] FROM docker.io/library/python:3.12-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df
+#16 resolve docker.io/library/python:3.12-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df 0.1s done
+#16 DONE 0.1s
+
+#17 [migrate internal] load build context
+#17 transferring context: 923.92kB 0.1s done
+#17 DONE 0.1s
+
+#18 [api internal] load build context
+#18 transferring context: 923.92kB 0.1s done
+#18 DONE 0.1s
+
+#19 [worker internal] load build context
+#19 transferring context: 923.92kB 0.1s done
+#19 DONE 0.1s
+
+#20 [api build  2/12] COPY --from=uv /uv /usr/local/bin/uv
+#20 CACHED
+
+#21 [api build  3/12] WORKDIR /app
+#21 CACHED
+
+#22 [api web 2/7] WORKDIR /web
+#22 CACHED
+
+#23 [api web 3/7] RUN corepack enable && corepack prepare pnpm@10.17.1 --activate
+#23 CACHED
+
+#24 [worker web 4/7] COPY apps/web/package.json apps/web/pnpm-lock.yaml ./
+#24 DONE 0.1s
+
+#25 [api build  4/12] COPY pyproject.toml uv.lock README.md ./
+#25 DONE 0.1s
+
+#26 [api build  5/12] COPY examples/customer-support-agent/pyproject.toml examples/customer-support-agent/pyproject.toml
+#26 DONE 0.1s
+
+#27 [worker build  6/12] RUN uv sync --frozen --no-dev --package ghosttrace --no-install-workspace
+#27 0.797 Using CPython 3.12.16 interpreter at: /usr/local/bin/python3
+#27 0.804 Creating virtual environment at: .venv
+#27 1.042 Downloading asyncpg (3.6MiB)
+#27 1.043 Downloading ai-aegis (4.3MiB)
+#27 1.046 Downloading uvloop (4.3MiB)
+#27 1.052 Downloading cryptography (4.5MiB)
+#27 1.058 Downloading sqlalchemy (4.5MiB)
+#27 1.078 Downloading aiohttp (1.8MiB)
+#27 1.080 Downloading pydantic-core (2.2MiB)
+#27 2.272  Downloaded aiohttp
+#27 2.274  Downloaded pydantic-core
+#27 2.377  Downloaded asyncpg
+#27 2.392  Downloaded ai-aegis
+#27 2.440  Downloaded sqlalchemy
+#27 2.446  Downloaded uvloop
+#27 2.449  Downloaded cryptography
+#27 2.450 Prepared 53 packages in 1.60s
+#27 2.895 Installed 53 packages in 444ms
+#27 ...
+
+#28 [worker web 5/7] RUN pnpm install --frozen-lockfile
+#28 0.989 Lockfile is up to date, resolution step is skipped
+#28 1.141 Progress: resolved 1, reused 0, downloaded 0, added 0
+#28 1.199 Packages: +281
+#28 1.199 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+#28 1.771 
+#28 1.771    ╭───────────────────────────────────────────────╮
+#28 1.771    │                                               │
+#28 1.771    │     Update available! 10.17.1 → 12.23.0.      │
+#28 1.771    │     Changelog: https://pnpm.io/v/12.23.0      │
+#28 1.771    │   To update, run: corepack use pnpm@12.23.0   │
+#28 1.771    │                                               │
+#28 1.771    ╰───────────────────────────────────────────────╯
+#28 1.771 
+#28 2.142 Progress: resolved 281, reused 0, downloaded 11, added 0
+#28 3.148 Progress: resolved 281, reused 0, downloaded 49, added 12
+#28 4.149 Progress: resolved 281, reused 0, downloaded 98, added 26
+#28 5.152 Progress: resolved 281, reused 0, downloaded 148, added 40
+#28 6.158 Progress: resolved 281, reused 0, downloaded 187, added 52
+#28 7.155 Progress: resolved 281, reused 0, downloaded 262, added 73
+#28 7.706 Progress: resolved 281, reused 0, downloaded 281, added 281, done
+#28 8.087 .../esbuild@0.25.12/node_modules/esbuild postinstall$ node install.js
+#28 8.307 .../esbuild@0.25.12/node_modules/esbuild postinstall: Done
+#28 8.483 
+#28 8.483 dependencies:
+#28 8.483 + @fontsource-variable/archivo 5.3.0
+#28 8.483 + @fontsource/ibm-plex-mono 5.3.0
+#28 8.483 + @tanstack/react-query 5.59.16
+#28 8.483 + react 18.3.1
+#28 8.483 + react-dom 18.3.1
+#28 8.483 + react-router-dom 7.18.5
+#28 8.483 
+#28 8.483 devDependencies:
+#28 8.483 + @playwright/test 1.65.1
+#28 8.483 + @testing-library/jest-dom 6.6.2
+#28 8.483 + @testing-library/react 16.0.1
+#28 8.483 + @testing-library/user-event 14.5.2
+#28 8.483 + @types/react 18.3.12
+#28 8.483 + @types/react-dom 18.3.1
+#28 8.483 + @vitejs/plugin-react 4.7.0
+#28 8.483 + autoprefixer 10.4.20
+#28 8.483 + jsdom 25.0.1
+#28 8.483 + openapi-typescript 7.4.2
+#28 8.483 + postcss 8.5.32
+#28 8.483 + tailwindcss 3.4.14
+#28 8.483 + typescript 5.6.3
+#28 8.483 + vite 6.4.5
+#28 8.483 + vitest 4.1.12
+#28 8.483 
+#28 8.502 Done in 8.1s using pnpm v10.17.1
+#28 DONE 8.8s
+
+#29 [api web 6/7] COPY apps/web/ ./
+#29 DONE 0.4s
+
+#30 [migrate web 7/7] RUN pnpm build
+#30 ...
+
+#27 [worker build  6/12] RUN uv sync --frozen --no-dev --package ghosttrace --no-install-workspace
+#27 9.326 Bytecode compiled 1569 files in 6.43s
+#27 9.329  + ai-aegis==1.0.3
+#27 9.329  + aiohappyeyeballs==2.7.1
+#27 9.329  + aiohttp==3.14.5
+#27 9.329  + aiosignal==1.4.0
+#27 9.329  + aiosqlite==0.22.1
+#27 9.329  + alembic==1.20.1
+#27 9.329  + annotated-doc==0.0.5
+#27 9.329  + annotated-types==0.8.0
+#27 9.329  + anyio==4.16.0
+#27 9.329  + asyncpg==0.32.0
+#27 9.329  + attrs==26.1.0
+#27 9.329  + certifi==2026.10.23
+#27 9.329  + cffi==2.1.1
+#27 9.329  + charset-normalizer==3.5.2
+#27 9.329  + click==8.5.1
+#27 9.329  + cryptography==50.0.2
+#27 9.329  + fastapi==0.162.2
+#27 9.329  + frozenlist==1.8.0
+#27 9.329  + greenlet==3.5.6
+#27 9.329  + h11==0.16.0
+#27 9.329  + httpcore==1.0.9
+#27 9.329  + httptools==0.9.0
+#27 9.329  + httpx==0.28.1
+#27 9.329  + idna==3.20
+#27 9.329  + jsonschema==4.26.0
+#27 9.329  + jsonschema-specifications==2025.9.1
+#27 9.329  + mako==1.4.3
+#27 9.329  + markupsafe==3.0.4
+#27 9.329  + multidict==7.2.1
+#27 9.329  + opentelemetry-api==1.45.2
+#27 9.329  + opentelemetry-proto==1.45.2
+#27 9.329  + propcache==0.5.4
+#27 9.329  + protobuf==6.33.6
+#27 9.329  + pycparser==3.12
+#27 9.329  + pydantic==2.14.3
+#27 9.329  + pydantic-core==2.50.4
+#27 9.329  + pydantic-settings==2.16.2
+#27 9.329  + python-dotenv==1.2.4
+#27 9.329  + python-multipart==0.0.33
+#27 9.329  + pyyaml==6.0.3
+#27 9.329  + referencing==0.37.0
+#27 9.329  + requests==2.34.2
+#27 9.329  + rpds-py==2026.9.1
+#27 9.329  + sqlalchemy==2.1.8
+#27 9.329  + starlette==1.10.0
+#27 9.329  + typing-extensions==4.16.0
+#27 9.329  + typing-inspection==0.4.5
+#27 9.329  + urllib3==2.8.0
+#27 9.329  + uvicorn==0.54.0
+#27 9.329  + uvloop==0.23.0
+#27 9.329  + watchfiles==1.3.0
+#27 9.329  + websockets==17.4
+#27 9.329  + yarl==1.25.1
+#27 DONE 9.4s
+
+#31 [worker build  7/12] COPY src/ src/
+#31 DONE 0.3s
+
+#32 [worker build  8/12] COPY rules/ rules/
+#32 DONE 0.1s
+
+#33 [api build  9/12] COPY policies/ policies/
+#33 DONE 0.1s
+
+#34 [migrate build 10/12] COPY alembic.ini LICENSE NOTICE THIRD_PARTY_NOTICES.md ./
+#34 DONE 0.1s
+
+#35 [migrate build 11/12] COPY examples/customer-support-agent/ examples/customer-support-agent/
+#35 DONE 0.1s
+
+#36 [worker build 12/12] RUN uv sync --frozen --no-dev --package ghosttrace
+#36 0.472    Building ghosttrace @ file:///app
+#36 1.893       Built ghosttrace @ file:///app
+#36 1.900 Prepared 1 package in 1.43s
+#36 1.908 Installed 1 package in 2ms
+#36 2.047 Bytecode compiled 1569 files in 146ms
+#36 2.048  + ghosttrace==0.1.0 (from file:///app)
+#36 DONE 2.1s
+
+#37 [worker build  4/12] COPY pyproject.toml uv.lock README.md ./
+#37 CACHED
+
+#38 [worker build 12/12] RUN uv sync --frozen --no-dev --package ghosttrace
+#38 CACHED
+
+#39 [worker build  9/12] COPY policies/ policies/
+#39 CACHED
+
+#40 [worker build 10/12] COPY alembic.ini LICENSE NOTICE THIRD_PARTY_NOTICES.md ./
+#40 CACHED
+
+#41 [worker runtime 3/5] WORKDIR /app
+#41 CACHED
+
+#42 [worker build  5/12] COPY examples/customer-support-agent/pyproject.toml examples/customer-support-agent/pyproject.toml
+#42 CACHED
+
+#43 [worker build  7/12] COPY src/ src/
+#43 CACHED
+
+#44 [worker build  8/12] COPY rules/ rules/
+#44 CACHED
+
+#45 [worker build  6/12] RUN uv sync --frozen --no-dev --package ghosttrace --no-install-workspace
+#45 CACHED
+
+#46 [worker build 11/12] COPY examples/customer-support-agent/ examples/customer-support-agent/
+#46 CACHED
+
+#47 [worker runtime 2/5] RUN apt-get update  && apt-get install -y --no-install-recommends git  && rm -rf /var/lib/apt/lists/*  && groupadd --system --gid 10001 ghosttrace  && useradd --system --uid 10001 --gid 10001 --home-dir /var/lib/ghosttrace --shell /usr/sbin/nologin ghosttrace  && mkdir -p /var/lib/ghosttrace && chown 10001:10001 /var/lib/ghosttrace
+#47 CACHED
+
+#48 [worker runtime 4/5] COPY --from=build /app /app
+#48 CANCELED
+
+#30 [migrate web 7/7] RUN pnpm build
+#30 0.780 
+#30 0.780 > ghosttrace-web@0.1.0 build /web
+#30 0.780 > tsc -b && vite build
+#30 0.780 
+#30 ...
+
+#47 [migrate runtime 2/5] RUN apt-get update  && apt-get install -y --no-install-recommends git  && rm -rf /var/lib/apt/lists/*  && groupadd --system --gid 10001 ghosttrace  && useradd --system --uid 10001 --gid 10001 --home-dir /var/lib/ghosttrace --shell /usr/sbin/nologin ghosttrace  && mkdir -p /var/lib/ghosttrace && chown 10001:10001 /var/lib/ghosttrace
+#47 CACHED
+
+#41 [migrate runtime 3/5] WORKDIR /app
+#41 CACHED
+
+#47 [api runtime 2/5] RUN apt-get update  && apt-get install -y --no-install-recommends git  && rm -rf /var/lib/apt/lists/*  && groupadd --system --gid 10001 ghosttrace  && useradd --system --uid 10001 --gid 10001 --home-dir /var/lib/ghosttrace --shell /usr/sbin/nologin ghosttrace  && mkdir -p /var/lib/ghosttrace && chown 10001:10001 /var/lib/ghosttrace
+#47 CACHED
+
+#49 [api runtime 4/5] COPY --from=build /app /app
+#49 DONE 1.4s
+
+#30 [migrate web 7/7] RUN pnpm build
+#30 7.681 vite v6.4.5 building for production...
+#30 8.482 transforming...
+#30 10.75 ✓ 105 modules transformed.
+#30 10.94 rendering chunks...
+#30 10.97 computing gzip size...
+#30 11.03 dist/index.html                                                     0.87 kB │ gzip:   0.54 kB
+#30 11.04 dist/assets/ibm-plex-mono-vietnamese-500-normal-C8zxqsMH.woff       5.62 kB
+#30 11.04 dist/assets/ibm-plex-mono-vietnamese-400-normal-DDuiU_S-.woff       5.62 kB
+#30 11.04 dist/assets/ibm-plex-mono-cyrillic-ext-500-normal-BIfNGwUT.woff     5.77 kB
+#30 11.04 dist/assets/ibm-plex-mono-cyrillic-ext-400-normal-DMdlQ8Kv.woff     5.82 kB
+#30 11.04 dist/assets/ibm-plex-mono-vietnamese-400-normal-BulugwFq.woff2      5.87 kB
+#30 11.04 dist/assets/ibm-plex-mono-vietnamese-500-normal-DZ4AoWbu.woff2      6.04 kB
+#30 11.04 dist/assets/ibm-plex-mono-cyrillic-ext-400-normal-xuaO2J-f.woff2    6.91 kB
+#30 11.04 dist/assets/ibm-plex-mono-cyrillic-ext-500-normal-BqneJy0T.woff2    6.97 kB
+#30 11.04 dist/assets/ibm-plex-mono-cyrillic-400-normal-CEL4l2ZJ.woff         7.20 kB
+#30 11.04 dist/assets/ibm-plex-mono-cyrillic-500-normal-Ael50iVv.woff         7.21 kB
+#30 11.04 dist/assets/ibm-plex-mono-cyrillic-400-normal-BSMlKf0J.woff2        8.36 kB
+#30 11.04 dist/assets/ibm-plex-mono-cyrillic-500-normal-Bq9vWWag.woff2        8.46 kB
+#30 11.04 dist/assets/ibm-plex-mono-latin-ext-400-normal-D3D2R8hC.woff       11.77 kB
+#30 11.04 dist/assets/ibm-plex-mono-latin-ext-500-normal-CZ70TYgx.woff       11.77 kB
+#30 11.04 dist/assets/ibm-plex-mono-latin-400-normal-CvHOgSBP.woff           13.14 kB
+#30 11.04 dist/assets/ibm-plex-mono-latin-500-normal-CB9ihrfo.woff           13.16 kB
+#30 11.04 dist/assets/ibm-plex-mono-latin-ext-400-normal-BmRBH3aV.woff2      13.35 kB
+#30 11.04 dist/assets/ibm-plex-mono-latin-ext-500-normal-CAhNIIs5.woff2      13.43 kB
+#30 11.04 dist/assets/ibm-plex-mono-latin-400-normal-DMJ8VG8y.woff2          14.71 kB
+#30 11.04 dist/assets/ibm-plex-mono-latin-500-normal-DSY6xOcd.woff2          14.89 kB
+#30 11.04 dist/assets/archivo-vietnamese-wdth-normal-rJmnGBSt.woff2          34.46 kB
+#30 11.04 dist/assets/archivo-latin-ext-wdth-normal-7khWdh9v.woff2           86.24 kB
+#30 11.04 dist/assets/archivo-latin-wdth-normal-DY7AcnAa.woff2               90.10 kB
+#30 11.04 dist/assets/index-D7JH9YlF.css                                     27.88 kB │ gzip:   6.03 kB
+#30 11.04 dist/assets/index-C-OfZHyK.js                                     407.55 kB │ gzip: 125.59 kB
+#30 11.04 ✓ built in 3.33s
+#30 DONE 11.2s
+
+#50 [worker web 4/7] COPY apps/web/package.json apps/web/pnpm-lock.yaml ./
+#50 CACHED
+
+#51 [worker web 5/7] RUN pnpm install --frozen-lockfile
+#51 CACHED
+
+#52 [worker web 6/7] COPY apps/web/ ./
+#52 CACHED
+
+#53 [worker web 7/7] RUN pnpm build
+#53 CACHED
+
+#54 [worker runtime 5/5] COPY --from=web /web/dist /app/apps/web/dist
+#54 CANCELED
+
+#55 [worker runtime 5/5] COPY --from=web /web/dist /app/apps/web/dist
+#55 DONE 0.1s
+
+#56 [api] exporting to image
+#56 exporting layers
+#56 exporting layers 5.5s done
+#56 exporting manifest sha256:eee42fb87f35a4a91ef0c77fe0868143ba67a69a8f2612cc1e0a1899127ddbea
+#56 exporting manifest sha256:eee42fb87f35a4a91ef0c77fe0868143ba67a69a8f2612cc1e0a1899127ddbea 0.0s done
+#56 exporting config sha256:80684e0a6949b00f691e6a74c12c5702b93dbe5af315577d3da3e5b3033bd97f 0.0s done
+#56 exporting attestation manifest sha256:faa950041d4902f0153d87c75128a8c0f0862190730fd153f32d55fd53e5e9bf 0.1s done
+#56 exporting manifest list sha256:ea811c1adec91effff6d9891ff71f960799f7a9111c601750a0b75cdfa926931
+#56 exporting manifest list sha256:ea811c1adec91effff6d9891ff71f960799f7a9111c601750a0b75cdfa926931 0.0s done
+#56 naming to docker.io/library/ghosttrace:dev 0.0s done
+#56 unpacking to docker.io/library/ghosttrace:dev
+#56 ...
+
+#57 [worker] exporting to image
+#57 exporting layers 5.5s done
+#57 exporting manifest sha256:299edab08543df184a186671617d2c6fe39ecebcf042c12599462bdea4da34f5 0.0s done
+#57 exporting config sha256:c5d0ed85587b1ef87e1b6e1a94cda3dbc5f6bd32f8c5471b11c8ac5bf9526660 0.0s done
+#57 exporting attestation manifest sha256:35eea7191963f69d2731d74b5249f5f0a44fb7dc16bd7c51664235baf86c71e1 0.1s done
+#57 exporting manifest list sha256:c098629974a6a1758b4091cc3fa6fc85ede235e571ab407ffaf89bed80f134ab 0.1s done
+#57 naming to docker.io/library/ghosttrace:dev done
+#57 unpacking to docker.io/library/ghosttrace:dev 2.9s done
+#57 DONE 8.7s
+
+#56 [api] exporting to image
+#56 unpacking to docker.io/library/ghosttrace:dev 2.9s done
+#56 DONE 8.6s
+
+#58 [migrate] exporting to image
+#58 exporting layers 5.5s done
+#58 exporting manifest sha256:0cd2a8f24b46e8eccf5d42a841aa85ce4ebf44285ed4157d19eb44126d60141d 0.0s done
+#58 exporting config sha256:af064646a4206cb0473ecc42caa014f2805ad5e41e1e263acd902f2dd20db10c 0.0s done
+#58 exporting attestation manifest sha256:e061a377b4297bccc4f041ebc0f31747c862dbec0cce6bf6d5de6b9481459f30 0.1s done
+#58 exporting manifest list sha256:879bbc365d52dfe8e33f05610f2ed4b3ae8a409024a02eeb51cb89f4f63931b4 0.0s done
+#58 naming to docker.io/library/ghosttrace:dev done
+#58 unpacking to docker.io/library/ghosttrace:dev 3.0s done
+#58 DONE 8.7s
+
+#59 [api] resolving provenance for metadata file
+#59 DONE 0.1s
+
+#60 [migrate] resolving provenance for metadata file
+#60 DONE 0.1s
+
+#61 [worker] resolving provenance for metadata file
+#61 DONE 0.0s
+ Image ghosttrace:dev Built 
+ Image ghosttrace:dev Built 
+ Image ghosttrace:dev Built 
+ Container ghosttrace-postgres-1 Running 
+ Container ghosttrace-migrate-1 Recreate 
+ Container ghosttrace-migrate-1 Recreated 
+ Container ghosttrace-worker-1 Recreate 
+ Container ghosttrace-api-1 Recreate 
+ Container ghosttrace-api-1 Recreated 
+ Container ghosttrace-worker-1 Recreated 
+ Container ghosttrace-postgres-1 Waiting 
+ Container ghosttrace-postgres-1 Healthy 
+ Container ghosttrace-migrate-1 Starting 
+ Container ghosttrace-migrate-1 Started 
+ Container ghosttrace-migrate-1 Waiting 
+ Container ghosttrace-migrate-1 Exited 
+ Container ghosttrace-worker-1 Starting 
+ Container ghosttrace-api-1 Starting 
+ Container ghosttrace-worker-1 Started 
+ Container ghosttrace-api-1 Started 

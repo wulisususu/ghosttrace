@@ -4,9 +4,11 @@ Everything here needs a real Docker host. **This file is the source of truth for
 `docs/limitations.md` and `.kiro/specs/ghosttrace/tasks.md` summarise it and must be updated with it.
 
 **Summary (2026-11-25):** PASS RL-01, 02, 03, 06, 07, 08, 09, 10, 11, 13, 14, 15 · NOT_RUN RL-04, 05, 12.
-No RL status changed on 2026-11-26. The release version `main` = `8bd5777` (work packages A–D plus the P0
-commit-before-response fix, CI 45743931762) has not been deployed; the lab host still runs `e0605a4`. Pre-deploy
-backup, restore drill and migration-0005 drill passed on a throwaway database (`docs/evidence/predeploy-2026-11-26/`).
+No RL status changed on 2026-11-26. The release version was deployed on 2026-11-26 03:44–03:45Z (owner-authorised):
+`main` = `336aff8`, feature code `8bd5777` (work packages A–D plus the P0 commit-before-response fix, CI 45743931762),
+migration 0005 applied, every infrastructure check PASS, all 3065 pre-deploy record rows unchanged, audit chain ok
+(`docs/evidence/deploy-2026-11-26/`). Pre-deploy drills: `docs/evidence/predeploy-2026-11-26/`. The post-deploy
+acceptance runs (reconciliation, R12/R14, live judge view, D2, smokes) are pending the owner's authorisations.
 RL-06 and RL-15 moved from PARTIAL to PASS on 2026-11-25:
 - RL-06 (GT-F001 5/5): five GT-F001 closed loops pass the strict checker (all 10 checks): runs 8, 9, 10, 11
   (2026-11-23, `docs/evidence/lab-2026-11-23/SUMMARY.md`) and `ai-smoke-1` (2026-11-25, on the integration deploy
@@ -40,7 +42,7 @@ Status values: `PASS` / `PARTIAL` (with what ran),
 Ubuntu 26.04.1, kernel 7.0.0-1014-aws, Docker CE 29.9.3 from download.docker.com. The control plane runs on the
 host's rootful Docker and the lab stack + sandboxes on the runner user's **rootless** Docker, i.e. both on one
 dedicated VM (a deviation from ADR-0007's separate hosts; the control plane still never touches the lab daemon).
-First deployment `20fd6f1`; deployed now: `e0605a4` (`integration/2026-11-24`, 2026-11-25; on `main` this tree is `26b374f` after the author-email rewrite, mapping in `docs/evidence/lab-2026-11-25/SUMMARY.md`), lab target `a1fc725` (upgraded 2026-11-23); disk grown to 38 GB on 2026-11-12. A Rockchip RK3588 board was tried first and is unsuitable: its BSP kernel lacks eBPF
+First deployment `20fd6f1`; deployed now: `336aff8` (`main`, feature code `8bd5777`, 2026-11-26, `docs/evidence/deploy-2026-11-26/`); before that `e0605a4` (`integration/2026-11-24`, 2026-11-25; on `main` this tree is `26b374f` after the author-email rewrite, mapping in `docs/evidence/lab-2026-11-25/SUMMARY.md`), lab target `a1fc725` (upgraded 2026-11-23); disk grown to 38 GB on 2026-11-12. A Rockchip RK3588 board was tried first and is unsuitable: its BSP kernel lacks eBPF
 (runc/crun cannot start any container under cgroup v2), TUN (no rootless networking), the iptables raw table,
 nftables and the pids cgroup.
 

@@ -1,0 +1,38 @@
+2026-11-26T03:44:00Z release: 336aff8590dd876aff7f6ae07b7dfe0f951dc202
+2026-11-26T03:44:01Z feature code: 8bd5777c8 fix(api): commit before response for writes whose clients act on the 2xx; ADR-0018 reuse ratio
+2026-11-26T03:44:01Z PASS 336aff8 differs from 8bd5777 only outside code (docs/specs)
+2026-11-26T03:44:01Z == 1. pre-deploy state
+2026-11-26T03:44:01Z PASS idle: 0 live experiments, 0 unfinished jobs, 0 open lab applies
+2026-11-26T03:44:01Z PASS checkout clean at e0605a41f
+2026-11-26T03:44:03Z PASS audit chain before: True 2088 None None
+2026-11-26T03:44:03Z snapshot: 3065 rows
+2026-11-26T03:44:03Z == 2. backup
+2026-11-26T03:44:06Z PASS backup 22173484 bytes
+2026-11-26T03:44:07Z PASS backup archive readable (pg_restore --list: 190 TOC lines)
+2026-11-26T03:44:07Z == 3. checkout and runner venv
+2026-11-26T03:44:07Z PASS checkout 336aff859 (detached; was e0605a4)
+Checked 54 packages in 41ms
+2026-11-26T03:44:07Z PASS uv sync --frozen --no-dev
+2026-11-26T03:44:07Z == 4. control plane (runbook single-VM flow, with the override)
+2026-11-26T03:44:52Z PASS compose up -d --build api worker
+2026-11-26T03:44:52Z PASS migrate exit 0
+2026-11-26T03:44:53Z PASS alembic_version 0005
+2026-11-26T03:44:53Z PASS workflow constraint includes contained
+2026-11-26T03:45:08Z PASS api container healthy
+2026-11-26T03:45:08Z PASS /health/live 200 {"status":"live"}
+2026-11-26T03:45:08Z PASS /health/ready 200 {"status":"ready","checks":{"database":"ok","schema":"ok"},"version":"0.1.0"}
+2026-11-26T03:45:08Z PASS 8080 listeners: 127.0.0.1:8080 172.31.42.216:8080 
+2026-11-26T03:45:08Z PASS worker running
+2026-11-26T03:45:08Z == 5. runner
+2026-11-26T03:45:10Z PASS runner restarted, active
+2026-11-26T03:45:10Z PASS lab-runner-1 online (docker), heartbeat after the restart
+2026-11-26T03:45:10Z == 6. lab telemetry and reachability
+2026-11-26T03:45:11Z PASS lab container support-agent -> http://172.31.42.216:8080/health/live: 200
+2026-11-26T03:45:11Z PASS lab telemetry ingested by the new api (started 2026-11-26T03:44:52.4115004Z): 3 events
+2026-11-26T03:45:11Z PASS public https://gt.wulisu.top/health/live 200
+2026-11-26T03:45:11Z PASS public console / 200
+2026-11-26T03:45:11Z == 7. integrity and records
+2026-11-26T03:45:13Z PASS audit chain after: True 2089 None None
+2026-11-26T03:45:13Z PASS all 3065 pre-deploy rows unchanged (incl. audit seq<=2088); new rows: 
+2026-11-26T03:45:13Z PASS worker log: no ERROR/Traceback since the deploy
+2026-11-26T03:45:13Z DEPLOY PASS: 336aff859 (feature code 8bd5777); evidence /var/lib/ghosttrace-evidence/deploy-20261126T034400Z

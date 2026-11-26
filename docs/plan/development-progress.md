@@ -577,7 +577,7 @@ Evidence-based log. Test counts come from actual runs in this environment
 | 远端 CI | 45743931762：backend、web、e2e、dependency-audit 全部 success |
 | 测试（CI 日志实数） | `pytest -m "not docker"` 793 passed；sandbox 策略 22 passed；Vitest 79 passed（11 个文件）；Playwright 103 passed（Chromium，4 个视口） |
 | 静态检查 | ruff、mypy（160 个文件）、TypeScript typecheck、build 通过；reuse ledger `--check` 通过（57.6 % / 65.1 %，ADR-0018 接受）；secret scan 0 findings；pip-audit 和 pnpm audit 无已知漏洞 |
-| 实验主机 | 仍运行 `e0605a4`（即 `26b374f`，见 `docs/evidence/lab-2026-11-25/SUMMARY.md` 的映射表）；发布版本尚未部署 |
+| 实验主机 | 2026-11-26 03:44Z 起运行 `336aff8`（功能代码 `8bd5777`），0005 已迁移，基础设施检查全部 PASS（`docs/evidence/deploy-2026-11-26/`）；此前运行 `e0605a4`（即 `26b374f`） |
 
 ### 时间线
 

@@ -57,13 +57,14 @@ this section summarises the gaps (state of 2026-11-25; integration items 2026-11
   passed (`docs/evidence/rl04-2026-11-25/`). It has not been run on the lab
   host's deployed control plane, so RL-04 stays NOT_RUN. Data imported from a
   replay-mode LayerTrace is labelled `replayed`, never as live observations.
-- **Not yet on the lab host** (state of 2026-11-26). The release version
-  `main` = `8bd5777` passed CI but is not deployed. Its historical-data
-  features have therefore only run in tests:
-  - the workflow reconciliation of the stuck incidents (dry-run report,
-    owner-authorised apply);
-  - migration `0005` and the `contained` state;
-  - the security review of the blocked-export incidents.
+- **Deployed, acceptance pending** (state of 2026-11-26). The release
+  version (`main` = `336aff8`, feature code `8bd5777`) runs on the lab host
+  with migration `0005` applied. The infrastructure checks passed. These have
+  not run on the lab host yet:
+  - the workflow reconciliation of the stuck incidents: the dry-run report
+    exists, the apply waits for the owner;
+  - the R12 recovery check;
+  - the security review that sets `contained`.
   The live judge read-only console run (`pnpm e2e:live`) is NOT_RUN. The
   Playwright suite runs in CI against the real API with recorded, redacted
   evidence, not against the lab host.

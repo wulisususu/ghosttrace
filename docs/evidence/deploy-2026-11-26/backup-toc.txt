@@ -1,0 +1,190 @@
+;
+; Archive created at 2026-11-26 03:44:03 UTC
+;     dbname: ghosttrace
+;     TOC Entries: 179
+;     Compression: gzip
+;     Dump Version: 1.15-0
+;     Format: CUSTOM
+;     Integer: 4 bytes
+;     Offset: 8 bytes
+;     Dumped from database version: 16.4
+;     Dumped by pg_dump version: 16.4
+;
+;
+; Selected TOC Entries:
+;
+215; 1259 16385 TABLE public alembic_version ghosttrace
+227; 1259 16512 TABLE public alerts ghosttrace
+241; 1259 16793 TABLE public approvals ghosttrace
+228; 1259 16536 TABLE public artifacts ghosttrace
+216; 1259 16390 TABLE public audit_events ghosttrace
+229; 1259 16550 TABLE public diagnoses ghosttrace
+230; 1259 16575 TABLE public events ghosttrace
+231; 1259 16599 TABLE public evidence ghosttrace
+237; 1259 16703 TABLE public fault_samples ghosttrace
+217; 1259 16401 TABLE public idempotency_records ghosttrace
+232; 1259 16617 TABLE public incident_transitions ghosttrace
+218; 1259 16408 TABLE public incidents ghosttrace
+219; 1259 16425 TABLE public jobs ghosttrace
+244; 1259 16863 TABLE public lab_applies ghosttrace
+238; 1259 16723 TABLE public lab_experiments ghosttrace
+220; 1259 16441 TABLE public llm_usage ghosttrace
+239; 1259 16739 TABLE public patch_candidates ghosttrace
+221; 1259 16448 TABLE public projects ghosttrace
+233; 1259 16631 TABLE public relationships ghosttrace
+242; 1259 16815 TABLE public reproductions ghosttrace
+234; 1259 16655 TABLE public resource_aliases ghosttrace
+235; 1259 16671 TABLE public resource_snapshots ghosttrace
+222; 1259 16457 TABLE public resources ghosttrace
+223; 1259 16470 TABLE public runners ghosttrace
+224; 1259 16480 TABLE public security_events ghosttrace
+225; 1259 16491 TABLE public silences ghosttrace
+226; 1259 16500 TABLE public source_statuses ghosttrace
+236; 1259 16685 TABLE public targets ghosttrace
+240; 1259 16767 TABLE public task_runs ghosttrace
+243; 1259 16841 TABLE public verification_runs ghosttrace
+3741; 0 16385 TABLE DATA public alembic_version ghosttrace
+3753; 0 16512 TABLE DATA public alerts ghosttrace
+3767; 0 16793 TABLE DATA public approvals ghosttrace
+3754; 0 16536 TABLE DATA public artifacts ghosttrace
+3742; 0 16390 TABLE DATA public audit_events ghosttrace
+3755; 0 16550 TABLE DATA public diagnoses ghosttrace
+3756; 0 16575 TABLE DATA public events ghosttrace
+3757; 0 16599 TABLE DATA public evidence ghosttrace
+3763; 0 16703 TABLE DATA public fault_samples ghosttrace
+3743; 0 16401 TABLE DATA public idempotency_records ghosttrace
+3758; 0 16617 TABLE DATA public incident_transitions ghosttrace
+3744; 0 16408 TABLE DATA public incidents ghosttrace
+3745; 0 16425 TABLE DATA public jobs ghosttrace
+3770; 0 16863 TABLE DATA public lab_applies ghosttrace
+3764; 0 16723 TABLE DATA public lab_experiments ghosttrace
+3746; 0 16441 TABLE DATA public llm_usage ghosttrace
+3765; 0 16739 TABLE DATA public patch_candidates ghosttrace
+3747; 0 16448 TABLE DATA public projects ghosttrace
+3759; 0 16631 TABLE DATA public relationships ghosttrace
+3768; 0 16815 TABLE DATA public reproductions ghosttrace
+3760; 0 16655 TABLE DATA public resource_aliases ghosttrace
+3761; 0 16671 TABLE DATA public resource_snapshots ghosttrace
+3748; 0 16457 TABLE DATA public resources ghosttrace
+3749; 0 16470 TABLE DATA public runners ghosttrace
+3750; 0 16480 TABLE DATA public security_events ghosttrace
+3751; 0 16491 TABLE DATA public silences ghosttrace
+3752; 0 16500 TABLE DATA public source_statuses ghosttrace
+3762; 0 16685 TABLE DATA public targets ghosttrace
+3766; 0 16767 TABLE DATA public task_runs ghosttrace
+3769; 0 16841 TABLE DATA public verification_runs ghosttrace
+3440; 2606 16389 CONSTRAINT public alembic_version alembic_version_pkc ghosttrace
+3490; 2606 16521 CONSTRAINT public alerts pk_alerts ghosttrace
+3553; 2606 16803 CONSTRAINT public approvals pk_approvals ghosttrace
+3495; 2606 16543 CONSTRAINT public artifacts pk_artifacts ghosttrace
+3444; 2606 16396 CONSTRAINT public audit_events pk_audit_events ghosttrace
+3498; 2606 16561 CONSTRAINT public diagnoses pk_diagnoses ghosttrace
+3507; 2606 16586 CONSTRAINT public events pk_events ghosttrace
+3514; 2606 16608 CONSTRAINT public evidence pk_evidence ghosttrace
+3536; 2606 16711 CONSTRAINT public fault_samples pk_fault_samples ghosttrace
+3448; 2606 16407 CONSTRAINT public idempotency_records pk_idempotency_records ghosttrace
+3517; 2606 16624 CONSTRAINT public incident_transitions pk_incident_transitions ghosttrace
+3452; 2606 16420 CONSTRAINT public incidents pk_incidents ghosttrace
+3458; 2606 16436 CONSTRAINT public jobs pk_jobs ghosttrace
+3564; 2606 16872 CONSTRAINT public lab_applies pk_lab_applies ghosttrace
+3539; 2606 16732 CONSTRAINT public lab_experiments pk_lab_experiments ghosttrace
+3463; 2606 16446 CONSTRAINT public llm_usage pk_llm_usage ghosttrace
+3542; 2606 16748 CONSTRAINT public patch_candidates pk_patch_candidates ghosttrace
+3465; 2606 16454 CONSTRAINT public projects pk_projects ghosttrace
+3522; 2606 16641 CONSTRAINT public relationships pk_relationships ghosttrace
+3557; 2606 16824 CONSTRAINT public reproductions pk_reproductions ghosttrace
+3525; 2606 16663 CONSTRAINT public resource_aliases pk_resource_aliases ghosttrace
+3529; 2606 16678 CONSTRAINT public resource_snapshots pk_resource_snapshots ghosttrace
+3470; 2606 16466 CONSTRAINT public resources pk_resources ghosttrace
+3474; 2606 16477 CONSTRAINT public runners pk_runners ghosttrace
+3480; 2606 16488 CONSTRAINT public security_events pk_security_events ghosttrace
+3482; 2606 16499 CONSTRAINT public silences pk_silences ghosttrace
+3484; 2606 16509 CONSTRAINT public source_statuses pk_source_statuses ghosttrace
+3531; 2606 16695 CONSTRAINT public targets pk_targets ghosttrace
+3549; 2606 16777 CONSTRAINT public task_runs pk_task_runs ghosttrace
+3560; 2606 16851 CONSTRAINT public verification_runs pk_verification_runs ghosttrace
+3492; 2606 16523 CONSTRAINT public alerts uq_alert_source ghosttrace
+3446; 2606 16398 CONSTRAINT public audit_events uq_audit_seq ghosttrace
+3500; 2606 16563 CONSTRAINT public diagnoses uq_diagnosis_revision ghosttrace
+3509; 2606 16588 CONSTRAINT public events uq_event_project_source_id ghosttrace
+3454; 2606 16422 CONSTRAINT public incidents uq_incident_fingerprint ghosttrace
+3460; 2606 16438 CONSTRAINT public jobs uq_job_idempotency_key ghosttrace
+3566; 2606 16874 CONSTRAINT public lab_applies uq_lab_apply_approval ghosttrace
+3544; 2606 16750 CONSTRAINT public patch_candidates uq_patch_diagnosis_version ghosttrace
+3467; 2606 16456 CONSTRAINT public projects uq_projects_uuid ghosttrace
+3472; 2606 16468 CONSTRAINT public resources uq_resource_identity ghosttrace
+3476; 2606 16479 CONSTRAINT public runners uq_runner_name ghosttrace
+3486; 2606 16511 CONSTRAINT public source_statuses uq_source_status_identity ghosttrace
+3533; 2606 16697 CONSTRAINT public targets uq_target_project_name ghosttrace
+3551; 2606 16779 CONSTRAINT public task_runs uq_task_run_project_task ghosttrace
+3487; 1259 16534 INDEX public ix_alert_fingerprint ghosttrace
+3488; 1259 16535 INDEX public ix_alert_resource ghosttrace
+3523; 1259 16669 INDEX public ix_alias_resource ghosttrace
+3493; 1259 16549 INDEX public ix_artifact_job ghosttrace
+3441; 1259 16399 INDEX public ix_audit_entity ghosttrace
+3442; 1259 16400 INDEX public ix_audit_time ghosttrace
+3496; 1259 16574 INDEX public ix_diagnosis_incident ghosttrace
+3501; 1259 16594 INDEX public ix_event_event_id ghosttrace
+3502; 1259 16595 INDEX public ix_event_resolution ghosttrace
+3503; 1259 16596 INDEX public ix_event_resource_time ghosttrace
+3504; 1259 16597 INDEX public ix_event_trace ghosttrace
+3505; 1259 16598 INDEX public ix_event_type_time ghosttrace
+3510; 1259 16614 INDEX public ix_evidence_kind ghosttrace
+3511; 1259 16615 INDEX public ix_evidence_resource ghosttrace
+3512; 1259 16616 INDEX public ix_evidence_source_ref ghosttrace
+3537; 1259 17057 INDEX public ix_experiment_status ghosttrace
+3534; 1259 16722 INDEX public ix_fault_sample_incident ghosttrace
+3449; 1259 16423 INDEX public ix_incident_state ghosttrace
+3515; 1259 16630 INDEX public ix_incident_transition ghosttrace
+3450; 1259 16424 INDEX public ix_incident_workflow ghosttrace
+3455; 1259 16439 INDEX public ix_job_claim ghosttrace
+3456; 1259 16440 INDEX public ix_job_lease ghosttrace
+3561; 1259 16890 INDEX public ix_lab_apply_patch ghosttrace
+3562; 1259 16891 INDEX public ix_lab_apply_status ghosttrace
+3461; 1259 16447 INDEX public ix_llm_usage_time ghosttrace
+3540; 1259 16766 INDEX public ix_patch_incident ghosttrace
+3518; 1259 16652 INDEX public ix_relationship_from ghosttrace
+3519; 1259 16653 INDEX public ix_relationship_to ghosttrace
+3520; 1259 16654 INDEX public ix_relationship_valid ghosttrace
+3555; 1259 16840 INDEX public ix_reproduction_incident ghosttrace
+3468; 1259 16469 INDEX public ix_resource_project_kind ghosttrace
+3477; 1259 16489 INDEX public ix_security_event_time ghosttrace
+3478; 1259 16490 INDEX public ix_security_event_trace ghosttrace
+3527; 1259 16684 INDEX public ix_snapshot_resource_time ghosttrace
+3545; 1259 16790 INDEX public ix_task_run_instance_time ghosttrace
+3546; 1259 16791 INDEX public ix_task_run_status ghosttrace
+3547; 1259 16792 INDEX public ix_task_run_trace ghosttrace
+3558; 1259 16862 INDEX public ix_verification_patch ghosttrace
+3526; 1259 16670 INDEX public uq_alias_active ghosttrace
+3554; 1259 16814 INDEX public uq_approval_one_active_per_patch ghosttrace
+3567; 2606 16524 FK CONSTRAINT public alerts fk_alerts_parent_alert_id_alerts ghosttrace
+3568; 2606 16529 FK CONSTRAINT public alerts fk_alerts_resource_id_resources ghosttrace
+3588; 2606 16804 FK CONSTRAINT public approvals fk_approvals_patch_id_patch_candidates ghosttrace
+3589; 2606 16809 FK CONSTRAINT public approvals fk_approvals_target_id_targets ghosttrace
+3569; 2606 16544 FK CONSTRAINT public artifacts fk_artifacts_job_id_jobs ghosttrace
+3570; 2606 16564 FK CONSTRAINT public diagnoses fk_diagnoses_incident_id_incidents ghosttrace
+3571; 2606 16569 FK CONSTRAINT public diagnoses fk_diagnoses_symptom_resource_id_resources ghosttrace
+3572; 2606 16589 FK CONSTRAINT public events fk_events_resource_id_resources ghosttrace
+3573; 2606 16609 FK CONSTRAINT public evidence fk_evidence_resource_id_resources ghosttrace
+3580; 2606 16712 FK CONSTRAINT public fault_samples fk_fault_samples_incident_id_incidents ghosttrace
+3581; 2606 16717 FK CONSTRAINT public fault_samples fk_fault_samples_target_id_targets ghosttrace
+3574; 2606 16625 FK CONSTRAINT public incident_transitions fk_incident_transitions_incident_id_incidents ghosttrace
+3595; 2606 16875 FK CONSTRAINT public lab_applies fk_lab_applies_approval_id_approvals ghosttrace
+3596; 2606 16880 FK CONSTRAINT public lab_applies fk_lab_applies_patch_id_patch_candidates ghosttrace
+3597; 2606 16885 FK CONSTRAINT public lab_applies fk_lab_applies_target_id_targets ghosttrace
+3582; 2606 16733 FK CONSTRAINT public lab_experiments fk_lab_experiments_target_id_targets ghosttrace
+3583; 2606 16751 FK CONSTRAINT public patch_candidates fk_patch_candidates_diagnosis_id_diagnoses ghosttrace
+3584; 2606 16756 FK CONSTRAINT public patch_candidates fk_patch_candidates_incident_id_incidents ghosttrace
+3585; 2606 16761 FK CONSTRAINT public patch_candidates fk_patch_candidates_target_id_targets ghosttrace
+3575; 2606 16642 FK CONSTRAINT public relationships fk_relationships_from_id_resources ghosttrace
+3576; 2606 16647 FK CONSTRAINT public relationships fk_relationships_to_id_resources ghosttrace
+3590; 2606 16825 FK CONSTRAINT public reproductions fk_reproductions_diagnosis_id_diagnoses ghosttrace
+3591; 2606 16830 FK CONSTRAINT public reproductions fk_reproductions_fault_sample_id_fault_samples ghosttrace
+3592; 2606 16835 FK CONSTRAINT public reproductions fk_reproductions_incident_id_incidents ghosttrace
+3577; 2606 16664 FK CONSTRAINT public resource_aliases fk_resource_aliases_resource_id_resources ghosttrace
+3578; 2606 16679 FK CONSTRAINT public resource_snapshots fk_resource_snapshots_resource_id_resources ghosttrace
+3579; 2606 16698 FK CONSTRAINT public targets fk_targets_project_id_projects ghosttrace
+3586; 2606 16780 FK CONSTRAINT public task_runs fk_task_runs_service_instance_id_resources ghosttrace
+3587; 2606 16785 FK CONSTRAINT public task_runs fk_task_runs_trigger_event_id_events ghosttrace
+3593; 2606 16852 FK CONSTRAINT public verification_runs fk_verification_runs_patch_id_patch_candidates ghosttrace
+3594; 2606 16857 FK CONSTRAINT public verification_runs fk_verification_runs_reproduction_id_reproductions ghosttrace

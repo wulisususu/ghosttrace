@@ -1,0 +1,9 @@
+Stopping ghosttrace-runner.service - GhostTrace lab runner (pull protocol)...
+ghosttrace-runner.service: Deactivated successfully.
+Stopped ghosttrace-runner.service - GhostTrace lab runner (pull protocol).
+ghosttrace-runner.service: Consumed 10min 56.100s CPU time over 20h 30min 39.557s wall clock time, 100.2M memory peak.
+Started ghosttrace-runner.service - GhostTrace lab runner (pull protocol).
+INFO:httpx:HTTP Request: POST http://127.0.0.1:8080/api/v1/runners/enroll-challenge "HTTP/1.1 201 Created"
+INFO:httpx:HTTP Request: POST http://127.0.0.1:8080/api/v1/runners/register "HTTP/1.1 201 Created"
+INFO:httpx:HTTP Request: POST http://127.0.0.1:8080/api/v1/runner/heartbeat "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: POST http://127.0.0.1:8080/api/v1/runner/jobs/claim "HTTP/1.1 204 No Content"
