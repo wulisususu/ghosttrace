@@ -32,20 +32,25 @@ Read-only checks run before the repository is made public. Nothing was changed b
     - `lab-2026-11-23/ai-8-strict.json`: the host file was regenerated at 09:52Z with a newer checker output format
       (same verdict, STRICT_PASS). The repository copy is the 08:26Z version that was committed.
 
-## 3. Personal data in commit metadata (owner decision)
+## 3. Personal data in commit metadata
 
-Making the repository public publishes every commit's author and committer name and e-mail.
+Making the repository public publishes every commit's author and committer name and e-mail, on every branch.
 
-| Identity | Author/committer entries | Note |
+**State on GitHub, checked 2026-11-26 after the owner's force-push of `main` (`3025712` → `e8a1d29`):**
+
+| Ref | Identities | Note |
 |---|---|---|
-| `GhostTrace Developer <…@privaterelay.appleid.com>` | 188 | the owner's Apple private-relay address |
-| `MoQiwen <…@qq.com>` | 112 | a personal QQ address |
-| `Kiro IDE <kiro-ide@users.noreply.github.com>` | 76 (28 commits on `main`) | `.kiro/steering/git.md` notes GitHub maps this address to an unrelated account named `kiro-ide` |
-| `Kiro IDE <kiro-ide@ghosttrace.invalid>` | 82 | after the 2026-11-25 rewrite |
+| `main` (189 commits) | `Kiro IDE <kiro-ide@ghosttrace.invalid>` only | trees, dates and messages unchanged; ids mapped in `docs/evidence/commit-id-map-2026-11-26.md`. 64 messages still carry a `Co-Authored-By: Claude Opus 5.5` trailer and 51 a `Co-Authored-By: Kiro IDE` trailer |
+| `integration/2026-11-24`, `integration/2026-11-26` | `GhostTrace Developer <…@privaterelay.appleid.com>`, `MoQiwen <…@qq.com>`, `Kiro IDE <kiro@users.noreply.github.com>`, `Kiro IDE <kiro-ide@ghosttrace.invalid>` | not rewritten; they still publish the private-relay and QQ addresses |
+| tags | none | |
 
-Changing any of these would rewrite published history and every commit id cited in specs and evidence. Such a rewrite
-needs the owner's explicit decision; the agent will not do it. The local branch `backup/claude-code-history-2026-11-08`
-has never been pushed. Leave it unpushed unless the owner decides otherwise.
+The secret scan in §1 still holds for the rewritten `main`: every tree and message is identical to the scanned history.
+
+Open for the owner: whether to delete the two `integration/*` branches on GitHub before the repository is public,
+and which identity the final-delivery commits on `docs/final-smokes-archive-2026-11-26` should carry. Those commits
+were made in a Claude Code session; the agent does not commit under the Kiro IDE identity. Local backup refs, never
+pushed: `backup/main-before-rewrite-2026-11-26`, `backup/final-smokes-archive-pre-rewrite-2026-11-26`,
+`backup/claude-code-history-2026-11-08`.
 
 ## 4. Open before publication
 

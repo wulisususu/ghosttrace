@@ -6,7 +6,7 @@
 
 ## Requirement 1 — Evidence
 
-1.1 The three final smokes on the release version (`336aff8`) are in the repository, byte-identical to the lab-host
+1.1 The three final smokes on the release version (`336aff8`, `3bf1f5a` after the 2026-11-26 rewrite) are in the repository, byte-identical to the lab-host
     originals: GT-F004 `final-1`, GT-F001 `ai-final-1` and GT-F002 `mcp-final-1`. Each file is listed in
     `docs/evidence/final-smokes-2026-11-26/SHA256SUMS`.
 1.2 Every checksum file in `docs/evidence/` verifies.
@@ -37,8 +37,10 @@
 
 5.1 Before the repository is made public, checks cover the license and notices, secrets in the whole history, and
     personal data in files.
-5.2 Existing commit metadata is accepted as-is (owner decision 2026-11-26). History is not rewritten and not
-    force-pushed.
+5.2 The agent does not rewrite or force-push history (owner decision 2026-11-26). The owner force-pushed `main` on
+    2026-11-26 with every commit under `Kiro IDE <kiro-ide@ghosttrace.invalid>`; trees and messages are unchanged and
+    old ids are mapped in `docs/evidence/commit-id-map-2026-11-26.md`. Documents keep the ids that were current when
+    they were written.
 
 ## Requirement 6 — Owner-gated release steps
 

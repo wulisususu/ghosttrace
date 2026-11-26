@@ -5,7 +5,7 @@ Everything here needs a real Docker host. **This file is the source of truth for
 
 **Summary (2026-11-26):** PASS RL-01, 02, 03, 04, 06, 07, 08, 09, 10, 11, 13, 14, 15 · NOT_RUN RL-05, 12.
 RL-04 moved from NOT_RUN to PASS on 2026-11-26 (D2 on the lab host, owner-authorised, `docs/evidence/rl04-2026-11-26-d2/`). The release version was deployed on 2026-11-26 03:44–03:45Z (owner-authorised):
-`main` = `336aff8`, feature code `8bd5777` (work packages A–D plus the P0 commit-before-response fix, CI 45743931762),
+`main` = `336aff8`, feature code `8bd5777` (`3bf1f5a` / `a9fe7dc` after the 2026-11-26 rewrite, `docs/evidence/commit-id-map-2026-11-26.md`) (work packages A–D plus the P0 commit-before-response fix, CI 45743931762),
 migration 0005 applied, every infrastructure check PASS, all 3065 pre-deploy record rows unchanged, audit chain ok
 (`docs/evidence/deploy-2026-11-26/`). Pre-deploy drills: `docs/evidence/predeploy-2026-11-26/`. The post-deploy
 acceptance on 2026-11-26: R12 recovery by one real `GET /health` PASS, live judge read-only view 4/4 PASS,

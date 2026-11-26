@@ -5,7 +5,8 @@
 
 - **Tagged commit:** `<main commit after the final docs merge>`
 - **CI run on that commit:** `<GitHub Actions run id>` (backend, web, e2e, dependency-audit)
-- **Deployed on the lab host:** `336aff8` (feature code `8bd5777`); the commits after it change only documents and evidence.
+- **Deployed on the lab host:** `336aff8` (feature code `8bd5777`), on `main` now `3bf1f5a` / `a9fe7dc` after the
+  2026-11-26 history rewrite (`docs/evidence/commit-id-map-2026-11-26.md`); the commits after it change only documents and evidence.
 
 ## What GhostTrace does
 

@@ -16,7 +16,7 @@ sandbox, and applies it to the lab only after a human approves.
 > closed loops in which an LLM diagnosis and an LLM patch went through real
 > sandbox verification, owner approval and a staged `business_recovered`;
 > GT-F002 has 3. The last of each (`ai-final-1`, `mcp-final-1`) ran on the release version
-> `336aff8` on 2026-11-26, together with a GT-F004 smoke. One model, two faults. RL-05 and RL-12 are still
+> `336aff8` (`3bf1f5a` on today's `main`, see [commit-id map](docs/evidence/commit-id-map-2026-11-26.md)) on 2026-11-26, together with a GT-F004 smoke. One model, two faults. RL-05 and RL-12 are still
 > NOT_RUN; RL-04 (live LayerTrace adapter) passed on the lab host on 2026-11-26. Per-item results: [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md).
 
 ## Built on

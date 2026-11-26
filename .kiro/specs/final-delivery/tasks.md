@@ -1,11 +1,12 @@
 # Implementation Plan — Final delivery (v1.0.0)
 
-> Branch `docs/final-smokes-archive-2026-11-26`, cut from `main` `3025712`. `[x]` = done with the named evidence.
+> Branch `docs/final-smokes-archive-2026-11-26`, cut from `main` `3025712`, re-based on the rewritten `main` `e8a1d29` on 2026-11-26 (same tree). `[x]` = done with the named evidence.
 
 - [x] 1. Archive the final smokes and verify SHA-256: repository copies identical to the lab-host originals, 9/9
-  `SHA256SUMS` OK (`0a5614f`, re-checked 2026-11-26)
+  `SHA256SUMS` OK, both backup-dump checksums match on the host (`7eaf51b`, re-checked 2026-11-26 after the rebase)
   - _Requirements: 1.1, 1.2_
-- [x] 2. Sync README / README.zh-CN / limitations / RL sync line with `remote-lab-pending.md` (`b4f51dd`)
+- [x] 2. Sync README / README.zh-CN / limitations / RL sync line with `remote-lab-pending.md` (`8f11710`); old commit ids
+  mapped to the rewritten `main` in `docs/evidence/commit-id-map-2026-11-26.md`
   - _Requirements: 2.1_
 - [ ] 3. `docs/kiro-usage.md`: record every AI tool truthfully
   - _Requirements: 3.1_

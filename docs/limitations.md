@@ -64,7 +64,8 @@ this section summarises the gaps (state of 2026-11-25; integration items and fin
   (`LAYERTRACE_ENABLED=false`). Data imported from a replay-mode LayerTrace is
   labelled `replayed`, never as live observations.
 - **Deployed** (state of 2026-11-26). The release version (`main` =
-  `336aff8`, feature code `8bd5777`) runs on the lab host with migration
+  `336aff8`, feature code `8bd5777`; `3bf1f5a` and `a9fe7dc` after the 2026-11-26
+  rewrite, see `docs/evidence/commit-id-map-2026-11-26.md`) runs on the lab host with migration
   `0005` applied. Done there on 2026-11-26:
   - the R12 recovery: one real `GET /health` closed the alert, and the gate
     resolved the incident;
