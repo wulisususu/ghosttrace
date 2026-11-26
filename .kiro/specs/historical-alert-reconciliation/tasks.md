@@ -37,7 +37,7 @@
   - ruff、mypy（157 个文件）、reuse ledger（全仓和 core）、secret scan 均无问题；
   - `pytest -m "not docker"` 755 passed；
   - web typecheck 通过、Vitest 70 passed、build 通过。
-- [ ] 6b. 推送分支；远端 CI 通过后申请合并，排在 A 之后（把 main 合入本分支，不做 rebase）
+- [x] 6b. 推送分支 `1ec8db5`，CI 45665905878 通过；2026-11-26 以 `--no-ff` 合并进 `integration/2026-11-26`，排在 A 之后，不做 rebase。与 A 的冲突（`incidents/workflow.py` 的 `transition()` 两个关键字参数、`Incidents.tsx` 的导入、i18n 新增的两个块）手工合并为同时保留，集成 CI 45738680851 通过
   - _Requirements: 5.2_
 - [ ] 7. 实验主机操作（需负责人单独授权，串行执行）：
   - 空闲时部署，先 `pg_dump` 备份，再执行迁移 0005（单独授权）；

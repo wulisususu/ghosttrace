@@ -36,7 +36,7 @@
   - ruff、mypy（158 个文件）、reuse ledger（全树和 core）、secret scan 均无问题；
   - `pytest -m "not docker"` 766 passed；
   - web typecheck 通过、Vitest 74 passed、build 通过。
-- [ ] 7b. 推送分支，等远端 CI 通过后申请合并。
+- [x] 7b. 推送分支 `31fe848`，CI 45663440115 通过；2026-11-26 按负责人授权以 `--no-ff` 合并进 `integration/2026-11-26`（第一个合并），集成 CI 45738680851 通过。
   - _Requirements: 7.2_
 - [ ] 8. 实验主机（需负责人授权）：
   - 空闲时部署，先做 `pg_dump` 备份；

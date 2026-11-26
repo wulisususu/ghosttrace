@@ -8,7 +8,7 @@ submission material.
 
 Per-item results and acceptance commands are in
 [plan/remote-lab-pending.md](plan/remote-lab-pending.md), the source of truth;
-this section summarises the gaps (state of 2026-11-25).
+this section summarises the gaps (state of 2026-11-25; integration items 2026-11-26).
 
 - **One lab host, not the target topology.** Everything real ran on one AWS
   EC2 VM. The control plane runs on rootful Docker and the lab stack and
@@ -57,6 +57,24 @@ this section summarises the gaps (state of 2026-11-25).
   passed (`docs/evidence/rl04-2026-11-25/`). It has not been run on the lab
   host's deployed control plane, so RL-04 stays NOT_RUN. Data imported from a
   replay-mode LayerTrace is labelled `replayed`, never as live observations.
+- **Not yet on the lab host** (state of 2026-11-26). The integration branch
+  `integration/2026-11-26` passed CI but is not deployed. Its historical-data
+  features have therefore only run in tests:
+  - the workflow reconciliation of the stuck incidents (dry-run report,
+    owner-authorised apply);
+  - migration `0005` and the `contained` state;
+  - the security review of the blocked-export incidents.
+  The live judge read-only console run (`pnpm e2e:live`) is NOT_RUN. The
+  Playwright suite runs in CI against the real API with recorded, redacted
+  evidence, not against the lab host.
+- **Commit before response** (P0 spec `transaction-commit-before-response`).
+  25 critical write routes commit before the response is sent. Tests on a real
+  uvicorn server cover immediate reads, immediate idempotent retries and a
+  failed commit, which returns 500 and leaves no data. The other 23 write
+  routes still commit after the response, so a failed commit there can follow
+  a 2xx. They are telemetry ingest, `security/decide`, probes, runner
+  registration and heartbeat, targets and identity reassociation. They were
+  audited and left for a separate decision.
 - **CLI lab shortcuts** (`make demo-f001`, `verify-demo`, `lab-restore`) are
   not wired to the lab and print `NOT_RUN`. The console and the API drive
   the lab.

@@ -47,9 +47,9 @@
   - Playwright 103 passed，0 skipped，用时约 1 分钟。
   - Vitest 71 passed。
   - typecheck 和 build 通过；ruff、ledger、secret scan 通过。
-- [ ] 7b. CI 新增 `e2e` job：缓存浏览器，并在 `always()` 时上传 `playwright-report` 和 `playwright-results` 两个 artifact，保留 14 天。需要在远端实际跑通。
+- [x] 7b. CI 新增 `e2e` job：缓存浏览器，并在 `always()` 时上传 `playwright-report` 和 `playwright-results` 两个 artifact，保留 14 天。远端实际跑通：CI 45669096652 的 e2e 通过，两个 artifact 已上传。
   - _Requirements: 7_
-- [ ] 8. 推送分支，远端 CI 通过后申请合并（顺序在 A、B 之后）。
+- [x] 8. 推送分支 `4f3bf61`，CI 45669096652 通过；2026-11-26 合并进 `integration/2026-11-26`（在 A、B 之后，无冲突）。集成后 Playwright 103 passed（VPS 与集成 CI 45738680851 一致）。
   - _Requirements: 9.1_
 - [ ] 9. 线上评委只读验收：
   - 需要负责人提供令牌或授权使用现有的 `judge-viewer` 令牌。

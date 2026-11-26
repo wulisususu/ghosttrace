@@ -80,7 +80,7 @@ Fault scenarios in the lab target (`examples/customer-support-agent/faults/`):
 
 | Area | State | Evidence |
 |---|---|---|
-| Ingestion, identity, incidents, diagnosis rules, LLM-hypothesis validation, job queue, approvals, audit chain, API, bilingual console (English default, 中文 switch) | Implemented and tested against real PostgreSQL 16 | CI run 45565911860 on `e0605a4` (now `26b374f` on `main`, same tree): `pytest -m "not docker"` 749 passed, `pnpm test` 68 passed |
+| Ingestion, identity, incidents, diagnosis rules, LLM-hypothesis validation, job queue, approvals, audit chain, API, bilingual console (English default, 中文 switch) | Implemented and tested against real PostgreSQL 16 | Integration CI run 45738680851 on `6c33e1e` (`integration/2026-11-26`): `pytest -m "not docker"` 790 passed, `pnpm test` 79 passed, Playwright 103 passed |
 | AI Aegis decisions at the agent's tool boundary (GT-F004) | Tested in-process with the real `ai-aegis` package; denied tools proven not executed by a sentinel file | `examples/customer-support-agent/tests/test_gt_f004_injection.py` |
 | GT-F001 up to a rules diagnosis at the faulty line | Tested in-process with the real faulted code from the lab repository | `tests/integration/test_diagnosis.py` |
 | Lab-host container probe (vendored LayerTrace `vm_probe`) → GhostTrace: inventory, container exit → task interruption → R0 incident; unresolved-identity confirmation; OCSF export of tool decisions (AI Aegis encoder) | Tested with the real probe code against the real app and PostgreSQL; the Docker Engine API is replaced by recorded responses | `tests/integration/test_probe_ingestion.py`, `test_ocsf_export.py`, `tests/unit/test_probe_socket_proxy.py` |
@@ -207,10 +207,11 @@ repository, artifacts) and can be deleted when nothing is running.
 make lint typecheck test test-web ledger audit
 ```
 
-- Backend: 749 tests in CI run 45565911860 on `e0605a4` (now `26b374f`, same tree) (unit, ported LayerTrace upstream tests, integration against real PostgreSQL, API contract, migrations, security; `-m "not docker"`). Docker-marked tests and the sandbox escape suite run on the lab host (`make sandbox-attack-tests`, RL-08).
-- Console: 68 tests in 9 files (Vitest + Testing Library), including dictionary completeness for English and Chinese and the language switch; `pnpm build`.
+- Backend: 790 tests in integration CI run 45738680851 on `6c33e1e` (unit, ported LayerTrace upstream tests, integration against real PostgreSQL, API contract, migrations, security, commit-before-response on a real uvicorn server; `-m "not docker"`). Docker-marked tests and the sandbox escape suite run on the lab host (`make sandbox-attack-tests`, RL-08).
+- Console: 79 tests in 11 files (Vitest + Testing Library), including dictionary completeness for English and Chinese and the language switch; `pnpm build`.
+- Console end to end: 103 Playwright tests (Chromium, four viewports) against the real API and the built console with recorded, redacted evidence (`pnpm e2e`, CI job `e2e`, report uploaded as an artifact). The live judge read-only run (`pnpm e2e:live`) is NOT_RUN.
 - `make ledger`: upstream reuse accounting (`scripts/reuse_ledger.py`).
-- `make audit`: `pip-audit`, `pnpm audit`, secret scan. Last run in CI (run 45565911860, 2026-11-25, `dependency-audit` and the backend secret scan): passed.
+- `make audit`: `pip-audit`, `pnpm audit`, secret scan. Last run in CI (run 45738680851, 2026-11-26, `dependency-audit` and the backend secret scan): passed.
 
 ## Repository layout
 
