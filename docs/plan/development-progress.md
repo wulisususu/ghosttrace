@@ -559,3 +559,41 @@ Evidence-based log. Test counts come from actual runs in this environment
   - GT-F004（不用 Git）：同一状态链，无 Git 提交，`restored`、`restore_verified=true`。
   - 崩溃恢复路径只在集成测试中验证，未在主机上制造崩溃。
 - 仍未做：GT-F001 5/5、RL-13 失败路径、GT-F002/F003、RL-04/05/12、RL-15 的审批与应用（需重跑）。
+
+## 2026-11-12 – 2026-11-26 汇总：实验主机迭代、两次集成与发布版本（Kiro IDE）
+
+> 本节由 2026-11-26 的 Kiro IDE 会话补写，统一最终版本、CI 和测试数量。各阶段的细节和逐项结果以下列来源为准：
+> - 证据目录 `docs/evidence/`；
+> - RL 主记录 `docs/plan/remote-lab-pending.md`；
+> - 各 Spec 的 `tasks.md`。
+>
+> 历史分支的测试数是当时在各自分支上的结果，原样保留，不和最终数相加。
+
+### 发布版本
+
+| 项 | 值 |
+|---|---|
+| `main` | `8bd5777`（2026-11-26） |
+| 远端 CI | 45743931762：backend、web、e2e、dependency-audit 全部 success |
+| 测试（CI 日志实数） | `pytest -m "not docker"` 793 passed；sandbox 策略 22 passed；Vitest 79 passed（11 个文件）；Playwright 103 passed（Chromium，4 个视口） |
+| 静态检查 | ruff、mypy（160 个文件）、TypeScript typecheck、build 通过；reuse ledger `--check` 通过（57.6 % / 65.1 %，ADR-0018 接受）；secret scan 0 findings；pip-audit 和 pnpm audit 无已知漏洞 |
+| 实验主机 | 仍运行 `e0605a4`（即 `26b374f`，见 `docs/evidence/lab-2026-11-25/SUMMARY.md` 的映射表）；发布版本尚未部署 |
+
+### 时间线
+
+| 日期 | 内容 | 来源 |
+|---|---|---|
+| 11-12 – 11-13 | Kiro hooks；`lab-reliability` spec；GT-F002 3/3、GT-F003 3/3；RL-13 失败路径（回滚演练）PASS；RL-15 run 2 PASS；runner 修复 `1f6a566`、`823ca1c` | `docs/evidence/lab-2026-11-12/`、`.kiro/specs/lab-reliability/` |
+| 11-20 – 11-24 | LLM RCA、MCP 配置故障修复、恢复证据、审批清晰度、重开事故 workflow、任务恢复加固、引导演示等分支；GT-F001 run 3–11、GT-F002 run 1–4 | `docs/evidence/lab-2026-11-20/` 至 `lab-2026-11-24/`，对应 Spec |
+| 11-24 – 11-25 | 第一次集成 `integration/2026-11-24`（9 个分支，`e0605a4` → 改写署名后为 `26b374f`）：本地 pytest 749、Vitest 68，CI 45565911860；部署后冒烟 `ai-smoke-1`、`mcp-smoke-1` STRICT_PASS，GT-F004 PASS；RL-06、RL-15 改为 PASS；`main` 快进到 `d4eb06a` | `docs/evidence/lab-2026-11-25/` |
+| 11-25 | 赛前工作包第一阶段：只读审计和四套 Spec（A `ba0b0f0`、B `8f22eae`、C `942bc35`、D `221bc68`） | `docs/evidence/audit-2026-11-25/` |
+| 11-25 | 第二阶段各分支实现。各分支自己的结果：A `31fe848` pytest 766、Vitest 74，CI 45663440115；B `1ec8db5` pytest 755、Vitest 70，CI 45665905878；C `4f3bf61` Playwright 103、Vitest 71，CI 45669096652；D `b67025c` pytest 761，CI 45680937025，并在 VPS 上做了 D1 预演（步骤 0–9 PASS，不算 RL-04） | 各 Spec 的 tasks；`docs/evidence/rl04-2026-11-25/` |
+| 11-26 | 第二次集成 `integration/2026-11-26`：A→B→C→D `--no-ff`，A/B 冲突两边保留；集成 CI 45734750948（pytest 784、Vitest 79、Playwright 103） | `docs/plan/integration-report-2026-11-26.zh-CN.md` |
+| 11-26 | P0 commit-before-response 第一轮：25 个关键写接口，先复现后修复（`df349bf`），集成 CI 45738680851（pytest 790）；`main` 快进到 `3eb5e73`（CI 45741183169） | `.kiro/specs/transaction-commit-before-response/`、`docs/evidence/p0-commit-2026-11-26/` |
+| 11-26 | P0 第二轮：剩余 23 个写接口分类，修复 14 个有实际客户端依赖的路由（`8bd5777`），pytest 793；ADR-0018 接受复用比例；`main` 快进到 `8bd5777` | 同上；`docs/adr/0018-reuse-ratio-accepted.md` |
+
+### 尚未完成（截至 2026-11-26）
+
+- **部署前准备**：实验主机上的备份、恢复演练和 0005 演练，见部署前检查报告。正式迁移和部署等负责人确认。
+- **部署后验收**：A 的 dry-run、B 的 R12 真实恢复验证和 R14 安全复核、C 的线上只读验收、D2、GT-F001/F002/F004 冒烟，都按负责人要求逐项授权。
+- RL-04、RL-05、RL-12 仍为 NOT_RUN。

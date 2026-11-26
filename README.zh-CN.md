@@ -8,7 +8,7 @@ GhostTrace 是面向 AI Agent 系统的「证据驱动故障诊断、复现与�
 
 逐项真机结果以 [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md) 为准，本节只做摘要。
 
-- **CI（真实 PostgreSQL 16，无 Docker）：** 采集与脱敏、身份与因果关联、Incident 与工作流、规则诊断（LayerTrace R0–R4 + GhostTrace R10–R14）、LLM 假设校验、作业队列、审批、apply-to-lab 与 Fault Lab 两个 Saga、哈希链审计、API、中英双语控制台；容器探针接入（Docker API 以录制响应替代）、未解析身份确认、OCSF 导出。集成分支 `integration/2026-11-26` 的 `6c33e1e` 上（集成 CI run 45738680851）后端 790 个、前端 Vitest 79 个、Playwright 103 个测试通过。模拟 Runner 的结果一律标 `SIMULATED`，不会成为 `verified`。
+- **CI（真实 PostgreSQL 16，无 Docker）：** 采集与脱敏、身份与因果关联、Incident 与工作流、规则诊断（LayerTrace R0–R4 + GhostTrace R10–R14）、LLM 假设校验、作业队列、审批、apply-to-lab 与 Fault Lab 两个 Saga、哈希链审计、API、中英双语控制台；容器探针接入（Docker API 以录制响应替代）、未解析身份确认、OCSF 导出。发布版本 `main` 的 `8bd5777` 上（CI run 45743931762）后端 793 个、前端 Vitest 79 个、Playwright 103 个测试通过。模拟 Runner 的结果一律标 `SIMULATED`，不会成为 `verified`。
 - **真机 Lab 主机（AWS EC2 一台，控制面与 rootless Lab 同机，偏离 ADR-0007）：**
   - PASS：RL-01、02、03、06、07、08、09、10、11、13、14、15。包括镜像与栈、rootless Runner、节点身份登记、只读根、沙箱逃逸测试；Agent 接真实模型 `deepseek-flash`。
     - RL-06：GT-F001 严格闭环 5/5（2026-11-23 的 run 8–11，以及 2026-11-25 集成部署上的 `ai-smoke-1`），每次严格检查 10 项全部通过。

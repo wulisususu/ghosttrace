@@ -4,8 +4,9 @@ Everything here needs a real Docker host. **This file is the source of truth for
 `docs/limitations.md` and `.kiro/specs/ghosttrace/tasks.md` summarise it and must be updated with it.
 
 **Summary (2026-11-25):** PASS RL-01, 02, 03, 06, 07, 08, 09, 10, 11, 13, 14, 15 · NOT_RUN RL-04, 05, 12.
-No RL status changed on 2026-11-26. The integration branch `integration/2026-11-26` (work packages A–D plus the
-P0 commit-before-response fix, CI 45738680851) has not been deployed; the lab host still runs `e0605a4`.
+No RL status changed on 2026-11-26. The release version `main` = `8bd5777` (work packages A–D plus the P0
+commit-before-response fix, CI 45743931762) has not been deployed; the lab host still runs `e0605a4`. Pre-deploy
+backup, restore drill and migration-0005 drill passed on a throwaway database (`docs/evidence/predeploy-2026-11-26/`).
 RL-06 and RL-15 moved from PARTIAL to PASS on 2026-11-25:
 - RL-06 (GT-F001 5/5): five GT-F001 closed loops pass the strict checker (all 10 checks): runs 8, 9, 10, 11
   (2026-11-23, `docs/evidence/lab-2026-11-23/SUMMARY.md`) and `ai-smoke-1` (2026-11-25, on the integration deploy

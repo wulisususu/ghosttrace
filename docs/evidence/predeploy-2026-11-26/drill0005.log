@@ -1,0 +1,32 @@
+2026-11-26T02:49:38Z release image: build from a git archive of 8bd5777c8d2b3b94fb8cb703c40cb0490e312641 (no change to /opt/ghosttrace, tag not used by compose)
+sha256:43828b6f9c825e7cb675cc27c6b9f0205612c5354bb9cb6205cc63d6b651c98e
+2026-11-26T02:50:07Z build seconds: 29
+2026-11-26T02:50:11Z 0-restored: revision 0004; 29 tables; check: CHECK (((workflow_status)::text = ANY (ARRAY[('detected'::ch...
+2026-11-26T02:50:11Z upgrade head
+2026-11-26T02:50:16Z 1-upgraded: revision 0005; 29 tables; check: CHECK (((workflow_status)::text = ANY ((ARRAY['detected'::ch...
+2026-11-26T02:50:16Z contained present after upgrade
+2026-11-26T02:50:16Z downgrade 0004
+2026-11-26T02:50:21Z 2-downgraded: revision 0004; 29 tables; check: CHECK (((workflow_status)::text = ANY ((ARRAY['detected'::ch...
+2026-11-26T02:50:21Z contained absent after downgrade
+2026-11-26T02:50:21Z upgrade head
+2026-11-26T02:50:26Z 3-reupgraded: revision 0005; 29 tables; check: CHECK (((workflow_status)::text = ANY ((ARRAY['detected'::ch...
+2026-11-26T02:50:26Z data unchanged vs restored: 1-upgraded
+2026-11-26T02:50:26Z data unchanged vs restored: 2-downgraded
+2026-11-26T02:50:26Z data unchanged vs restored: 3-reupgraded
+2026-11-26T02:50:26Z re-upgrade gives the same 0005 constraint
+2026-11-26T03:01:30Z 0004 constraint (original)   values: 'awaiting_approval' 'blocked' 'cancelled' 'detected' 'failed' 'insufficient_evidence' 'investigating' 'patch_proposed' 'reproduced' 'resolved' 'verified' 'verifying' 
+2026-11-26T03:01:30Z 0004 constraint (downgraded) values: 'awaiting_approval' 'blocked' 'cancelled' 'detected' 'failed' 'insufficient_evidence' 'investigating' 'patch_proposed' 'reproduced' 'resolved' 'verified' 'verifying' 
+2026-11-26T03:01:30Z downgrade restores the same 0004 value set (text differs only in PostgreSQL's formatting)
+2026-11-26T03:01:30Z 0005 constraint values: 'awaiting_approval' 'blocked' 'cancelled' 'contained' 'detected' 'failed' 'insufficient_evidence' 'investigating' 'patch_proposed' 'reproduced' 'resolved' 'verified' 'verifying' 
+2026-11-26T03:01:31Z downgrade refused with a contained incident:  incident(s) are 'contained'
+2026-11-26T03:01:32Z revision after the refused downgrade: 0005
+2026-11-26T03:01:32Z drill passed
+2026-11-26T03:01:32Z drill container and network removed
+drill containers left: 0
+ghosttrace:release-8bd5777 43828b6f9c82 507MB
+ghosttrace:dev e05478c866f6 507MB
+total 21616
+drwx------ 2 root root     4096 Nov 26 02:42 .
+drwxr-xr-x 3 root root     4096 Nov 26 02:41 ..
+-rw------- 1 root root 22119340 Nov 26 02:42 ghosttrace-20261126T024157Z.dump
+-rw-r--r-- 1 root root      123 Nov 26 02:42 ghosttrace-20261126T024157Z.dump.sha256

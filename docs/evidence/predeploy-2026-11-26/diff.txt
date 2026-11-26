@@ -1,0 +1,4 @@
+DIFF events restored rows=142073 prod rows=142075
+DIFF resources restored rows=256 prod rows=256
+DIFF runners restored rows=1 prod rows=1
+DIFF source_statuses restored rows=4 prod rows=4

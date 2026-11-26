@@ -1,0 +1,12 @@
+2026-11-26T02:41:57Z idle check
+2026-11-26T02:41:57Z pg_dump
+-rw------- 1 root root 22119340 Nov 26 02:42 /var/backups/ghosttrace/ghosttrace-20261126T024157Z.dump
+2026-11-26T02:42:00Z restore drill: isolated network + throwaway PostgreSQL (same image sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c)
+2026-11-26T02:42:14Z pg_restore exit 0
+tables: 30 restored, 30 production
+same table set
+identical tables: 26
+alembic|0004
+audit_tail|2088|1ddb7ffcce44a0cccdf659e293371ab70bc02f90cc500ed4fd672f874b56a09a
+audit_tail_prod|2088|1ddb7ffcce44a0cccdf659e293371ab70bc02f90cc500ed4fd672f874b56a09a
+2026-11-26T02:42:22Z restore drill done; container gt-restore-drill kept for the 0005 drill

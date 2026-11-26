@@ -57,8 +57,8 @@ this section summarises the gaps (state of 2026-11-25; integration items 2026-11
   passed (`docs/evidence/rl04-2026-11-25/`). It has not been run on the lab
   host's deployed control plane, so RL-04 stays NOT_RUN. Data imported from a
   replay-mode LayerTrace is labelled `replayed`, never as live observations.
-- **Not yet on the lab host** (state of 2026-11-26). The integration branch
-  `integration/2026-11-26` passed CI but is not deployed. Its historical-data
+- **Not yet on the lab host** (state of 2026-11-26). The release version
+  `main` = `8bd5777` passed CI but is not deployed. Its historical-data
   features have therefore only run in tests:
   - the workflow reconciliation of the stuck incidents (dry-run report,
     owner-authorised apply);
