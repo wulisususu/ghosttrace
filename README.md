@@ -209,7 +209,7 @@ make lint typecheck test test-web ledger audit
 
 - Backend: 793 tests in CI run 45743931762 on `8bd5777` (`main`) (unit, ported LayerTrace upstream tests, integration against real PostgreSQL, API contract, migrations, security, commit-before-response on a real uvicorn server; `-m "not docker"`). Docker-marked tests and the sandbox escape suite run on the lab host (`make sandbox-attack-tests`, RL-08).
 - Console: 79 tests in 11 files (Vitest + Testing Library), including dictionary completeness for English and Chinese and the language switch; `pnpm build`.
-- Console end to end: 103 Playwright tests (Chromium, four viewports) against the real API and the built console with recorded, redacted evidence (`pnpm e2e`, CI job `e2e`, report uploaded as an artifact). The live judge read-only run (`pnpm e2e:live`) is NOT_RUN.
+- Console end to end: 103 Playwright tests (Chromium, four viewports) against the real API and the built console with recorded, redacted evidence (`pnpm e2e`, CI job `e2e`, report uploaded as an artifact). The live judge read-only run (`pnpm e2e:live`) passed 4/4 against the public site on 2026-11-26 with the viewer-only credential: no write action visible, no non-GET request, audit unchanged (`docs/evidence/browser-2026-11-26/`).
 - `make ledger`: upstream reuse accounting (`scripts/reuse_ledger.py`).
 - `make audit`: `pip-audit`, `pnpm audit`, secret scan. Last run in CI (run 45743931762, 2026-11-26, `dependency-audit` and the backend secret scan): passed.
 

@@ -1,0 +1,414 @@
+{
+ "dec2d775": {
+  "experiments_at_fault_time": [
+   {
+    "id": "e53bff11-2ee3-4300-b32f-39612c1970e2",
+    "scenario": "GT-F001",
+    "status": "restored",
+    "execution_mode": "real",
+    "created_at": "2026-11-22T17:21:18.788382+00:00",
+    "ended_at": "2026-11-22T17:23:03.179794+00:00",
+    "faulty_commit": "a92d7be9c51b27d6390d38fa4ce0276b50e0af95",
+    "restore_commit": "bd4f48cb68b5cbe82e0354eda8e9a07c3ce530f0",
+    "restore_evidence_keys": [
+     "action",
+     "attested",
+     "checks",
+     "commit",
+     "container_id",
+     "execution_mode",
+     "restore_verified"
+    ],
+    "restore_verified": true,
+    "restore_checks": [
+     {
+      "ok": true,
+      "name": "deployed",
+      "detail": {
+       "error": null,
+       "commit": "bd4f48cb68b5cbe82e0354eda8e9a07c3ce530f0",
+       "running": true,
+       "image_id": "sha256:c960748a57beee2a28f17ec947684145f6c7185ddc290a7dab2a52a22c8c7117",
+       "container_id": "6e908aae3eb38fa1490fed514f301d04596567a2d91e8c8fad14e09e23995995",
+       "built_image_id": "sha256:c960748a57beee2a28f17ec947684145f6c7185ddc290a7dab2a52a22c8c7117"
+      }
+     },
+     {
+      "ok": true,
+      "name": "health",
+      "detail": {
+       "error": null,
+       "polls": 7,
+       "method": "docker_healthcheck",
+       "http_status": 200,
+       "docker_health": "healthy",
+       "restart_count": 0
+      }
+     }
+    ]
+   },
+   {
+    "id": "97fbdfed-111f-4f49-b65d-d3d9b52871aa",
+    "scenario": "GT-F002",
+    "status": "restored",
+    "execution_mode": "real",
+    "created_at": "2026-11-22T17:35:50.388842+00:00",
+    "ended_at": "2026-11-22T17:37:52.492197+00:00",
+    "faulty_commit": "bbe54427d0c0c7acf648371d898daaef9bf3a5ae",
+    "restore_commit": "34bf39203525f1249a6f6cf14bdf4655c08d75c4",
+    "restore_evidence_keys": [
+     "action",
+     "attested",
+     "checks",
+     "commit",
+     "container_id",
+     "execution_mode",
+     "restore_verified"
+    ],
+    "restore_verified": true,
+    "restore_checks": [
+     {
+      "ok": true,
+      "name": "deployed",
+      "detail": {
+       "error": null,
+       "commit": "34bf39203525f1249a6f6cf14bdf4655c08d75c4",
+       "running": true,
+       "image_id": "sha256:475b558e2e92abd207eb3aa63b321d6b3a4c228b033d45315f3599d3bf128eba",
+       "container_id": "66d552ed9f24358e9a1233bb4afb6c60e49fa855df45eab79e2b1840914272b1",
+       "built_image_id": "sha256:475b558e2e92abd207eb3aa63b321d6b3a4c228b033d45315f3599d3bf128eba"
+      }
+     },
+     {
+      "ok": true,
+      "name": "config_applied",
+      "detail": {
+       "keys": 3,
+       "missing": []
+      }
+     },
+     {
+      "ok": true,
+      "name": "health",
+      "detail": {
+       "error": null,
+       "polls": 6,
+       "method": "stable_running",
+       "docker_health": "none",
+       "restart_count": 0
+      }
+     }
+    ]
+   },
+   {
+    "id": "a5552ce9-125c-448a-a5a6-a5d077daf945",
+    "scenario": "GT-F001",
+    "status": "restored",
+    "execution_mode": "real",
+    "created_at": "2026-11-22T17:19:00.212893+00:00",
+    "ended_at": "2026-11-22T17:20:05.920634+00:00",
+    "faulty_commit": "f3a46a2ca269e625f255880905f41c0977afc2c9",
+    "restore_commit": "f9cc6ffb142212160461c7abfe941424785e7369",
+    "restore_evidence_keys": [
+     "action",
+     "attested",
+     "checks",
+     "commit",
+     "container_id",
+     "execution_mode",
+     "restore_verified"
+    ],
+    "restore_verified": true,
+    "restore_checks": [
+     {
+      "ok": true,
+      "name": "deployed",
+      "detail": {
+       "error": null,
+       "commit": "f9cc6ffb142212160461c7abfe941424785e7369",
+       "running": true,
+       "image_id": "sha256:daccbe89f2b8a890208b3acafb90ec744ca719f2061ca26575d71d3018ce83ad",
+       "container_id": "01b007f9717d3ff84fb0b20ae2b606223192fbbd84bfd4aeb398792e5817c5e4",
+       "built_image_id": "sha256:daccbe89f2b8a890208b3acafb90ec744ca719f2061ca26575d71d3018ce83ad"
+      }
+     },
+     {
+      "ok": true,
+      "name": "health",
+      "detail": {
+       "error": null,
+       "polls": 7,
+       "method": "docker_healthcheck",
+       "http_status": 200,
+       "docker_health": "healthy",
+       "restart_count": 0
+      }
+     }
+    ]
+   },
+   {
+    "id": "4d2184bd-3f78-434c-a2f1-f3c5629e991d",
+    "scenario": "GT-F002",
+    "status": "restored",
+    "execution_mode": "real",
+    "created_at": "2026-11-22T17:28:42.499603+00:00",
+    "ended_at": "2026-11-22T17:32:56.424004+00:00",
+    "faulty_commit": "ded030a9efb2c97e539e53f6f5cc7324f49f228b",
+    "restore_commit": "bae319a6adbaa22275c68e818808ff7032ef2f12",
+    "restore_evidence_keys": [
+     "action",
+     "attested",
+     "checks",
+     "commit",
+     "container_id",
+     "execution_mode",
+     "restore_verified"
+    ],
+    "restore_verified": true,
+    "restore_checks": [
+     {
+      "ok": true,
+      "name": "deployed",
+      "detail": {
+       "error": null,
+       "commit": "bae319a6adbaa22275c68e818808ff7032ef2f12",
+       "running": true,
+       "image_id": "sha256:c8e566bc6832b121106c4234bdb1d9faed3f5ebcd60767cf57bf32623ceb5e7a",
+       "container_id": "ef2bd27193bc851749c4a522e4d70d232d46104ee186c6790b651e5a69ef910c",
+       "built_image_id": "sha256:c8e566bc6832b121106c4234bdb1d9faed3f5ebcd60767cf57bf32623ceb5e7a"
+      }
+     },
+     {
+      "ok": true,
+      "name": "config_applied",
+      "detail": {
+       "keys": 3,
+       "missing": []
+      }
+     },
+     {
+      "ok": true,
+      "name": "health",
+      "detail": {
+       "error": null,
+       "polls": 6,
+       "method": "stable_running",
+       "docker_health": "none",
+       "restart_count": 0
+      }
+     }
+    ]
+   }
+  ],
+  "other_alerts": {
+   "b5facc1f": {
+    "failed": [
+     "order-mcp",
+     "tool",
+     "get_order"
+    ],
+    "starts_at": "2026-11-22T17:29:00.740831+00:00",
+    "closed_at": "2026-11-23T09:59:43.778070+00:00",
+    "closed_by": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+    "closed_by_operation": "tool:track_shipping",
+    "closed_by_service": "order-mcp",
+    "first_valid_server_span_same_op": {
+     "id": "e1b9a5d8-a5bc-40c1-b63d-70c66e5666ac",
+     "at": "2026-11-24T01:22:46.835458+00:00",
+     "http": 200
+    },
+    "server_spans_same_op_after_start": 11,
+    "first_caller_tool_succeeded": null,
+    "first_linked_caller_success": null
+   },
+   "edd25396": {
+    "failed": [
+     "order-mcp",
+     "tool",
+     "get_order"
+    ],
+    "starts_at": "2026-11-22T17:29:00.740831+00:00",
+    "closed_at": "2026-11-23T09:59:43.778070+00:00",
+    "closed_by": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+    "closed_by_operation": "tool:track_shipping",
+    "closed_by_service": "order-mcp",
+    "first_valid_server_span_same_op": {
+     "id": "e1b9a5d8-a5bc-40c1-b63d-70c66e5666ac",
+     "at": "2026-11-24T01:22:46.835458+00:00",
+     "http": 200
+    },
+    "server_spans_same_op_after_start": 11,
+    "first_caller_tool_succeeded": null,
+    "first_linked_caller_success": null
+   },
+   "ccb85be0": {
+    "failed": [
+     "support-agent",
+     "tool",
+     "track_shipping"
+    ],
+    "starts_at": "2026-11-22T17:28:56.300629+00:00",
+    "closed_at": "2026-11-23T09:59:43.778070+00:00",
+    "closed_by": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+    "closed_by_operation": "tool:track_shipping",
+    "closed_by_service": "order-mcp",
+    "first_valid_server_span_same_op": null,
+    "server_spans_same_op_after_start": 0,
+    "first_caller_tool_succeeded": "2026-11-23T12:36:17.153961+00:00",
+    "first_linked_caller_success": null
+   }
+  },
+  "evidence_counts": {
+   "other": 3,
+   "business": 6
+  }
+ },
+ "f50ae267": {
+  "experiments_at_fault_time": [
+   {
+    "id": "97fbdfed-111f-4f49-b65d-d3d9b52871aa",
+    "scenario": "GT-F002",
+    "status": "restored",
+    "execution_mode": "real",
+    "created_at": "2026-11-22T17:35:50.388842+00:00",
+    "ended_at": "2026-11-22T17:37:52.492197+00:00",
+    "faulty_commit": "bbe54427d0c0c7acf648371d898daaef9bf3a5ae",
+    "restore_commit": "34bf39203525f1249a6f6cf14bdf4655c08d75c4",
+    "restore_evidence_keys": [
+     "action",
+     "attested",
+     "checks",
+     "commit",
+     "container_id",
+     "execution_mode",
+     "restore_verified"
+    ],
+    "restore_verified": true,
+    "restore_checks": [
+     {
+      "ok": true,
+      "name": "deployed",
+      "detail": {
+       "error": null,
+       "commit": "34bf39203525f1249a6f6cf14bdf4655c08d75c4",
+       "running": true,
+       "image_id": "sha256:475b558e2e92abd207eb3aa63b321d6b3a4c228b033d45315f3599d3bf128eba",
+       "container_id": "66d552ed9f24358e9a1233bb4afb6c60e49fa855df45eab79e2b1840914272b1",
+       "built_image_id": "sha256:475b558e2e92abd207eb3aa63b321d6b3a4c228b033d45315f3599d3bf128eba"
+      }
+     },
+     {
+      "ok": true,
+      "name": "config_applied",
+      "detail": {
+       "keys": 3,
+       "missing": []
+      }
+     },
+     {
+      "ok": true,
+      "name": "health",
+      "detail": {
+       "error": null,
+       "polls": 6,
+       "method": "stable_running",
+       "docker_health": "none",
+       "restart_count": 0
+      }
+     }
+    ]
+   },
+   {
+    "id": "4d2184bd-3f78-434c-a2f1-f3c5629e991d",
+    "scenario": "GT-F002",
+    "status": "restored",
+    "execution_mode": "real",
+    "created_at": "2026-11-22T17:28:42.499603+00:00",
+    "ended_at": "2026-11-22T17:32:56.424004+00:00",
+    "faulty_commit": "ded030a9efb2c97e539e53f6f5cc7324f49f228b",
+    "restore_commit": "bae319a6adbaa22275c68e818808ff7032ef2f12",
+    "restore_evidence_keys": [
+     "action",
+     "attested",
+     "checks",
+     "commit",
+     "container_id",
+     "execution_mode",
+     "restore_verified"
+    ],
+    "restore_verified": true,
+    "restore_checks": [
+     {
+      "ok": true,
+      "name": "deployed",
+      "detail": {
+       "error": null,
+       "commit": "bae319a6adbaa22275c68e818808ff7032ef2f12",
+       "running": true,
+       "image_id": "sha256:c8e566bc6832b121106c4234bdb1d9faed3f5ebcd60767cf57bf32623ceb5e7a",
+       "container_id": "ef2bd27193bc851749c4a522e4d70d232d46104ee186c6790b651e5a69ef910c",
+       "built_image_id": "sha256:c8e566bc6832b121106c4234bdb1d9faed3f5ebcd60767cf57bf32623ceb5e7a"
+      }
+     },
+     {
+      "ok": true,
+      "name": "config_applied",
+      "detail": {
+       "keys": 3,
+       "missing": []
+      }
+     },
+     {
+      "ok": true,
+      "name": "health",
+      "detail": {
+       "error": null,
+       "polls": 6,
+       "method": "stable_running",
+       "docker_health": "none",
+       "restart_count": 0
+      }
+     }
+    ]
+   }
+  ],
+  "other_alerts": {
+   "bbd2fa32": {
+    "failed": [
+     "support-agent",
+     "tool",
+     "track_shipping"
+    ],
+    "starts_at": "2026-11-22T17:36:01.792085+00:00",
+    "closed_at": "2026-11-23T09:59:43.778070+00:00",
+    "closed_by": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+    "closed_by_operation": "tool:track_shipping",
+    "closed_by_service": "order-mcp",
+    "first_valid_server_span_same_op": null,
+    "server_spans_same_op_after_start": 0,
+    "first_caller_tool_succeeded": "2026-11-23T12:36:17.153961+00:00",
+    "first_linked_caller_success": null
+   },
+   "2aba1854": {
+    "failed": [
+     "support-agent",
+     "tool",
+     "track_shipping"
+    ],
+    "starts_at": "2026-11-22T17:36:06.457219+00:00",
+    "closed_at": "2026-11-23T09:59:43.778070+00:00",
+    "closed_by": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+    "closed_by_operation": "tool:track_shipping",
+    "closed_by_service": "order-mcp",
+    "first_valid_server_span_same_op": null,
+    "server_spans_same_op_after_start": 0,
+    "first_caller_tool_succeeded": "2026-11-23T12:36:17.153961+00:00",
+    "first_linked_caller_success": null
+   }
+  },
+  "evidence_counts": {
+   "other": 2,
+   "business": 6
+  }
+ }
+}

@@ -1,0 +1,1 @@
+resolved|2026-11-26 04:18:10.737252+00|{"event_type": "http.unavailable", "recovery_route": "/health", "recovery_service": "support-agent", "recovery_event_id": "7a3c7300-5596-4f1a-9c00-45fbbf1a1a24", "recovery_operation": "route:/health", "recovery_resource_id": "0741100d-98da-40ff-9675-bf3f66c86de8"}

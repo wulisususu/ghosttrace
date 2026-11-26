@@ -8,7 +8,9 @@ No RL status changed on 2026-11-26. The release version was deployed on 2026-11-
 `main` = `336aff8`, feature code `8bd5777` (work packages A–D plus the P0 commit-before-response fix, CI 45743931762),
 migration 0005 applied, every infrastructure check PASS, all 3065 pre-deploy record rows unchanged, audit chain ok
 (`docs/evidence/deploy-2026-11-26/`). Pre-deploy drills: `docs/evidence/predeploy-2026-11-26/`. The post-deploy
-acceptance runs (reconciliation, R12/R14, live judge view, D2, smokes) are pending the owner's authorisations.
+acceptance on 2026-11-26: R12 recovery by one real `GET /health` PASS, live judge read-only view 4/4 PASS
+(`docs/evidence/acceptance-2026-11-26/`, `docs/evidence/browser-2026-11-26/`); reconciliation apply, R14 review, D2
+and the smokes are pending the owner's authorisations.
 RL-06 and RL-15 moved from PARTIAL to PASS on 2026-11-25:
 - RL-06 (GT-F001 5/5): five GT-F001 closed loops pass the strict checker (all 10 checks): runs 8, 9, 10, 11
   (2026-11-23, `docs/evidence/lab-2026-11-23/SUMMARY.md`) and `ai-smoke-1` (2026-11-25, on the integration deploy

@@ -51,7 +51,7 @@
   - _Requirements: 7_
 - [x] 8. 推送分支 `4f3bf61`，CI 45669096652 通过；2026-11-26 合并进 `integration/2026-11-26`（在 A、B 之后，无冲突）。集成后 Playwright 103 passed（VPS 与集成 CI 45738680851 一致）。
   - _Requirements: 9.1_
-- [ ] 9. 线上评委只读验收：
+- [x] 9. 线上评委只读验收：2026-11-26 用现有 `judge-viewer` 凭证（负责人授权）在 `https://gt.wulisu.top`（部署 `336aff8`）上运行，4 passed（1440 和 390 各 2 个）；凭证未输出，搜索结果为 0 个文件；没有非 GET 请求；审计 seq 2090 前后不变；`docs/evidence/browser-2026-11-26/`；已回填 `ghosttrace` tasks 17.1
   - 需要负责人提供令牌或授权使用现有的 `judge-viewer` 令牌。
   - `playwright.live.config.ts` 和 `e2e/live.spec.ts` 已写好：只允许 GET，其他请求一律在浏览器内拦截并判为失败；不录制 trace。
   - 报告脱敏后存入 `docs/evidence/browser-<date>/`，并回填 `ghosttrace` tasks 17.1。

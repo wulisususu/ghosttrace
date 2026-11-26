@@ -45,5 +45,5 @@
   - 发起一次 `support-agent GET /health`，等恢复门禁通过并取证；
   - 负责人在控制台复核 `383d4deb` 和 `a8a4b4b3`（单独授权）；
   - 复查后同步文档。
-  - 进度（2026-11-26）：已部署，部署前已备份，迁移 0005 执行成功（负责人授权；`docs/evidence/deploy-2026-11-26/`）。R12 的 `/health` 验证和 R14 安全复核尚未进行
+  - 进度（2026-11-26）：已部署，部署前已备份，迁移 0005 执行成功（负责人授权；`docs/evidence/deploy-2026-11-26/`）。R12：04:18:09Z 发出一次真实的 `GET /health`，返回 200；告警 `9c5687b7` 在 10 秒内被 `route:/health` 的成功关闭；门禁在 04:19:10Z 把 `e26ca776` 置为 resolved/resolved（`docs/evidence/acceptance-2026-11-26/b-r12/`）。R14：待审核清单已生成，两个事故的前置检查均 PASS（`B-R14-REVIEW-LIST.md`），等负责人以 approver 身份复核
   - _Requirements: 1.5, 5.3_

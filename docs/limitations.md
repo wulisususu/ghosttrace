@@ -62,12 +62,16 @@ this section summarises the gaps (state of 2026-11-25; integration items 2026-11
   with migration `0005` applied. The infrastructure checks passed. These have
   not run on the lab host yet:
   - the workflow reconciliation of the stuck incidents: the dry-run report
-    exists, the apply waits for the owner;
-  - the R12 recovery check;
-  - the security review that sets `contained`.
-  The live judge read-only console run (`pnpm e2e:live`) is NOT_RUN. The
-  Playwright suite runs in CI against the real API with recorded, redacted
-  evidence, not against the lab host.
+    exists, the apply waits for the owner. Two incidents (`dec2d775`,
+    `f50ae267`) cannot be reconciled from their records, because 5 of their 17
+    alerts were closed by another tool's or another service's success before
+    the ADR-0017 fix;
+  - the security review that sets `contained`: the review list is ready, and
+    the owner reviews as approver.
+  Done on the lab host on 2026-11-26: the R12 recovery (one real
+  `GET /health` closed the alert and the gate resolved the incident) and the
+  live judge read-only console run (4/4). The CI Playwright suite uses
+  recorded, redacted evidence, not the lab host.
 - **Commit before response** (P0 spec `transaction-commit-before-response`).
   39 write routes commit before the response is sent: the 25 critical ones,
   plus 14 whose shipped clients act on the 2xx. Those 14 are telemetry and

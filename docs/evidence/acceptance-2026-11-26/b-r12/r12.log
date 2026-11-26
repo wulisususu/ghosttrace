@@ -1,0 +1,8 @@
+2026-11-26T04:18:09Z precheck
+ghosttrace-lab-support-agent-1 Up 2 days
+2026-11-26T04:18:09Z support-agent model settings present (names only): SUPPORT_MODEL_API_KEY SUPPORT_MODEL_BASE_URL SUPPORT_MODEL_NAME 
+2026-11-26T04:18:09Z GET http://support-agent:8103/health from a one-off container (lab-internal, uid 10001, cap-drop ALL, read-only, no credentials)
+2026-11-26T04:18:11Z response: 200 {"service":"support-agent","model":"available","security":{"provider":"aegis_in_process","status":"available","registry_tools":4},"telemetry":{"task_events":true,"otlp":true}}
+2026-11-26T04:18:11Z waiting for the span, the alert rule and the recovery gate (read-only polling, up to 6 min)
+2026-11-26T04:19:12Z final: alert=resolved incident=resolved/resolved
+2026-11-26T04:19:13Z done; evidence /var/lib/ghosttrace-evidence/r12-20261126T041809Z

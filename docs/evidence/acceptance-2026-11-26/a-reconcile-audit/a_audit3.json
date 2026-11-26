@@ -1,0 +1,56 @@
+{
+ "closing_event_1c8ae048": {
+  "type": "span.ended",
+  "service": "order-mcp",
+  "occurred_at": "2026-11-23T09:59:43.778070+00:00",
+  "trace_id": "0b58b620301dc5a8c71d3596676dedd6",
+  "span_kind": "server",
+  "http_status": 200,
+  "tool_name": "track_shipping"
+ },
+ "ccb85be0": {
+  "starts_at": "2026-11-22T17:28:56.300629+00:00",
+  "closed_at": "2026-11-23T09:59:43.778070+00:00",
+  "caller_successes_after_start": 15,
+  "first_caller_success": "2026-11-23T12:36:17.153961+00:00",
+  "first_linked_caller_success": {
+   "tool_succeeded": "23204f32-b387-48ee-8a2e-8733c0f0c0b9",
+   "at": "2026-11-23T12:36:17.153961+00:00",
+   "trace_id": "4d1549deefb240f795cac1d603d926bc",
+   "server_span": "1de99c82-5edf-43fd-b0cf-4ef68be94512",
+   "server_service": "order-mcp",
+   "http": 200
+  },
+  "closed_before_any_caller_success": true
+ },
+ "bbd2fa32": {
+  "starts_at": "2026-11-22T17:36:01.792085+00:00",
+  "closed_at": "2026-11-23T09:59:43.778070+00:00",
+  "caller_successes_after_start": 15,
+  "first_caller_success": "2026-11-23T12:36:17.153961+00:00",
+  "first_linked_caller_success": {
+   "tool_succeeded": "23204f32-b387-48ee-8a2e-8733c0f0c0b9",
+   "at": "2026-11-23T12:36:17.153961+00:00",
+   "trace_id": "4d1549deefb240f795cac1d603d926bc",
+   "server_span": "1de99c82-5edf-43fd-b0cf-4ef68be94512",
+   "server_service": "order-mcp",
+   "http": 200
+  },
+  "closed_before_any_caller_success": true
+ },
+ "2aba1854": {
+  "starts_at": "2026-11-22T17:36:06.457219+00:00",
+  "closed_at": "2026-11-23T09:59:43.778070+00:00",
+  "caller_successes_after_start": 15,
+  "first_caller_success": "2026-11-23T12:36:17.153961+00:00",
+  "first_linked_caller_success": {
+   "tool_succeeded": "23204f32-b387-48ee-8a2e-8733c0f0c0b9",
+   "at": "2026-11-23T12:36:17.153961+00:00",
+   "trace_id": "4d1549deefb240f795cac1d603d926bc",
+   "server_span": "1de99c82-5edf-43fd-b0cf-4ef68be94512",
+   "server_service": "order-mcp",
+   "http": 200
+  },
+  "closed_before_any_caller_success": true
+ }
+}

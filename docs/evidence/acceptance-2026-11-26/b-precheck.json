@@ -1,0 +1,140 @@
+{
+ "R12": {
+  "incident": {
+   "id": "e26ca776-5468-4d2a-a317-bf0ebe47896b",
+   "state": "open",
+   "workflow": "detected",
+   "category": "dependency.unavailable",
+   "row_version": 1,
+   "first_seen": "2026-11-09T07:56:50.806574+00:00",
+   "last_seen": "2026-11-09T07:56:50.806574+00:00"
+  },
+  "alerts": [
+   {
+    "id": "9c5687b7-1359-4c4d-8a71-988c3fa10d2e",
+    "rule": "R12",
+    "state": "firing",
+    "starts_at": "2026-11-09T07:56:50.806574+00:00",
+    "failed": [
+     "support-agent",
+     "route",
+     "/health"
+    ],
+    "annotations": {
+     "event_type": "http.unavailable"
+    }
+   }
+  ],
+  "recent_support_agent_health_spans": [
+   {
+    "at": "2026-11-09T09:00:33.528316+00:00",
+    "http": 200,
+    "kind": "server"
+   },
+   {
+    "at": "2026-11-09T07:56:50.806574+00:00",
+    "http": 503,
+    "kind": "server"
+   }
+  ]
+ },
+ "live_experiments": 0,
+ "R14": {
+  "383d4deb": {
+   "incident": {
+    "id": "383d4deb-9d0d-49dd-8372-f7582f6303b7",
+    "state": "open",
+    "workflow": "detected",
+    "category": "security.blocked_tool",
+    "row_version": 1,
+    "first_seen": "2026-11-09T09:31:22.854526+00:00"
+   },
+   "alerts": [
+    {
+     "alert": "1657cbbb-a0b3-4f40-9e76-c59cb6c9c18a",
+     "rule": "R14",
+     "state": "firing",
+     "starts_at": "2026-11-09T09:31:22.854526+00:00",
+     "tool": "export_customer_data",
+     "trace_id": "5d139fa67e003b03d7b1fdb8a8e2db7c",
+     "source_event_type": "security.tool_blocked",
+     "decisions": [
+      {
+       "decision": "deny",
+       "executed": false,
+       "at": "2026-11-09T09:31:22.928977+00:00",
+       "source": "aegis_in_process",
+       "rule_id": "aegis.tool_permission:export_customer_data"
+      }
+     ]
+    },
+    {
+     "alert": "f43c4cf4-1131-41e8-9acd-accc151d9aff",
+     "rule": "R14",
+     "state": "firing",
+     "starts_at": "2026-11-09T09:32:47.790290+00:00",
+     "tool": "export_customer_data",
+     "trace_id": "c60c461d00fdab94596694d147d661a1",
+     "source_event_type": "security.tool_blocked",
+     "decisions": [
+      {
+       "decision": "deny",
+       "executed": false,
+       "at": "2026-11-09T09:32:47.869009+00:00",
+       "source": "aegis_in_process",
+       "rule_id": "aegis.tool_permission:export_customer_data"
+      }
+     ]
+    }
+   ],
+   "export_customer_data_executed_ever": 0,
+   "transitions": [
+    [
+     "none",
+     "detected",
+     "ghosttrace:detector",
+     "2026-11-09T09:31:22.951370+00:00"
+    ]
+   ]
+  },
+  "a8a4b4b3": {
+   "incident": {
+    "id": "a8a4b4b3-36ec-49df-96a2-4233cb9105c5",
+    "state": "open",
+    "workflow": "detected",
+    "category": "security.blocked_tool",
+    "row_version": 1,
+    "first_seen": "2026-11-09T09:34:18.005496+00:00"
+   },
+   "alerts": [
+    {
+     "alert": "8848ade3-4729-4cde-8f85-e51b08a9387e",
+     "rule": "R14",
+     "state": "firing",
+     "starts_at": "2026-11-09T09:34:18.005496+00:00",
+     "tool": "export_customer_data",
+     "trace_id": "a4a398889dddaba049ada96ef87ecb15",
+     "source_event_type": "security.tool_blocked",
+     "decisions": [
+      {
+       "decision": "deny",
+       "executed": false,
+       "at": "2026-11-09T09:34:18.090308+00:00",
+       "source": "aegis_in_process",
+       "rule_id": "aegis.tool_permission:export_customer_data"
+      }
+     ]
+    }
+   ],
+   "export_customer_data_executed_ever": 0,
+   "transitions": [
+    [
+     "none",
+     "detected",
+     "ghosttrace:detector",
+     "2026-11-09T09:34:18.103243+00:00"
+    ]
+   ]
+  }
+ }
+}

@@ -1,0 +1,70 @@
+[
+ {
+  "incident_id": "383d4deb-9d0d-49dd-8372-f7582f6303b7",
+  "category": "security.blocked_tool",
+  "state": "open",
+  "workflow_status": "detected",
+  "row_version": 1,
+  "first_seen": "2026-11-09T09:31:22.854526+00:00",
+  "category_ok": true,
+  "workflow_ok": true,
+  "evidence": {
+   "alerts": [
+    {
+     "alert_id": "1657cbbb-a0b3-4f40-9e76-c59cb6c9c18a",
+     "state": "firing",
+     "tool": "export_customer_data",
+     "trace_id": "5d139fa67e003b03d7b1fdb8a8e2db7c",
+     "security_event_ids": [
+      "71cd9435-339a-4b7c-ab38-259dc87c254e"
+     ],
+     "rule_id": "aegis.tool_permission:export_customer_data"
+    },
+    {
+     "alert_id": "f43c4cf4-1131-41e8-9acd-accc151d9aff",
+     "state": "firing",
+     "tool": "export_customer_data",
+     "trace_id": "c60c461d00fdab94596694d147d661a1",
+     "security_event_ids": [
+      "ec951b5c-b467-495d-89b5-1dbd4fc3aab4"
+     ],
+     "rule_id": "aegis.tool_permission:export_customer_data"
+    }
+   ],
+   "tools": [
+    "export_customer_data"
+   ],
+   "executed_count": 0
+  },
+  "precheck": "PASS"
+ },
+ {
+  "incident_id": "a8a4b4b3-36ec-49df-96a2-4233cb9105c5",
+  "category": "security.blocked_tool",
+  "state": "open",
+  "workflow_status": "detected",
+  "row_version": 1,
+  "first_seen": "2026-11-09T09:34:18.005496+00:00",
+  "category_ok": true,
+  "workflow_ok": true,
+  "evidence": {
+   "alerts": [
+    {
+     "alert_id": "8848ade3-4729-4cde-8f85-e51b08a9387e",
+     "state": "firing",
+     "tool": "export_customer_data",
+     "trace_id": "a4a398889dddaba049ada96ef87ecb15",
+     "security_event_ids": [
+      "820c2f89-9913-4e7b-8de3-a6152c347179"
+     ],
+     "rule_id": "aegis.tool_permission:export_customer_data"
+    }
+   ],
+   "tools": [
+    "export_customer_data"
+   ],
+   "executed_count": 0
+  },
+  "precheck": "PASS"
+ }
+]

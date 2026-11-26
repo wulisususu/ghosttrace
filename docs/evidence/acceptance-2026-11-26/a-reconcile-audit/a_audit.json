@@ -1,0 +1,1154 @@
+{
+ "dec2d775": {
+  "incident": {
+   "id": "dec2d775-25d7-4b27-a1a1-266952481204",
+   "state": "resolved",
+   "workflow": "patch_proposed",
+   "category": "dependency.connection_refused",
+   "first_seen": "2026-11-22T17:28:53.857622+00:00",
+   "resolved_at": "2026-11-23T10:00:53.255836+00:00"
+  },
+  "alerts": [
+   {
+    "alert_id": "1aa92f6f-5073-47a0-99a8-6a02b68c689d",
+    "rule": "R3",
+    "state": "resolved",
+    "parent": "923c7ff7-2fd4-4dbb-99ce-549354a5dd7b",
+    "starts_at": "2026-11-22T17:28:53.857622+00:00",
+    "ends_at": "2026-11-23T09:59:43.778070+00:00",
+    "failed": [
+     "order-mcp",
+     "tool",
+     "track_shipping"
+    ],
+    "source_event": {
+     "id": "4215616c-85fa-4863-9cbe-fc28ab4d946c",
+     "type": "tool.failed",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-22T17:28:53.857622+00:00",
+     "trace_id": "422d34c7b74aa982edc33becae76aa07",
+     "span_kind": null,
+     "http_status": null,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": null
+    },
+    "annotations": {
+     "event_type": "tool.failed",
+     "recovery_route": null,
+     "recovery_service": "order-mcp",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_resource_id": "cbaa5c2c-aabf-4301-b8b8-2293d935116a"
+    },
+    "recovery_event": {
+     "id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "type": "span.ended",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-23T09:59:43.778070+00:00",
+     "trace_id": "0b58b620301dc5a8c71d3596676dedd6",
+     "span_kind": "server",
+     "http_status": 200,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": [
+      "tool",
+      "track_shipping"
+     ]
+    },
+    "linked_event": null,
+    "evidence": "business"
+   },
+   {
+    "alert_id": "923c7ff7-2fd4-4dbb-99ce-549354a5dd7b",
+    "rule": "R11",
+    "state": "resolved",
+    "parent": null,
+    "starts_at": "2026-11-22T17:28:53.857622+00:00",
+    "ends_at": "2026-11-23T09:59:43.778070+00:00",
+    "failed": [
+     "order-mcp",
+     "tool",
+     "track_shipping"
+    ],
+    "source_event": {
+     "id": "305f2e09-f9ad-413f-8991-576e3302efa6",
+     "type": "dependency.connection_refused",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-22T17:28:53.857622+00:00",
+     "trace_id": "422d34c7b74aa982edc33becae76aa07",
+     "span_kind": null,
+     "http_status": null,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": null
+    },
+    "annotations": {
+     "event_type": "dependency.connection_refused",
+     "recovery_route": null,
+     "recovery_service": "order-mcp",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_resource_id": "cbaa5c2c-aabf-4301-b8b8-2293d935116a"
+    },
+    "recovery_event": {
+     "id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "type": "span.ended",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-23T09:59:43.778070+00:00",
+     "trace_id": "0b58b620301dc5a8c71d3596676dedd6",
+     "span_kind": "server",
+     "http_status": 200,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": [
+      "tool",
+      "track_shipping"
+     ]
+    },
+    "linked_event": null,
+    "evidence": "business"
+   },
+   {
+    "alert_id": "30cbc259-694e-4ff3-9534-fcfcdf7196ad",
+    "rule": "R11",
+    "state": "resolved",
+    "parent": null,
+    "starts_at": "2026-11-22T17:28:56.296666+00:00",
+    "ends_at": "2026-11-23T09:59:43.778070+00:00",
+    "failed": [
+     "order-mcp",
+     "tool",
+     "track_shipping"
+    ],
+    "source_event": {
+     "id": "06b2c853-db2e-4b8a-bef6-a57101a13f3c",
+     "type": "dependency.connection_refused",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-22T17:28:56.296666+00:00",
+     "trace_id": "d7edff035b8a9f83168aaf1c0eda76bd",
+     "span_kind": null,
+     "http_status": null,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": null
+    },
+    "annotations": {
+     "event_type": "dependency.connection_refused",
+     "recovery_route": null,
+     "recovery_service": "order-mcp",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_resource_id": "cbaa5c2c-aabf-4301-b8b8-2293d935116a"
+    },
+    "recovery_event": {
+     "id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "type": "span.ended",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-23T09:59:43.778070+00:00",
+     "trace_id": "0b58b620301dc5a8c71d3596676dedd6",
+     "span_kind": "server",
+     "http_status": 200,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": [
+      "tool",
+      "track_shipping"
+     ]
+    },
+    "linked_event": null,
+    "evidence": "business"
+   },
+   {
+    "alert_id": "e26db3f7-3232-4ca1-b18b-ce00d2fdc704",
+    "rule": "R3",
+    "state": "resolved",
+    "parent": "30cbc259-694e-4ff3-9534-fcfcdf7196ad",
+    "starts_at": "2026-11-22T17:28:56.296666+00:00",
+    "ends_at": "2026-11-23T09:59:43.778070+00:00",
+    "failed": [
+     "order-mcp",
+     "tool",
+     "track_shipping"
+    ],
+    "source_event": {
+     "id": "9b97b20e-b0a5-4e50-a475-5df63ecd5edf",
+     "type": "tool.failed",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-22T17:28:56.296666+00:00",
+     "trace_id": "d7edff035b8a9f83168aaf1c0eda76bd",
+     "span_kind": null,
+     "http_status": null,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": null
+    },
+    "annotations": {
+     "event_type": "tool.failed",
+     "recovery_route": null,
+     "recovery_service": "order-mcp",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_resource_id": "cbaa5c2c-aabf-4301-b8b8-2293d935116a"
+    },
+    "recovery_event": {
+     "id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "type": "span.ended",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-23T09:59:43.778070+00:00",
+     "trace_id": "0b58b620301dc5a8c71d3596676dedd6",
+     "span_kind": "server",
+     "http_status": 200,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": [
+      "tool",
+      "track_shipping"
+     ]
+    },
+    "linked_event": null,
+    "evidence": "business"
+   },
+   {
+    "alert_id": "ccb85be0-0a18-4bb7-b2ca-cee49aff5805",
+    "rule": "R3",
+    "state": "resolved",
+    "parent": "30cbc259-694e-4ff3-9534-fcfcdf7196ad",
+    "starts_at": "2026-11-22T17:28:56.300629+00:00",
+    "ends_at": "2026-11-23T09:59:43.778070+00:00",
+    "failed": [
+     "support-agent",
+     "tool",
+     "track_shipping"
+    ],
+    "source_event": {
+     "id": "4c1dc6a9-af5e-474c-8691-3cc2d0e13ace",
+     "type": "tool.failed",
+     "service": "support-agent",
+     "occurred_at": "2026-11-22T17:28:56.300629+00:00",
+     "trace_id": "d7edff035b8a9f83168aaf1c0eda76bd",
+     "span_kind": null,
+     "http_status": null,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": null
+    },
+    "annotations": {
+     "event_type": "tool.failed",
+     "recovery_route": null,
+     "recovery_service": "order-mcp",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_resource_id": "cbaa5c2c-aabf-4301-b8b8-2293d935116a"
+    },
+    "recovery_event": {
+     "id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "type": "span.ended",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-23T09:59:43.778070+00:00",
+     "trace_id": "0b58b620301dc5a8c71d3596676dedd6",
+     "span_kind": "server",
+     "http_status": 200,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": [
+      "tool",
+      "track_shipping"
+     ]
+    },
+    "linked_event": null,
+    "evidence": "other"
+   },
+   {
+    "alert_id": "17514d42-fbcb-4785-8242-af97b4f488e9",
+    "rule": "R3",
+    "state": "resolved",
+    "parent": "d76e3771-317e-4181-83fc-27320aaed26d",
+    "starts_at": "2026-11-22T17:28:58.244006+00:00",
+    "ends_at": "2026-11-23T09:59:43.778070+00:00",
+    "failed": [
+     "order-mcp",
+     "tool",
+     "track_shipping"
+    ],
+    "source_event": {
+     "id": "508b1414-6254-4d60-bf3f-b76ed4ef99db",
+     "type": "tool.failed",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-22T17:28:58.244006+00:00",
+     "trace_id": "cc63220ab27f056989da42aa99fc132b",
+     "span_kind": null,
+     "http_status": null,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": null
+    },
+    "annotations": {
+     "event_type": "tool.failed",
+     "recovery_route": null,
+     "recovery_service": "order-mcp",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_resource_id": "cbaa5c2c-aabf-4301-b8b8-2293d935116a"
+    },
+    "recovery_event": {
+     "id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "type": "span.ended",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-23T09:59:43.778070+00:00",
+     "trace_id": "0b58b620301dc5a8c71d3596676dedd6",
+     "span_kind": "server",
+     "http_status": 200,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": [
+      "tool",
+      "track_shipping"
+     ]
+    },
+    "linked_event": null,
+    "evidence": "business"
+   },
+   {
+    "alert_id": "d76e3771-317e-4181-83fc-27320aaed26d",
+    "rule": "R11",
+    "state": "resolved",
+    "parent": null,
+    "starts_at": "2026-11-22T17:28:58.244006+00:00",
+    "ends_at": "2026-11-23T09:59:43.778070+00:00",
+    "failed": [
+     "order-mcp",
+     "tool",
+     "track_shipping"
+    ],
+    "source_event": {
+     "id": "70a91279-65bb-4915-ade8-2d10d79d28e5",
+     "type": "dependency.connection_refused",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-22T17:28:58.244006+00:00",
+     "trace_id": "cc63220ab27f056989da42aa99fc132b",
+     "span_kind": null,
+     "http_status": null,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": null
+    },
+    "annotations": {
+     "event_type": "dependency.connection_refused",
+     "recovery_route": null,
+     "recovery_service": "order-mcp",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_resource_id": "cbaa5c2c-aabf-4301-b8b8-2293d935116a"
+    },
+    "recovery_event": {
+     "id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "type": "span.ended",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-23T09:59:43.778070+00:00",
+     "trace_id": "0b58b620301dc5a8c71d3596676dedd6",
+     "span_kind": "server",
+     "http_status": 200,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": [
+      "tool",
+      "track_shipping"
+     ]
+    },
+    "linked_event": null,
+    "evidence": "business"
+   },
+   {
+    "alert_id": "b5facc1f-23b9-4e8b-b427-b4ce71391f54",
+    "rule": "R11",
+    "state": "resolved",
+    "parent": "d76e3771-317e-4181-83fc-27320aaed26d",
+    "starts_at": "2026-11-22T17:29:00.740831+00:00",
+    "ends_at": "2026-11-23T09:59:43.778070+00:00",
+    "failed": [
+     "order-mcp",
+     "tool",
+     "get_order"
+    ],
+    "source_event": {
+     "id": "cfa24393-1aef-4102-a9b2-4d83c9b67ea9",
+     "type": "dependency.connection_refused",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-22T17:29:00.740831+00:00",
+     "trace_id": "cc63220ab27f056989da42aa99fc132b",
+     "span_kind": null,
+     "http_status": null,
+     "tool_name": "get_order",
+     "url_path": null,
+     "operation_here": null
+    },
+    "annotations": {
+     "event_type": "dependency.connection_refused",
+     "recovery_route": null,
+     "recovery_service": "order-mcp",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_resource_id": "cbaa5c2c-aabf-4301-b8b8-2293d935116a"
+    },
+    "recovery_event": {
+     "id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "type": "span.ended",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-23T09:59:43.778070+00:00",
+     "trace_id": "0b58b620301dc5a8c71d3596676dedd6",
+     "span_kind": "server",
+     "http_status": 200,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": [
+      "tool",
+      "track_shipping"
+     ]
+    },
+    "linked_event": null,
+    "evidence": "other"
+   },
+   {
+    "alert_id": "edd25396-1d45-4a2d-a3fc-3429e20c6a82",
+    "rule": "R3",
+    "state": "resolved",
+    "parent": "d76e3771-317e-4181-83fc-27320aaed26d",
+    "starts_at": "2026-11-22T17:29:00.740831+00:00",
+    "ends_at": "2026-11-23T09:59:43.778070+00:00",
+    "failed": [
+     "order-mcp",
+     "tool",
+     "get_order"
+    ],
+    "source_event": {
+     "id": "624eb647-78e3-4b4e-b598-e6ce96270521",
+     "type": "tool.failed",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-22T17:29:00.740831+00:00",
+     "trace_id": "cc63220ab27f056989da42aa99fc132b",
+     "span_kind": null,
+     "http_status": null,
+     "tool_name": "get_order",
+     "url_path": null,
+     "operation_here": null
+    },
+    "annotations": {
+     "event_type": "tool.failed",
+     "recovery_route": null,
+     "recovery_service": "order-mcp",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_resource_id": "cbaa5c2c-aabf-4301-b8b8-2293d935116a"
+    },
+    "recovery_event": {
+     "id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "type": "span.ended",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-23T09:59:43.778070+00:00",
+     "trace_id": "0b58b620301dc5a8c71d3596676dedd6",
+     "span_kind": "server",
+     "http_status": 200,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": [
+      "tool",
+      "track_shipping"
+     ]
+    },
+    "linked_event": null,
+    "evidence": "other"
+   }
+  ],
+  "experiments_near": [
+   {
+    "id": "d00adf9f-1da7-4c5a-9d50-65e5ca4520f2",
+    "scenario": "GT-F002",
+    "status": "restored",
+    "created_at": "2026-11-23T09:53:40.161818+00:00",
+    "ended_at": "2026-11-23T10:23:59.099966+00:00",
+    "restore_verified": true,
+    "restore_attested": true
+   },
+   {
+    "id": "eef2145c-3140-4efd-8a3e-bf527b9389ae",
+    "scenario": "GT-F001",
+    "status": "restored",
+    "created_at": "2026-11-23T09:29:13.613486+00:00",
+    "ended_at": "2026-11-23T09:37:20.812417+00:00",
+    "restore_verified": true,
+    "restore_attested": true
+   },
+   {
+    "id": "9e327d77-5cf2-4395-a382-71f6cc8160e8",
+    "scenario": "GT-F001",
+    "status": "restored",
+    "created_at": "2026-11-23T09:00:23.336014+00:00",
+    "ended_at": "2026-11-23T09:24:59.004907+00:00",
+    "restore_verified": true,
+    "restore_attested": true
+   },
+   {
+    "id": "896ef006-a074-45f8-a4ca-e5f87e499244",
+    "scenario": "GT-F001",
+    "status": "restored",
+    "created_at": "2026-11-23T08:28:51.151504+00:00",
+    "ended_at": "2026-11-23T08:38:24.893531+00:00",
+    "restore_verified": true,
+    "restore_attested": true
+   },
+   {
+    "id": "87350e2e-373b-4f2f-80ac-8e81539f0eb7",
+    "scenario": "GT-F001",
+    "status": "restored",
+    "created_at": "2026-11-23T07:52:56.519974+00:00",
+    "ended_at": "2026-11-23T08:05:49.454888+00:00",
+    "restore_verified": true,
+    "restore_attested": true
+   },
+   {
+    "id": "1a802b9e-3e0f-4d09-9805-6b921d177da6",
+    "scenario": "GT-F001",
+    "status": "restored",
+    "created_at": "2026-11-23T06:52:13.949219+00:00",
+    "ended_at": "2026-11-23T07:22:31.012175+00:00",
+    "restore_verified": true,
+    "restore_attested": true
+   }
+  ],
+  "lab_applies_near": [
+   {
+    "id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+    "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+    "status": "business_recovered",
+    "created_at": "2026-11-23T09:59:20.854840+00:00",
+    "updated_at": "2026-11-23T09:59:44.184917+00:00"
+   },
+   {
+    "id": "046803b3-f07a-402b-9d95-1cbb769c259c",
+    "patch_id": "98b19576-a15e-42e9-84e6-f5ffbf978e18",
+    "status": "business_recovered",
+    "created_at": "2026-11-23T09:33:57.841109+00:00",
+    "updated_at": "2026-11-23T09:34:20.390874+00:00"
+   },
+   {
+    "id": "05a9f0b6-a7fd-4e2e-8f5b-268dce0bf1f4",
+    "patch_id": "beeeba01-0d92-4706-832d-0a7a19c8fa89",
+    "status": "business_recovered",
+    "created_at": "2026-11-23T09:07:37.424481+00:00",
+    "updated_at": "2026-11-23T09:08:00.328416+00:00"
+   },
+   {
+    "id": "66324b2c-50cc-45f0-bd82-4dba6c5d35a7",
+    "patch_id": "f5eae5e2-7de1-4fc9-bcc6-419d1d0748cc",
+    "status": "business_recovered",
+    "created_at": "2026-11-23T08:34:58.490122+00:00",
+    "updated_at": "2026-11-23T08:35:20.587721+00:00"
+   }
+  ],
+  "patches": [
+   {
+    "id": "266ffa8b-6eba-4467-89b1-4fa178fa8141",
+    "version": 1,
+    "status": "proposed"
+   },
+   {
+    "id": "2f9a45e7-b40a-477e-ae23-ee90ae117348",
+    "version": 2,
+    "status": "failed"
+   },
+   {
+    "id": "11f25827-0811-49b5-9a3d-16357ec531c2",
+    "version": 3,
+    "status": "failed"
+   }
+  ],
+  "transitions": [
+   {
+    "from": "none",
+    "to": "detected",
+    "actor": "ghosttrace:detector",
+    "at": "2026-11-22T17:28:57.034118+00:00"
+   },
+   {
+    "from": "detected",
+    "to": "investigating",
+    "actor": "operator",
+    "at": "2026-11-22T17:29:03.066786+00:00"
+   },
+   {
+    "from": "investigating",
+    "to": "reproduced",
+    "actor": "ghosttrace:runner",
+    "at": "2026-11-22T17:29:39.682885+00:00"
+   },
+   {
+    "from": "reproduced",
+    "to": "patch_proposed",
+    "actor": "operator",
+    "at": "2026-11-22T17:29:45.758774+00:00"
+   },
+   {
+    "from": "patch_proposed",
+    "to": "verifying",
+    "actor": "operator",
+    "at": "2026-11-22T17:29:46.981730+00:00"
+   },
+   {
+    "from": "verifying",
+    "to": "patch_proposed",
+    "actor": "ghosttrace:verifier",
+    "at": "2026-11-22T17:30:29.753954+00:00"
+   }
+  ]
+ },
+ "f50ae267": {
+  "incident": {
+   "id": "f50ae267-fbeb-4daf-927c-8740d0df5161",
+   "state": "resolved",
+   "workflow": "awaiting_approval",
+   "category": "dependency.connection_refused",
+   "first_seen": "2026-11-22T17:36:01.788244+00:00",
+   "resolved_at": "2026-11-23T10:00:53.255836+00:00"
+  },
+  "alerts": [
+   {
+    "alert_id": "2df122ef-cc5e-4462-985f-996c02d0dcb4",
+    "rule": "R11",
+    "state": "resolved",
+    "parent": null,
+    "starts_at": "2026-11-22T17:36:01.788244+00:00",
+    "ends_at": "2026-11-23T09:59:43.778070+00:00",
+    "failed": [
+     "order-mcp",
+     "tool",
+     "track_shipping"
+    ],
+    "source_event": {
+     "id": "6a744390-7c26-4c46-b276-e09d68118d17",
+     "type": "dependency.connection_refused",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-22T17:36:01.788244+00:00",
+     "trace_id": "ec7111ab7f4fd3a5c2d2a2815771d5f4",
+     "span_kind": null,
+     "http_status": null,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": null
+    },
+    "annotations": {
+     "event_type": "dependency.connection_refused",
+     "recovery_route": null,
+     "recovery_service": "order-mcp",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_resource_id": "cbaa5c2c-aabf-4301-b8b8-2293d935116a"
+    },
+    "recovery_event": {
+     "id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "type": "span.ended",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-23T09:59:43.778070+00:00",
+     "trace_id": "0b58b620301dc5a8c71d3596676dedd6",
+     "span_kind": "server",
+     "http_status": 200,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": [
+      "tool",
+      "track_shipping"
+     ]
+    },
+    "linked_event": null,
+    "evidence": "business"
+   },
+   {
+    "alert_id": "f20e206b-88e7-40f5-950c-bdbe43e0659e",
+    "rule": "R3",
+    "state": "resolved",
+    "parent": "2df122ef-cc5e-4462-985f-996c02d0dcb4",
+    "starts_at": "2026-11-22T17:36:01.788244+00:00",
+    "ends_at": "2026-11-23T09:59:43.778070+00:00",
+    "failed": [
+     "order-mcp",
+     "tool",
+     "track_shipping"
+    ],
+    "source_event": {
+     "id": "ce76a230-6097-434e-a647-78670f19d81d",
+     "type": "tool.failed",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-22T17:36:01.788244+00:00",
+     "trace_id": "ec7111ab7f4fd3a5c2d2a2815771d5f4",
+     "span_kind": null,
+     "http_status": null,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": null
+    },
+    "annotations": {
+     "event_type": "tool.failed",
+     "recovery_route": null,
+     "recovery_service": "order-mcp",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_resource_id": "cbaa5c2c-aabf-4301-b8b8-2293d935116a"
+    },
+    "recovery_event": {
+     "id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "type": "span.ended",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-23T09:59:43.778070+00:00",
+     "trace_id": "0b58b620301dc5a8c71d3596676dedd6",
+     "span_kind": "server",
+     "http_status": 200,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": [
+      "tool",
+      "track_shipping"
+     ]
+    },
+    "linked_event": null,
+    "evidence": "business"
+   },
+   {
+    "alert_id": "bbd2fa32-a8e3-437b-88bd-9b12df7ea0b8",
+    "rule": "R3",
+    "state": "resolved",
+    "parent": "2df122ef-cc5e-4462-985f-996c02d0dcb4",
+    "starts_at": "2026-11-22T17:36:01.792085+00:00",
+    "ends_at": "2026-11-23T09:59:43.778070+00:00",
+    "failed": [
+     "support-agent",
+     "tool",
+     "track_shipping"
+    ],
+    "source_event": {
+     "id": "1a9714ba-c5fc-420d-8c3e-47b27f611e6a",
+     "type": "tool.failed",
+     "service": "support-agent",
+     "occurred_at": "2026-11-22T17:36:01.792085+00:00",
+     "trace_id": "ec7111ab7f4fd3a5c2d2a2815771d5f4",
+     "span_kind": null,
+     "http_status": null,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": null
+    },
+    "annotations": {
+     "event_type": "tool.failed",
+     "recovery_route": null,
+     "recovery_service": "order-mcp",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_resource_id": "cbaa5c2c-aabf-4301-b8b8-2293d935116a"
+    },
+    "recovery_event": {
+     "id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "type": "span.ended",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-23T09:59:43.778070+00:00",
+     "trace_id": "0b58b620301dc5a8c71d3596676dedd6",
+     "span_kind": "server",
+     "http_status": 200,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": [
+      "tool",
+      "track_shipping"
+     ]
+    },
+    "linked_event": null,
+    "evidence": "other"
+   },
+   {
+    "alert_id": "09bf6277-5977-4e80-88ad-9772d3fd5fb0",
+    "rule": "R3",
+    "state": "resolved",
+    "parent": "3dcfc055-6461-4db1-a39a-b231a10c1b3a",
+    "starts_at": "2026-11-22T17:36:03.674063+00:00",
+    "ends_at": "2026-11-23T09:59:43.778070+00:00",
+    "failed": [
+     "order-mcp",
+     "tool",
+     "track_shipping"
+    ],
+    "source_event": {
+     "id": "40a60dfe-3e58-40a8-8eb9-0dd5b8dc70db",
+     "type": "tool.failed",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-22T17:36:03.674063+00:00",
+     "trace_id": "d8a51e7e122dceb0ad6864203d3459fb",
+     "span_kind": null,
+     "http_status": null,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": null
+    },
+    "annotations": {
+     "event_type": "tool.failed",
+     "recovery_route": null,
+     "recovery_service": "order-mcp",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_resource_id": "cbaa5c2c-aabf-4301-b8b8-2293d935116a"
+    },
+    "recovery_event": {
+     "id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "type": "span.ended",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-23T09:59:43.778070+00:00",
+     "trace_id": "0b58b620301dc5a8c71d3596676dedd6",
+     "span_kind": "server",
+     "http_status": 200,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": [
+      "tool",
+      "track_shipping"
+     ]
+    },
+    "linked_event": null,
+    "evidence": "business"
+   },
+   {
+    "alert_id": "3dcfc055-6461-4db1-a39a-b231a10c1b3a",
+    "rule": "R11",
+    "state": "resolved",
+    "parent": null,
+    "starts_at": "2026-11-22T17:36:03.674063+00:00",
+    "ends_at": "2026-11-23T09:59:43.778070+00:00",
+    "failed": [
+     "order-mcp",
+     "tool",
+     "track_shipping"
+    ],
+    "source_event": {
+     "id": "012df0c6-7274-4cf6-a3de-2924cff9f76e",
+     "type": "dependency.connection_refused",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-22T17:36:03.674063+00:00",
+     "trace_id": "d8a51e7e122dceb0ad6864203d3459fb",
+     "span_kind": null,
+     "http_status": null,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": null
+    },
+    "annotations": {
+     "event_type": "dependency.connection_refused",
+     "recovery_route": null,
+     "recovery_service": "order-mcp",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_resource_id": "cbaa5c2c-aabf-4301-b8b8-2293d935116a"
+    },
+    "recovery_event": {
+     "id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "type": "span.ended",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-23T09:59:43.778070+00:00",
+     "trace_id": "0b58b620301dc5a8c71d3596676dedd6",
+     "span_kind": "server",
+     "http_status": 200,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": [
+      "tool",
+      "track_shipping"
+     ]
+    },
+    "linked_event": null,
+    "evidence": "business"
+   },
+   {
+    "alert_id": "922ba91c-ffd9-4427-bb65-718456f07662",
+    "rule": "R11",
+    "state": "resolved",
+    "parent": null,
+    "starts_at": "2026-11-22T17:36:06.451109+00:00",
+    "ends_at": "2026-11-23T09:59:43.778070+00:00",
+    "failed": [
+     "order-mcp",
+     "tool",
+     "track_shipping"
+    ],
+    "source_event": {
+     "id": "6873aba7-2e65-4978-8c3a-c37831a23157",
+     "type": "dependency.connection_refused",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-22T17:36:06.451109+00:00",
+     "trace_id": "1616604171adc995ae24d25052f20180",
+     "span_kind": null,
+     "http_status": null,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": null
+    },
+    "annotations": {
+     "event_type": "dependency.connection_refused",
+     "recovery_route": null,
+     "recovery_service": "order-mcp",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_resource_id": "cbaa5c2c-aabf-4301-b8b8-2293d935116a"
+    },
+    "recovery_event": {
+     "id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "type": "span.ended",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-23T09:59:43.778070+00:00",
+     "trace_id": "0b58b620301dc5a8c71d3596676dedd6",
+     "span_kind": "server",
+     "http_status": 200,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": [
+      "tool",
+      "track_shipping"
+     ]
+    },
+    "linked_event": null,
+    "evidence": "business"
+   },
+   {
+    "alert_id": "dfd4dcb4-51d4-4c9f-8470-df816590472b",
+    "rule": "R3",
+    "state": "resolved",
+    "parent": "922ba91c-ffd9-4427-bb65-718456f07662",
+    "starts_at": "2026-11-22T17:36:06.451109+00:00",
+    "ends_at": "2026-11-23T09:59:43.778070+00:00",
+    "failed": [
+     "order-mcp",
+     "tool",
+     "track_shipping"
+    ],
+    "source_event": {
+     "id": "2cffdcd8-ea47-45f9-a6ee-cfc9125e20ce",
+     "type": "tool.failed",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-22T17:36:06.451109+00:00",
+     "trace_id": "1616604171adc995ae24d25052f20180",
+     "span_kind": null,
+     "http_status": null,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": null
+    },
+    "annotations": {
+     "event_type": "tool.failed",
+     "recovery_route": null,
+     "recovery_service": "order-mcp",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_resource_id": "cbaa5c2c-aabf-4301-b8b8-2293d935116a"
+    },
+    "recovery_event": {
+     "id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "type": "span.ended",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-23T09:59:43.778070+00:00",
+     "trace_id": "0b58b620301dc5a8c71d3596676dedd6",
+     "span_kind": "server",
+     "http_status": 200,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": [
+      "tool",
+      "track_shipping"
+     ]
+    },
+    "linked_event": null,
+    "evidence": "business"
+   },
+   {
+    "alert_id": "2aba1854-bdd0-4af0-9cfe-b7c7e3bfe0d3",
+    "rule": "R3",
+    "state": "resolved",
+    "parent": "922ba91c-ffd9-4427-bb65-718456f07662",
+    "starts_at": "2026-11-22T17:36:06.457219+00:00",
+    "ends_at": "2026-11-23T09:59:43.778070+00:00",
+    "failed": [
+     "support-agent",
+     "tool",
+     "track_shipping"
+    ],
+    "source_event": {
+     "id": "43ba5ffe-60d3-4a59-ac2b-6fa16ae1a160",
+     "type": "tool.failed",
+     "service": "support-agent",
+     "occurred_at": "2026-11-22T17:36:06.457219+00:00",
+     "trace_id": "1616604171adc995ae24d25052f20180",
+     "span_kind": null,
+     "http_status": null,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": null
+    },
+    "annotations": {
+     "event_type": "tool.failed",
+     "recovery_route": null,
+     "recovery_service": "order-mcp",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_resource_id": "cbaa5c2c-aabf-4301-b8b8-2293d935116a"
+    },
+    "recovery_event": {
+     "id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "type": "span.ended",
+     "service": "order-mcp",
+     "occurred_at": "2026-11-23T09:59:43.778070+00:00",
+     "trace_id": "0b58b620301dc5a8c71d3596676dedd6",
+     "span_kind": "server",
+     "http_status": 200,
+     "tool_name": "track_shipping",
+     "url_path": null,
+     "operation_here": [
+      "tool",
+      "track_shipping"
+     ]
+    },
+    "linked_event": null,
+    "evidence": "other"
+   }
+  ],
+  "experiments_near": [
+   {
+    "id": "d00adf9f-1da7-4c5a-9d50-65e5ca4520f2",
+    "scenario": "GT-F002",
+    "status": "restored",
+    "created_at": "2026-11-23T09:53:40.161818+00:00",
+    "ended_at": "2026-11-23T10:23:59.099966+00:00",
+    "restore_verified": true,
+    "restore_attested": true
+   },
+   {
+    "id": "eef2145c-3140-4efd-8a3e-bf527b9389ae",
+    "scenario": "GT-F001",
+    "status": "restored",
+    "created_at": "2026-11-23T09:29:13.613486+00:00",
+    "ended_at": "2026-11-23T09:37:20.812417+00:00",
+    "restore_verified": true,
+    "restore_attested": true
+   },
+   {
+    "id": "9e327d77-5cf2-4395-a382-71f6cc8160e8",
+    "scenario": "GT-F001",
+    "status": "restored",
+    "created_at": "2026-11-23T09:00:23.336014+00:00",
+    "ended_at": "2026-11-23T09:24:59.004907+00:00",
+    "restore_verified": true,
+    "restore_attested": true
+   },
+   {
+    "id": "896ef006-a074-45f8-a4ca-e5f87e499244",
+    "scenario": "GT-F001",
+    "status": "restored",
+    "created_at": "2026-11-23T08:28:51.151504+00:00",
+    "ended_at": "2026-11-23T08:38:24.893531+00:00",
+    "restore_verified": true,
+    "restore_attested": true
+   },
+   {
+    "id": "87350e2e-373b-4f2f-80ac-8e81539f0eb7",
+    "scenario": "GT-F001",
+    "status": "restored",
+    "created_at": "2026-11-23T07:52:56.519974+00:00",
+    "ended_at": "2026-11-23T08:05:49.454888+00:00",
+    "restore_verified": true,
+    "restore_attested": true
+   },
+   {
+    "id": "1a802b9e-3e0f-4d09-9805-6b921d177da6",
+    "scenario": "GT-F001",
+    "status": "restored",
+    "created_at": "2026-11-23T06:52:13.949219+00:00",
+    "ended_at": "2026-11-23T07:22:31.012175+00:00",
+    "restore_verified": true,
+    "restore_attested": true
+   }
+  ],
+  "lab_applies_near": [
+   {
+    "id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+    "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+    "status": "business_recovered",
+    "created_at": "2026-11-23T09:59:20.854840+00:00",
+    "updated_at": "2026-11-23T09:59:44.184917+00:00"
+   },
+   {
+    "id": "046803b3-f07a-402b-9d95-1cbb769c259c",
+    "patch_id": "98b19576-a15e-42e9-84e6-f5ffbf978e18",
+    "status": "business_recovered",
+    "created_at": "2026-11-23T09:33:57.841109+00:00",
+    "updated_at": "2026-11-23T09:34:20.390874+00:00"
+   },
+   {
+    "id": "05a9f0b6-a7fd-4e2e-8f5b-268dce0bf1f4",
+    "patch_id": "beeeba01-0d92-4706-832d-0a7a19c8fa89",
+    "status": "business_recovered",
+    "created_at": "2026-11-23T09:07:37.424481+00:00",
+    "updated_at": "2026-11-23T09:08:00.328416+00:00"
+   },
+   {
+    "id": "66324b2c-50cc-45f0-bd82-4dba6c5d35a7",
+    "patch_id": "f5eae5e2-7de1-4fc9-bcc6-419d1d0748cc",
+    "status": "business_recovered",
+    "created_at": "2026-11-23T08:34:58.490122+00:00",
+    "updated_at": "2026-11-23T08:35:20.587721+00:00"
+   }
+  ],
+  "patches": [
+   {
+    "id": "5425b303-bb70-4f48-91c1-1a95cfa64c72",
+    "version": 1,
+    "status": "proposed"
+   }
+  ],
+  "transitions": [
+   {
+    "from": "none",
+    "to": "detected",
+    "actor": "ghosttrace:detector",
+    "at": "2026-11-22T17:36:02.992097+00:00"
+   },
+   {
+    "from": "detected",
+    "to": "investigating",
+    "actor": "operator",
+    "at": "2026-11-22T17:36:09.723496+00:00"
+   },
+   {
+    "from": "investigating",
+    "to": "reproduced",
+    "actor": "ghosttrace:runner",
+    "at": "2026-11-22T17:36:41.397958+00:00"
+   },
+   {
+    "from": "reproduced",
+    "to": "patch_proposed",
+    "actor": "operator",
+    "at": "2026-11-22T17:36:50.138165+00:00"
+   },
+   {
+    "from": "patch_proposed",
+    "to": "verifying",
+    "actor": "operator",
+    "at": "2026-11-22T17:36:53.721575+00:00"
+   },
+   {
+    "from": "verifying",
+    "to": "verified",
+    "actor": "ghosttrace:verifier",
+    "at": "2026-11-22T17:37:32.110371+00:00"
+   },
+   {
+    "from": "verified",
+    "to": "awaiting_approval",
+    "actor": "ghosttrace:verifier",
+    "at": "2026-11-22T17:37:32.114182+00:00"
+   }
+  ]
+ }
+}

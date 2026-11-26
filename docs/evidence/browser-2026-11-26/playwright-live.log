@@ -1,0 +1,9 @@
+
+Running 4 tests using 1 worker
+
+  ✓  1 [live-1440] › e2e/live.spec.ts:31:1 › the judge is a viewer and sees no write action anywhere (5.4s)
+  ✓  2 [live-1440] › e2e/live.spec.ts:48:1 › the main line: overview → guided demo → an applied patch with real, verified evidence (1.3s)
+  ✓  3 [live-390] › e2e/live.spec.ts:31:1 › the judge is a viewer and sees no write action anywhere (4.6s)
+  ✓  4 [live-390] › e2e/live.spec.ts:48:1 › the main line: overview → guided demo → an applied patch with real, verified evidence (1.4s)
+
+  4 passed (13.6s)

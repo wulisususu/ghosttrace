@@ -186,7 +186,7 @@
 
 - [x] 17. "Lab Report" design system, bilingual EN / 中文 (`91f56bb`, `7fddf93`; frontend 23; browser check at 1440 and 375 px)
   - _Requirements: 15.4, 15.5_
-- [ ] 17.1 Playwright layout tests at 1280×800 / 1440×900 / 1920×1080 / mobile (PRD NFR-09) — not implemented
+- [x] 17.1 Playwright layout tests at 1280×800 / 1440×900 / 1920×1080 / mobile (PRD NFR-09) — spec `playwright-console-acceptance`: 103 Chromium tests in CI (four viewports); live judge read-only run 4/4 on the public site 2026-11-26 (`docs/evidence/browser-2026-11-26/`)
 - [ ] 17.2 Audit login and report export (PRD FR-11) — not implemented
   - _Requirements: 16.1_
 

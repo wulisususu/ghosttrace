@@ -1,0 +1,1084 @@
+{
+ "generated_at": "2026-11-26T04:15:38.514138+00:00",
+ "plan_digest": "sha256:b3a17d4c4b1de47954440344d73bab6d0be6153b3f8106ad29e4587695127902",
+ "incidents": [
+  {
+   "incident_id": "5534448e-73ea-4e7d-90c6-a7bbb4ba0be4",
+   "row_version": 7,
+   "workflow_status": "awaiting_approval",
+   "category": "application.code_exception",
+   "klass": "RH",
+   "action": "cancelled",
+   "reason": "reconciled: the recovery gate passed on /health successes under the rule before fb2fdb0, which is not evidence of business recovery; the fault was removed by the verified, attested restore of experiment e53bff11 (manual restore); no patch of this incident was applied (patch v1 proposed)",
+   "attribution": null,
+   "alerts": [
+    {
+     "alert_id": "1e36f66a-721b-4757-8302-a69f283b6a09",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "health_check_legacy",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": null,
+     "recovery_event_id": "401855e8-daaf-4e98-a2dc-29ef086d0d6f",
+     "recovered_at": "2026-11-22T17:21:31.309357+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "045e2956-19fd-4d6c-b72f-f4d7be141160",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "health_check_legacy",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": null,
+     "recovery_event_id": "401855e8-daaf-4e98-a2dc-29ef086d0d6f",
+     "recovered_at": "2026-11-22T17:21:31.309357+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "8b5e368d-ee85-4fcb-bf90-28beb59e8895",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "health_check_legacy",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": null,
+     "recovery_event_id": "401855e8-daaf-4e98-a2dc-29ef086d0d6f",
+     "recovered_at": "2026-11-22T17:21:31.309357+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    }
+   ],
+   "patches": [
+    {
+     "patch_id": "f9e63302-6f83-4b5a-987e-40116da4470d",
+     "version": 1,
+     "status": "proposed",
+     "source_commit": "a92d7be9c51b27d6390d38fa4ce0276b50e0af95",
+     "verification": {
+      "id": "5db86f94-065a-4c07-97e5-8c0b506b605d",
+      "result": "PASSED",
+      "execution_mode": "real",
+      "verified": true
+     },
+     "approvals": [],
+     "lab_applies": []
+    }
+   ],
+   "experiments": [
+    {
+     "experiment_id": "e53bff11-2ee3-4300-b32f-39612c1970e2",
+     "scenario_id": "GT-F001",
+     "status": "restored",
+     "faulty_commit": "a92d7be9c51b27d6390d38fa4ce0276b50e0af95",
+     "restore_reason": "manual restore",
+     "restore_requested_by": "operator",
+     "ended_at": "2026-11-22T17:23:03.179794+00:00",
+     "restore_verified": true,
+     "attested": true
+    }
+   ]
+  },
+  {
+   "incident_id": "55f78d69-b120-45a5-bbb1-27dcc75a34a7",
+   "row_version": 7,
+   "workflow_status": "awaiting_approval",
+   "category": "dependency.connection_refused",
+   "klass": "RB",
+   "action": "resolved",
+   "reason": "reconciled: business recovered, but not by a patch of this incident (natural recovery: no lab apply and no other experiment at the time of the successes); patch v1 proposed; every alert was resolved by a success of its own operation",
+   "attribution": "natural",
+   "alerts": [
+    {
+     "alert_id": "93c6af4a-874c-4e53-bebf-f8c60c58b263",
+     "rule_id": "R11",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "46a6263e-e9b8-401f-8419-1516ebdfd928",
+     "recovered_at": "2026-11-23T17:24:35.343591+00:00",
+     "attribution": "natural",
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "983ee9a7-0da0-4941-a31d-bfb2b8b00022",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "46a6263e-e9b8-401f-8419-1516ebdfd928",
+     "recovered_at": "2026-11-23T17:24:35.343591+00:00",
+     "attribution": "natural",
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "cca1823b-a126-41ff-9901-2f3fe842304d",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "46a6263e-e9b8-401f-8419-1516ebdfd928",
+     "recovered_at": "2026-11-23T17:24:35.343591+00:00",
+     "attribution": "natural",
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "d38546a9-fc91-40e0-8ceb-1bd302954ca9",
+     "rule_id": "R11",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "46a6263e-e9b8-401f-8419-1516ebdfd928",
+     "recovered_at": "2026-11-23T17:24:35.343591+00:00",
+     "attribution": "natural",
+     "attribution_ref": {}
+    }
+   ],
+   "patches": [
+    {
+     "patch_id": "8c0b1381-2ab5-4ba7-860b-4afc6f5c31ec",
+     "version": 1,
+     "status": "proposed",
+     "source_commit": "7c0a59c2c1d3432cc18f342b9cddb49ab09108bb",
+     "verification": {
+      "id": "c92f63fa-526b-4c2d-82b7-20b03fb53d77",
+      "result": "PASSED",
+      "execution_mode": "real",
+      "verified": true
+     },
+     "approvals": [],
+     "lab_applies": []
+    }
+   ],
+   "experiments": [
+    {
+     "experiment_id": "6295260b-76dd-43d7-9b82-6be480a8b8d7",
+     "scenario_id": "GT-F002",
+     "status": "restored",
+     "faulty_commit": "7c0a59c2c1d3432cc18f342b9cddb49ab09108bb",
+     "restore_reason": "manual restore",
+     "restore_requested_by": "operator",
+     "ended_at": "2026-11-23T14:23:52.906224+00:00",
+     "restore_verified": true,
+     "attested": true
+    }
+   ]
+  },
+  {
+   "incident_id": "84e566cd-56d7-41b0-83b6-e11d6e80c2cb",
+   "row_version": 9,
+   "workflow_status": "awaiting_approval",
+   "category": "application.code_exception",
+   "klass": "RH",
+   "action": "cancelled",
+   "reason": "reconciled: the recovery gate passed on /health successes under the rule before fb2fdb0, which is not evidence of business recovery; the fault was removed by the verified, attested restore of experiment de0c1b63 (TTL expired); no patch of this incident was applied (patch v1 superseded, patch v2 proposed)",
+   "attribution": null,
+   "alerts": [
+    {
+     "alert_id": "78276255-b152-42af-906c-1ec9e208f422",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "health_check_legacy",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": null,
+     "recovery_event_id": "7ccb2fd1-7503-4f7e-9669-9831d1b61af0",
+     "recovered_at": "2026-11-12T10:21:30.377606+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "71d1b2e7-519f-42eb-a72c-8925b7415d63",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "health_check_legacy",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": null,
+     "recovery_event_id": "7ccb2fd1-7503-4f7e-9669-9831d1b61af0",
+     "recovered_at": "2026-11-12T10:21:30.377606+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "e942f4f1-e248-407c-82e0-dd3a194787e8",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "health_check_legacy",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": null,
+     "recovery_event_id": "7ccb2fd1-7503-4f7e-9669-9831d1b61af0",
+     "recovered_at": "2026-11-12T10:21:30.377606+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    }
+   ],
+   "patches": [
+    {
+     "patch_id": "18bee3d8-ce22-4b8c-93e4-e29e3a63044a",
+     "version": 1,
+     "status": "superseded",
+     "source_commit": "faa5b014360e733afb71567301b2ffc1848e598f",
+     "verification": {
+      "id": "50194d1b-d1f1-45b9-b782-eb5dcef88a2b",
+      "result": "FAILED",
+      "execution_mode": "real",
+      "verified": false
+     },
+     "approvals": [],
+     "lab_applies": []
+    },
+    {
+     "patch_id": "27ad74f3-9ed5-4baf-bd70-41a7ed93e899",
+     "version": 2,
+     "status": "proposed",
+     "source_commit": "faa5b014360e733afb71567301b2ffc1848e598f",
+     "verification": {
+      "id": "b3b6319a-6eea-409a-84d2-0a1545b6493b",
+      "result": "PASSED",
+      "execution_mode": "real",
+      "verified": true
+     },
+     "approvals": [
+      {
+       "id": "02277b8f-6b6e-489f-8af8-2b69cd88ca67",
+       "status": "expired"
+      }
+     ],
+     "lab_applies": []
+    }
+   ],
+   "experiments": [
+    {
+     "experiment_id": "de0c1b63-9dd9-4df0-960d-1ce2c775f3bc",
+     "scenario_id": "GT-F001",
+     "status": "restored",
+     "faulty_commit": "faa5b014360e733afb71567301b2ffc1848e598f",
+     "restore_reason": "TTL expired",
+     "restore_requested_by": "ghosttrace:watchdog",
+     "ended_at": "2026-11-12T10:51:32.561660+00:00",
+     "restore_verified": true,
+     "attested": true
+    }
+   ]
+  },
+  {
+   "incident_id": "b2eb821a-22e0-4f91-95d1-1afbaa6b0a8d",
+   "row_version": 8,
+   "workflow_status": "patch_proposed",
+   "category": "application.code_exception",
+   "klass": "RH",
+   "action": "cancelled",
+   "reason": "reconciled: the recovery gate passed on /health successes under the rule before fb2fdb0, which is not evidence of business recovery; the fault was removed by the verified, attested restore of experiment 95530848 (manual restore); no patch of this incident was applied (patch v1 rejected)",
+   "attribution": null,
+   "alerts": [
+    {
+     "alert_id": "dc356447-dc3e-413f-9129-ac8008655c5c",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "health_check_legacy",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": null,
+     "recovery_event_id": "350e1126-3727-4dd6-83f4-e4827c1470d4",
+     "recovered_at": "2026-11-12T09:04:56.933165+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "a5f5c746-11f9-42fd-9663-0fd9c12188ba",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "health_check_legacy",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": null,
+     "recovery_event_id": "350e1126-3727-4dd6-83f4-e4827c1470d4",
+     "recovered_at": "2026-11-12T09:04:56.933165+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "fe25aff2-3bc1-43e5-9423-d52fa0e46e0e",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "health_check_legacy",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": null,
+     "recovery_event_id": "350e1126-3727-4dd6-83f4-e4827c1470d4",
+     "recovered_at": "2026-11-12T09:04:56.933165+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    }
+   ],
+   "patches": [
+    {
+     "patch_id": "70688a2a-1aaa-40fb-83d8-1f72c4539b4b",
+     "version": 1,
+     "status": "rejected",
+     "source_commit": "7d466f6c11df4cefa8c6c068f0659f8e6dbb4f25",
+     "verification": {
+      "id": "1d054e05-0f2b-42f8-8a50-6e83cb698505",
+      "result": "PASSED",
+      "execution_mode": "real",
+      "verified": true
+     },
+     "approvals": [],
+     "lab_applies": []
+    }
+   ],
+   "experiments": [
+    {
+     "experiment_id": "95530848-6f41-47ba-bdbe-4b515a51c4fd",
+     "scenario_id": "GT-F001",
+     "status": "restored",
+     "faulty_commit": "7d466f6c11df4cefa8c6c068f0659f8e6dbb4f25",
+     "restore_reason": "manual restore",
+     "restore_requested_by": "operator",
+     "ended_at": "2026-11-12T09:06:02.674043+00:00",
+     "restore_verified": true,
+     "attested": true
+    }
+   ]
+  },
+  {
+   "incident_id": "cba93b58-5c5a-4342-8c03-8707581c8718",
+   "row_version": 7,
+   "workflow_status": "awaiting_approval",
+   "category": "application.code_exception",
+   "klass": "RB",
+   "action": "resolved",
+   "reason": "reconciled: business recovered, but not by a patch of this incident (recovered during another run: lab apply a9a3f225 of patch 95ac12d7 (incident 0d32cbfc)); patch v1 approved_for_lab; every alert was resolved by a success of its own operation",
+   "attribution": "other_run",
+   "alerts": [
+    {
+     "alert_id": "68a84701-e471-48be-98c1-500a46a31355",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": "route:/orders/1001",
+     "recovery_event_id": "4a942593-56e0-4965-b784-a162b73a9264",
+     "recovered_at": "2026-11-23T08:03:12.193039+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "a9a3f225-89ec-4524-b796-cb441e07b221",
+      "patch_id": "95ac12d7-e47e-49ba-bde8-6476bee9c7a6",
+      "incident_id": "0d32cbfc-27cc-4531-af64-422b87ec8e94"
+     }
+    },
+    {
+     "alert_id": "5ca8231e-ec13-4342-b08f-1d92bd8daedd",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": "route:/orders/1001",
+     "recovery_event_id": "4a942593-56e0-4965-b784-a162b73a9264",
+     "recovered_at": "2026-11-23T08:03:12.193039+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "a9a3f225-89ec-4524-b796-cb441e07b221",
+      "patch_id": "95ac12d7-e47e-49ba-bde8-6476bee9c7a6",
+      "incident_id": "0d32cbfc-27cc-4531-af64-422b87ec8e94"
+     }
+    },
+    {
+     "alert_id": "c81cf546-b8fb-4067-8cd2-3b6e4f8692a6",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": "route:/orders/1001",
+     "recovery_event_id": "4a942593-56e0-4965-b784-a162b73a9264",
+     "recovered_at": "2026-11-23T08:03:12.193039+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "a9a3f225-89ec-4524-b796-cb441e07b221",
+      "patch_id": "95ac12d7-e47e-49ba-bde8-6476bee9c7a6",
+      "incident_id": "0d32cbfc-27cc-4531-af64-422b87ec8e94"
+     }
+    }
+   ],
+   "patches": [
+    {
+     "patch_id": "9181ed7b-ab93-4ea6-85de-fa733eafc2f0",
+     "version": 1,
+     "status": "approved_for_lab",
+     "source_commit": "28f01561b53c9ecf7eef106b55ed51b69f95a4c2",
+     "verification": {
+      "id": "b61b746a-c267-42b2-ad73-e79b01cdb8ff",
+      "result": "PASSED",
+      "execution_mode": "real",
+      "verified": true
+     },
+     "approvals": [
+      {
+       "id": "e6de1e57-e846-410e-93ba-6c27603c8469",
+       "status": "revoked"
+      }
+     ],
+     "lab_applies": []
+    }
+   ],
+   "experiments": [
+    {
+     "experiment_id": "1a802b9e-3e0f-4d09-9805-6b921d177da6",
+     "scenario_id": "GT-F001",
+     "status": "restored",
+     "faulty_commit": "28f01561b53c9ecf7eef106b55ed51b69f95a4c2",
+     "restore_reason": "TTL expired",
+     "restore_requested_by": "ghosttrace:watchdog",
+     "ended_at": "2026-11-23T07:22:31.012175+00:00",
+     "restore_verified": true,
+     "attested": true
+    }
+   ]
+  },
+  {
+   "incident_id": "dec2d775-25d7-4b27-a1a1-266952481204",
+   "row_version": 6,
+   "workflow_status": "patch_proposed",
+   "category": "dependency.connection_refused",
+   "klass": "skip",
+   "action": null,
+   "reason": "needs review: alert recovery evidence is business, other",
+   "attribution": null,
+   "alerts": [
+    {
+     "alert_id": "1aa92f6f-5073-47a0-99a8-6a02b68c689d",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "923c7ff7-2fd4-4dbb-99ce-549354a5dd7b",
+     "rule_id": "R11",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "30cbc259-694e-4ff3-9534-fcfcdf7196ad",
+     "rule_id": "R11",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "e26db3f7-3232-4ca1-b18b-ce00d2fdc704",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "ccb85be0-0a18-4bb7-b2ca-cee49aff5805",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "other",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "17514d42-fbcb-4785-8242-af97b4f488e9",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "d76e3771-317e-4181-83fc-27320aaed26d",
+     "rule_id": "R11",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "b5facc1f-23b9-4e8b-b427-b4ce71391f54",
+     "rule_id": "R11",
+     "state": "resolved",
+     "evidence": "other",
+     "failed_operation": "tool:get_order",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "edd25396-1d45-4a2d-a3fc-3429e20c6a82",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "other",
+     "failed_operation": "tool:get_order",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    }
+   ],
+   "patches": [
+    {
+     "patch_id": "266ffa8b-6eba-4467-89b1-4fa178fa8141",
+     "version": 1,
+     "status": "proposed",
+     "source_commit": "ded030a9efb2c97e539e53f6f5cc7324f49f228b",
+     "verification": {
+      "id": "a4082bef-5fc5-4f20-8c23-1bc5e37a0c48",
+      "result": "FAILED",
+      "execution_mode": "real",
+      "verified": false
+     },
+     "approvals": [],
+     "lab_applies": []
+    },
+    {
+     "patch_id": "2f9a45e7-b40a-477e-ae23-ee90ae117348",
+     "version": 2,
+     "status": "failed",
+     "source_commit": "ded030a9efb2c97e539e53f6f5cc7324f49f228b",
+     "verification": null,
+     "approvals": [],
+     "lab_applies": []
+    },
+    {
+     "patch_id": "11f25827-0811-49b5-9a3d-16357ec531c2",
+     "version": 3,
+     "status": "failed",
+     "source_commit": "ded030a9efb2c97e539e53f6f5cc7324f49f228b",
+     "verification": null,
+     "approvals": [],
+     "lab_applies": []
+    }
+   ],
+   "experiments": [
+    {
+     "experiment_id": "4d2184bd-3f78-434c-a2f1-f3c5629e991d",
+     "scenario_id": "GT-F002",
+     "status": "restored",
+     "faulty_commit": "ded030a9efb2c97e539e53f6f5cc7324f49f228b",
+     "restore_reason": "manual restore",
+     "restore_requested_by": "operator",
+     "ended_at": "2026-11-22T17:32:56.424004+00:00",
+     "restore_verified": true,
+     "attested": true
+    }
+   ]
+  },
+  {
+   "incident_id": "e7b0272b-ec16-4457-ba91-ac137a2160c2",
+   "row_version": 10,
+   "workflow_status": "patch_proposed",
+   "category": "application.code_exception",
+   "klass": "RH",
+   "action": "cancelled",
+   "reason": "reconciled: the recovery gate passed on /health successes under the rule before fb2fdb0, which is not evidence of business recovery; the fault was removed by the verified, attested restore of experiment 9822cc09 (manual restore); no patch of this incident was applied (patch v1 superseded, patch v2 rejected)",
+   "attribution": null,
+   "alerts": [
+    {
+     "alert_id": "78be537b-df62-40b9-a1b8-127677aa7795",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "health_check_legacy",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": null,
+     "recovery_event_id": "bde4f354-e79f-4513-aebd-046174f86c55",
+     "recovered_at": "2026-11-12T09:06:49.155826+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "351c4c27-9cf0-4d7b-885b-c7586f7a7e38",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "health_check_legacy",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": null,
+     "recovery_event_id": "bde4f354-e79f-4513-aebd-046174f86c55",
+     "recovered_at": "2026-11-12T09:06:49.155826+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "c2f51787-d465-47d3-a5e2-3851992603eb",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "health_check_legacy",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": null,
+     "recovery_event_id": "bde4f354-e79f-4513-aebd-046174f86c55",
+     "recovered_at": "2026-11-12T09:06:49.155826+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    }
+   ],
+   "patches": [
+    {
+     "patch_id": "0ec4883a-54d1-4173-a785-1ddc9dd615c5",
+     "version": 1,
+     "status": "superseded",
+     "source_commit": "b47e50911a3e8b0ca194ffca5f8ffffa2a9f56a3",
+     "verification": {
+      "id": "9e776793-db61-40f7-9e50-601a6e78a243",
+      "result": "FAILED",
+      "execution_mode": "real",
+      "verified": false
+     },
+     "approvals": [],
+     "lab_applies": []
+    },
+    {
+     "patch_id": "b9c90b59-2a16-43af-8961-f9dea1904dd5",
+     "version": 2,
+     "status": "rejected",
+     "source_commit": "b47e50911a3e8b0ca194ffca5f8ffffa2a9f56a3",
+     "verification": {
+      "id": "eb3f55a7-5508-423b-b3d9-dafa5214aa17",
+      "result": "PASSED",
+      "execution_mode": "real",
+      "verified": true
+     },
+     "approvals": [],
+     "lab_applies": []
+    }
+   ],
+   "experiments": [
+    {
+     "experiment_id": "9822cc09-b339-48ed-b1c6-4e857339058c",
+     "scenario_id": "GT-F001",
+     "status": "restored",
+     "faulty_commit": "b47e50911a3e8b0ca194ffca5f8ffffa2a9f56a3",
+     "restore_reason": "manual restore",
+     "restore_requested_by": "operator",
+     "ended_at": "2026-11-12T09:08:40.422302+00:00",
+     "restore_verified": true,
+     "attested": true
+    }
+   ]
+  },
+  {
+   "incident_id": "efb8e465-cfeb-4f2b-a635-900448f32d6f",
+   "row_version": 7,
+   "workflow_status": "awaiting_approval",
+   "category": "application.code_exception",
+   "klass": "RH",
+   "action": "cancelled",
+   "reason": "reconciled: the recovery gate passed on /health successes under the rule before fb2fdb0, which is not evidence of business recovery; the fault was removed by the verified, attested restore of experiment 700a8eb1 (manual restore); no patch of this incident was applied (patch v1 failed)",
+   "attribution": null,
+   "alerts": [
+    {
+     "alert_id": "dd3b7846-2606-4933-a6ea-c2aa6f8b5b38",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "health_check_legacy",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": null,
+     "recovery_event_id": "04bbd164-503b-4cb0-806a-ebc7c006bbc1",
+     "recovered_at": "2026-11-12T09:52:05.764293+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "dc87c518-6c31-4b8c-b706-fdbcf2e5b6dd",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "health_check_legacy",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": null,
+     "recovery_event_id": "04bbd164-503b-4cb0-806a-ebc7c006bbc1",
+     "recovered_at": "2026-11-12T09:52:05.764293+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    }
+   ],
+   "patches": [
+    {
+     "patch_id": "f8c614ec-5ed4-4244-a8dc-e177ae333fa0",
+     "version": 1,
+     "status": "failed",
+     "source_commit": "d80bb914b4723a9d4ee7424721aca83cf9487efa",
+     "verification": {
+      "id": "0ee0e3b3-c8bf-4c49-b9e3-1fbf0e559fa7",
+      "result": "PASSED",
+      "execution_mode": "real",
+      "verified": true
+     },
+     "approvals": [
+      {
+       "id": "e11a52e2-51e9-419e-ba6d-b84cfc5b436e",
+       "status": "consumed"
+      }
+     ],
+     "lab_applies": [
+      {
+       "id": "eb69cf4c-4a6b-4ebf-b7b1-2b514f13b523",
+       "status": "rolled_back"
+      }
+     ]
+    }
+   ],
+   "experiments": [
+    {
+     "experiment_id": "700a8eb1-e27b-44df-9060-c6a0ef75321f",
+     "scenario_id": "GT-F001",
+     "status": "restored",
+     "faulty_commit": "d80bb914b4723a9d4ee7424721aca83cf9487efa",
+     "restore_reason": "manual restore",
+     "restore_requested_by": "operator",
+     "ended_at": "2026-11-12T10:19:04.020550+00:00",
+     "restore_verified": true,
+     "attested": true
+    }
+   ]
+  },
+  {
+   "incident_id": "f1007871-e0d7-434e-be76-d4bb9aad7cce",
+   "row_version": 9,
+   "workflow_status": "awaiting_approval",
+   "category": "application.code_exception",
+   "klass": "RH",
+   "action": "cancelled",
+   "reason": "reconciled: the recovery gate passed on /health successes under the rule before fb2fdb0, which is not evidence of business recovery; the fault was removed by the verified, attested restore of experiment c47be130 (restore); no patch of this incident was applied (patch v1 superseded, patch v2 proposed)",
+   "attribution": null,
+   "alerts": [
+    {
+     "alert_id": "8440d830-082d-4642-98b2-b90310ec29a2",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "health_check_legacy",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": null,
+     "recovery_event_id": "916fe475-5be5-4111-89c8-8f4179e60ac9",
+     "recovered_at": "2026-11-09T10:21:35.461258+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "c5931975-d96c-414f-8da1-6402ed0a4cbf",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "health_check_legacy",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": null,
+     "recovery_event_id": "916fe475-5be5-4111-89c8-8f4179e60ac9",
+     "recovered_at": "2026-11-09T10:21:35.461258+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "66d06750-fb41-41a1-a686-cb49d28dd19d",
+     "rule_id": "R10",
+     "state": "resolved",
+     "evidence": "health_check_legacy",
+     "failed_operation": "route:/orders/1001",
+     "recovery_operation": null,
+     "recovery_event_id": "916fe475-5be5-4111-89c8-8f4179e60ac9",
+     "recovered_at": "2026-11-09T10:21:35.461258+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    }
+   ],
+   "patches": [
+    {
+     "patch_id": "2ed00d93-74ec-486e-83e7-7a65ab17c8db",
+     "version": 1,
+     "status": "superseded",
+     "source_commit": "5cc53e99b9bbc6fc19436949d296031455acb710",
+     "verification": {
+      "id": "f88b329f-1109-41bd-bd9d-1641fea70895",
+      "result": "FAILED",
+      "execution_mode": "real",
+      "verified": false
+     },
+     "approvals": [],
+     "lab_applies": []
+    },
+    {
+     "patch_id": "4483814b-f837-4faa-b81a-f10a19dd5812",
+     "version": 2,
+     "status": "proposed",
+     "source_commit": "5cc53e99b9bbc6fc19436949d296031455acb710",
+     "verification": {
+      "id": "841dd5a6-5b91-4d83-afed-b653b9af4076",
+      "result": "PASSED",
+      "execution_mode": "real",
+      "verified": true
+     },
+     "approvals": [],
+     "lab_applies": []
+    }
+   ],
+   "experiments": [
+    {
+     "experiment_id": "c47be130-322c-4770-852d-e0d4ae939d48",
+     "scenario_id": "GT-F001",
+     "status": "restored",
+     "faulty_commit": "5cc53e99b9bbc6fc19436949d296031455acb710",
+     "restore_reason": null,
+     "restore_requested_by": null,
+     "ended_at": "2026-11-09T10:42:44.314111+00:00",
+     "restore_verified": true,
+     "attested": true
+    }
+   ]
+  },
+  {
+   "incident_id": "f50ae267-fbeb-4daf-927c-8740d0df5161",
+   "row_version": 7,
+   "workflow_status": "awaiting_approval",
+   "category": "dependency.connection_refused",
+   "klass": "skip",
+   "action": null,
+   "reason": "needs review: alert recovery evidence is business, other",
+   "attribution": null,
+   "alerts": [
+    {
+     "alert_id": "2df122ef-cc5e-4462-985f-996c02d0dcb4",
+     "rule_id": "R11",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "f20e206b-88e7-40f5-950c-bdbe43e0659e",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "bbd2fa32-a8e3-437b-88bd-9b12df7ea0b8",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "other",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    },
+    {
+     "alert_id": "09bf6277-5977-4e80-88ad-9772d3fd5fb0",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "3dcfc055-6461-4db1-a39a-b231a10c1b3a",
+     "rule_id": "R11",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "922ba91c-ffd9-4427-bb65-718456f07662",
+     "rule_id": "R11",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "dfd4dcb4-51d4-4c9f-8470-df816590472b",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "business",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": "other_run",
+     "attribution_ref": {
+      "kind": "lab_apply",
+      "lab_apply_id": "632c1f11-0abf-4969-8ac9-93e0cab9e7d3",
+      "patch_id": "9b88e9af-3034-48dd-81bf-ceb334f9677a",
+      "incident_id": "3e9cfc17-74f8-4bca-9ba1-3a190e25cfe0"
+     }
+    },
+    {
+     "alert_id": "2aba1854-bdd0-4af0-9cfe-b7c7e3bfe0d3",
+     "rule_id": "R3",
+     "state": "resolved",
+     "evidence": "other",
+     "failed_operation": "tool:track_shipping",
+     "recovery_operation": "tool:track_shipping",
+     "recovery_event_id": "1c8ae048-7f56-4dfb-8b82-e28f07de1883",
+     "recovered_at": "2026-11-23T09:59:43.778070+00:00",
+     "attribution": null,
+     "attribution_ref": {}
+    }
+   ],
+   "patches": [
+    {
+     "patch_id": "5425b303-bb70-4f48-91c1-1a95cfa64c72",
+     "version": 1,
+     "status": "proposed",
+     "source_commit": "bbe54427d0c0c7acf648371d898daaef9bf3a5ae",
+     "verification": {
+      "id": "7e52f75a-fcfc-4660-af73-799b4af51fc1",
+      "result": "PASSED",
+      "execution_mode": "real",
+      "verified": true
+     },
+     "approvals": [],
+     "lab_applies": []
+    }
+   ],
+   "experiments": [
+    {
+     "experiment_id": "97fbdfed-111f-4f49-b65d-d3d9b52871aa",
+     "scenario_id": "GT-F002",
+     "status": "restored",
+     "faulty_commit": "bbe54427d0c0c7acf648371d898daaef9bf3a5ae",
+     "restore_reason": "manual restore",
+     "restore_requested_by": "operator",
+     "ended_at": "2026-11-22T17:37:52.492197+00:00",
+     "restore_verified": true,
+     "attested": true
+    }
+   ]
+  }
+ ],
+ "patches": [
+  {
+   "patch_id": "9181ed7b-ab93-4ea6-85de-fa733eafc2f0",
+   "incident_id": "cba93b58-5c5a-4342-8c03-8707581c8718",
+   "version": 1,
+   "row_version": 2,
+   "action": "proposed",
+   "approvals": [
+    {
+     "id": "e6de1e57-e846-410e-93ba-6c27603c8469",
+     "status": "revoked"
+    }
+   ]
+  }
+ ],
+ "counts": {
+  "resolved": 2,
+  "cancelled": 6,
+  "skipped": 2,
+  "patches_to_proposed": 1
+ }
+}

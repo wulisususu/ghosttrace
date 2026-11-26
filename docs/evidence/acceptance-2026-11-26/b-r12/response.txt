@@ -1,0 +1,1 @@
+200 {"service":"support-agent","model":"available","security":{"provider":"aegis_in_process","status":"available","registry_tools":4},"telemetry":{"task_events":true,"otlp":true}}
