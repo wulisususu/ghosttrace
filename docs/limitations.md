@@ -72,7 +72,10 @@ this section summarises the gaps (state of 2026-11-25; integration items 2026-11
     hand, not resolved, because 5 of their 17 alerts had been closed by another
     tool's or another service's success before the ADR-0017 fix;
   - RL-04.
-  The security review that sets `contained` waits for the owner (approver). The CI Playwright suite uses
+  - the R14 security review: the owner (approver) reviewed `383d4deb` and `a8a4b4b3`, both now `contained` /
+    `acknowledged`, alerts still firing, export executed 0 times
+    (`docs/evidence/acceptance-2026-11-26/b-r14-review/`).
+  The CI Playwright suite uses
   recorded, redacted evidence, not the lab host.
 - **Commit before response** (P0 spec `transaction-commit-before-response`).
   39 write routes commit before the response is sent: the 25 critical ones,

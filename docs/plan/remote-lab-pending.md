@@ -11,8 +11,11 @@ migration 0005 applied, every infrastructure check PASS, all 3065 pre-deploy rec
 acceptance on 2026-11-26: R12 recovery by one real `GET /health` PASS, live judge read-only view 4/4 PASS,
 reconciliation plan `sha256:b3a17d4c…` applied (6 cancelled, 2 resolved, 1 patch back to proposed) and `dec2d775` /
 `f50ae267` cancelled by hand with the reason recorded, audit chain ok, D2 PASS (`docs/evidence/acceptance-2026-11-26/`,
-`docs/evidence/browser-2026-11-26/`, `docs/evidence/rl04-2026-11-26-d2/`). The R14 security review (owner, approver) and the
-final smokes are pending.
+`docs/evidence/browser-2026-11-26/`, `docs/evidence/rl04-2026-11-26-d2/`). The R14 security review was done by the owner
+(approver) at 07:25–07:26Z: `383d4deb` and `a8a4b4b3` are `contained` / `acknowledged`, audit 2110–2113, chain ok
+(`docs/evidence/acceptance-2026-11-26/b-r14-review/`). Final smokes (in progress, no RL status change):
+GT-F004 `final-1` PASS 6/6; GT-F001 `final-1` awaiting the owner's approval; GT-F002 not yet run
+(`docs/evidence/final-smokes-2026-11-26/`).
 RL-06 and RL-15 moved from PARTIAL to PASS on 2026-11-25:
 - RL-06 (GT-F001 5/5): five GT-F001 closed loops pass the strict checker (all 10 checks): runs 8, 9, 10, 11
   (2026-11-23, `docs/evidence/lab-2026-11-23/SUMMARY.md`) and `ai-smoke-1` (2026-11-25, on the integration deploy

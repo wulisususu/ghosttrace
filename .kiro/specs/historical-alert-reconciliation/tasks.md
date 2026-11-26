@@ -39,11 +39,11 @@
   - web typecheck 通过、Vitest 70 passed、build 通过。
 - [x] 6b. 推送分支 `1ec8db5`，CI 45665905878 通过；2026-11-26 以 `--no-ff` 合并进 `integration/2026-11-26`，排在 A 之后，不做 rebase。与 A 的冲突（`incidents/workflow.py` 的 `transition()` 两个关键字参数、`Incidents.tsx` 的导入、i18n 新增的两个块）手工合并为同时保留，集成 CI 45738680851 通过
   - _Requirements: 5.2_
-- [ ] 7. 实验主机操作（需负责人单独授权，串行执行）：
+- [x] 7. 实验主机操作（需负责人单独授权，串行执行）：
   - 空闲时部署，先 `pg_dump` 备份，再执行迁移 0005（单独授权）；
   - 预检：agent 健康，llm 已连接；
   - 发起一次 `support-agent GET /health`，等恢复门禁通过并取证；
   - 负责人在控制台复核 `383d4deb` 和 `a8a4b4b3`（单独授权）；
   - 复查后同步文档。
-  - 进度（2026-11-26）：已部署，部署前已备份，迁移 0005 执行成功（负责人授权；`docs/evidence/deploy-2026-11-26/`）。R12：04:18:09Z 发出一次真实的 `GET /health`，返回 200；告警 `9c5687b7` 在 10 秒内被 `route:/health` 的成功关闭；门禁在 04:19:10Z 把 `e26ca776` 置为 resolved/resolved（`docs/evidence/acceptance-2026-11-26/b-r12/`）。R14：待审核清单已生成，两个事故的前置检查均 PASS（`B-R14-REVIEW-LIST.md`），等负责人以 approver 身份复核
+  - 进度（2026-11-26）：已部署，部署前已备份，迁移 0005 执行成功（负责人授权；`docs/evidence/deploy-2026-11-26/`）。R12：04:18:09Z 发出一次真实的 `GET /health`，返回 200；告警 `9c5687b7` 在 10 秒内被 `route:/health` 的成功关闭；门禁在 04:19:10Z 把 `e26ca776` 置为 resolved/resolved（`docs/evidence/acceptance-2026-11-26/b-r12/`）。R14：待审核清单已生成，两个事故的前置检查均 PASS（`B-R14-REVIEW-LIST.md`）。负责人已于 07:25–07:26Z 以 approver 身份完成复核：两个事故都是 `contained` / `acknowledged`，审计记录 2110–2113，审计链 ok（只读核对见 `docs/evidence/acceptance-2026-11-26/b-r14-review/`）
   - _Requirements: 1.5, 5.3_
