@@ -65,7 +65,7 @@ class SourceOut(BaseModel):
 
 class IntegrationStatus(BaseModel):
     name: str
-    status: Literal["connected", "degraded", "disconnected", "not_configured", "unsupported"]
+    status: Literal["connected", "degraded", "stale", "disconnected", "not_configured", "unsupported"]
     detail: dict[str, Any] = Field(default_factory=dict)
 
 

@@ -2000,7 +2000,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "connected" | "degraded" | "disconnected" | "not_configured" | "unsupported";
+            status: "connected" | "degraded" | "stale" | "disconnected" | "not_configured" | "unsupported";
         };
         /** JobOut */
         JobOut: {

@@ -1,0 +1,8 @@
+layertrace_mirror=/opt/projects/ghosttrace/LayerTrace
+layertrace_head=2c500731c4011d1a0d510856ae82956e54cec531
+layertrace_mirror_dirty_files=0
+ghosttrace_head=221bc687a1f6b0204871de7e4cd6499e43446f78
+ghosttrace_uncommitted_files=10
+python=Python 3.12.3
+started_at=2026-11-25T18:43:32Z
+layertrace_venv=0.115.0 2.9.2

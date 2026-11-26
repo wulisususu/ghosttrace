@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provenance: original
+# RL-04 D2: an independent LayerTrace (2c50073) next to the GhostTrace control plane on the lab host.
+# Derived from LayerTrace deploy/compose.yaml (same image build, pinned PostgreSQL, same commands);
+# reduced to postgres + migrate + control-plane + worker + a Prometheus stub that reports no alerts.
+#
+# - No published ports. GhostTrace's api container joins network `rl04` (run_lab.sh) and calls
+#   http://layertrace-rl04:8000; LayerTrace allows plaintext only from that /28 (PLAINTEXT_CLIENT_CIDRS).
+# - MODE=replay: data comes from LayerTrace's own replay fixtures and is reported as replayed.
+# - Secrets come from the 0600 env file passed with --env-file; nothing is written to the repository.
+#
+# The image is built first from LayerTrace's own Dockerfile (run_lab.sh build):
+#   docker build -t layertrace-control-plane:rl04 -f deploy/Dockerfile.control-plane <LayerTrace src>
+#   docker compose -p layertrace-rl04 --env-file /opt/layertrace-rl04/rl04.env \
+#     -f scripts/layertrace_live/compose.rl04.yaml up -d --pull never
+
+x-env: &env
+  MODE: replay
+  LAB_ENABLED: "false"
+  DATABASE_URL: postgresql+asyncpg://layertrace:${RL04_PG_PASSWORD:?}@postgres:5432/layertrace
+  PROMETHEUS_URL: http://prometheus-stub:9090
+  API_TOKENS: ${RL04_LT_TOKEN:?}
+  PLAINTEXT_CLIENT_CIDRS: ${RL04_PLAINTEXT_CIDRS-172.30.250.0/28}
+  TRUSTED_PROXIES: 127.0.0.1/32
+  INSTANCE_NAME: layertrace-rl04
+  WEB_HOST: 0.0.0.0
+  WEB_PORT: "8000"
+
+x-image: &image
+  image: layertrace-control-plane:rl04
+  networks: [rl04]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+services:
+  postgres:
+    image: postgres:16.4-alpine3.20@sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c
+    environment:
+      POSTGRES_USER: layertrace
+      POSTGRES_PASSWORD: ${RL04_PG_PASSWORD:?}
+      POSTGRES_DB: layertrace
+    volumes:
+      - rl04-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U layertrace -d layertrace"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [rl04]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+
+  migrate:
+    <<: *image
+    command: ["layertrace", "migrate"]
+    environment: *env
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: "no"
+
+  control-plane:
+    <<: *image
+    command: ["uvicorn", "apps.control_plane.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment: *env
+    networks:
+      rl04:
+        aliases: [layertrace-rl04]
+        ipv4_address: 172.30.250.10  # fixed so the host-side acceptance driver can reach it
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    mem_limit: 384m
+
+  worker:
+    <<: *image
+    command: ["python", "-m", "apps.control_plane.worker"]
+    environment: *env
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    mem_limit: 384m
+
+  prometheus-stub:
+    <<: *image
+    command:
+      - python
+      - -c
+      - |
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        class H(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
+                self.wfile.write(b'{"status":"success","data":{"alerts":[],"result":[],"resultType":"vector"}}')
+            def log_message(self, *a): pass
+        HTTPServer(("0.0.0.0", 9090), H).serve_forever()
+    mem_limit: 64m
+
+networks:
+  rl04:
+    ipam:
+      config:
+        - subnet: 172.30.250.0/28
+
+volumes:
+  rl04-pg: {}

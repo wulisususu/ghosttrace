@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ghosttrace.config import get_settings
 from ghosttrace.contracts.api import IntegrationStatus
-from ghosttrace.db.models import LLMUsage, Runner, SecurityEvent
+from ghosttrace.db.models import LLMUsage, Runner, SecurityEvent, SourceStatus
+from ghosttrace.ingestion.sources import prd_state
 
 LAYERTRACE_COMMIT = "2c500731c4011d1a0d510856ae82956e54cec531"
 AEGIS_VERSION = "ai-aegis==1.0.3"
@@ -31,14 +32,7 @@ async def integration_statuses(session: AsyncSession) -> list[IntegrationStatus]
         out.append(IntegrationStatus(name="layertrace_live", status="not_configured",
                                      detail={"note": "optional read-only adapter for a running LayerTrace"}))
     else:
-        from ghosttrace.adapters.layertrace.client import last_probe
-
-        probe = last_probe()
-        out.append(IntegrationStatus(
-            name="layertrace_live",
-            status="connected" if probe and probe.get("ok") else "disconnected",
-            detail=probe or {"note": "no successful call yet"},
-        ))
+        out.append(await _layertrace_live(session, settings.layertrace_base_url.rstrip("/")))
     if not settings.aegis_enabled:
         out.append(IntegrationStatus(name="ai_aegis", status="not_configured", detail={}))
     else:
@@ -73,3 +67,33 @@ async def integration_statuses(session: AsyncSession) -> list[IntegrationStatus]
                 "note": "simulated runners cannot produce verified results" if live and not real else None},
     ))
     return out
+
+
+async def _layertrace_live(session: AsyncSession, base_url: str) -> IntegrationStatus:
+    """Status from the persisted SourceStatus row, so it survives restarts and is shared by all workers.
+
+    The in-process probe is only added as detail (it is empty after a restart).
+    """
+
+    from ghosttrace.adapters.layertrace.client import last_probe
+
+    row = (await session.execute(select(SourceStatus).where(
+        SourceStatus.source_type == "layertrace", SourceStatus.source_instance == base_url))).scalar_one_or_none()
+    probe = last_probe()
+    if row is None:
+        return IntegrationStatus(name="layertrace_live", status="disconnected",
+                                 detail={"note": "no sync has run yet", "base_url": base_url, "probe": probe})
+    if row.state in ("stale", "unavailable"):
+        status = prd_state(row.state)  # silence detected by the staleness sweep wins
+    elif row.error_code in ("unavailable", "permission_denied"):
+        status = "disconnected"  # the last call failed to reach / authenticate
+    elif row.error_code:
+        status = "degraded"  # reachable but the last call failed (HTTP error, contract violation)
+    else:
+        status = prd_state(row.state)
+    return IntegrationStatus(name="layertrace_live", status=status,  # type: ignore[arg-type]
+                             detail={"base_url": base_url, "source_state": row.state, "error_code": row.error_code,
+                                     "error_summary": row.error_summary,
+                                     "last_success_at": row.last_success_at.isoformat() if row.last_success_at else None,
+                                     "received_count": row.received_count, "data_gaps": len(row.data_gaps or []),
+                                     "probe": probe})

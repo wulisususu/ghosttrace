@@ -38,6 +38,7 @@ class LayerTraceError(RuntimeError):
     def __init__(self, kind: str, message: str) -> None:
         super().__init__(message)
         self.kind = kind
+        self.stage: str | None = None  # set by the importer: status / incidents / tasks / diagnoses
 
 
 class LayerTraceClient:
@@ -45,6 +46,9 @@ class LayerTraceClient:
                  transport: httpx.AsyncBaseTransport | None = None) -> None:
         if not base_url:
             raise ValueError("LayerTrace base URL is not configured")
+        if httpx.URL(base_url).userinfo:
+            # The base URL is stored as the source identity and shown in the console; never embed credentials.
+            raise ValueError("LayerTrace base URL must not embed credentials; use LAYERTRACE_TOKEN")
         self.base_url = base_url.rstrip("/")
         self._headers = {"Authorization": f"Bearer {token}"} if token else {}
         self._timeout = timeout
@@ -69,8 +73,13 @@ class LayerTraceClient:
         if response.status_code >= 400:
             self._record(False, "degraded", f"HTTP {response.status_code}", started)
             raise LayerTraceError("degraded", f"LayerTrace returned HTTP {response.status_code}")
+        try:
+            payload = response.json()
+        except ValueError as exc:  # json.JSONDecodeError is a ValueError
+            self._record(False, "contract_violation", f"non-JSON response from {path}", started)
+            raise LayerTraceError("contract_violation", "LayerTrace returned a non-JSON response") from exc
         self._record(True, "healthy", None, started)
-        return response.json()
+        return payload
 
     def _record(self, ok: bool, state: str, error: str | None, started: float) -> None:
         global _LAST_PROBE
@@ -84,8 +93,12 @@ class LayerTraceClient:
         try:
             return model.model_validate(data)
         except ValidationError as exc:
+            # Field paths and error types only: upstream values never reach the probe or the UI.
+            problems = [{"loc": ".".join(str(p) for p in e["loc"]), "type": e["type"]}
+                        for e in exc.errors(include_input=False, include_url=False, include_context=False)[:10]]
             if _LAST_PROBE is not None:
-                _LAST_PROBE = {**_LAST_PROBE, "ok": False, "state": "contract_violation", "error": str(exc)[:300]}
+                _LAST_PROBE = {**_LAST_PROBE, "ok": False, "state": "contract_violation",
+                               "error": f"{model.__name__}: {problems}"[:300]}
             raise LayerTraceError("contract_violation", "LayerTrace payload violates its published contract") from exc
 
     async def status(self) -> StatusResponse:
@@ -97,14 +110,23 @@ class LayerTraceClient:
             params["cursor"] = cursor
         return self._validate(TaskRunPage, await self._get("/api/v1/tasks", params))
 
-    async def incidents(self, *, limit: int = 50) -> IncidentPage:
-        return self._validate(IncidentPage, await self._get("/api/v1/incidents", {"limit": limit}))
+    async def incidents(self, *, limit: int = 50, cursor: str | None = None) -> IncidentPage:
+        params: dict[str, Any] = {"limit": limit}
+        if cursor:
+            params["cursor"] = cursor
+        return self._validate(IncidentPage, await self._get("/api/v1/incidents", params))
 
     async def incident(self, incident_id: str) -> IncidentDetail:
         return self._validate(IncidentDetail, await self._get(f"/api/v1/incidents/{incident_id}"))
 
     async def diagnoses(self, incident_id: str) -> list[DiagnosisOut]:
         data = await self._get(f"/api/v1/incidents/{incident_id}/diagnoses")
+        if not isinstance(data, list):
+            global _LAST_PROBE
+            if _LAST_PROBE is not None:
+                _LAST_PROBE = {**_LAST_PROBE, "ok": False, "state": "contract_violation",
+                               "error": "diagnoses: expected a list"}
+            raise LayerTraceError("contract_violation", "LayerTrace diagnoses response is not a list")
         return [self._validate(DiagnosisOut, item) for item in data]
 
     async def evidence(self, evidence_id: str) -> EvidenceOut:

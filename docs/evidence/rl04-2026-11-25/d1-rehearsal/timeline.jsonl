@@ -1,0 +1,32 @@
+{"at": "2026-11-25T18:43:41.923542+00:00", "step": "00", "event": "not-configured: PASS"}
+{"at": "2026-11-25T18:43:45.446189+00:00", "step": "01", "event": "seed: PASS"}
+{"at": "2026-11-25T18:43:45.999646+00:00", "step": "02", "event": "first-sync: PASS"}
+{"at": "2026-11-25T18:43:46.095593+00:00", "step": "03", "event": "ghosttrace evidence rows", "count": 33}
+{"at": "2026-11-25T18:43:46.098535+00:00", "step": "03", "event": "mapping: PASS"}
+{"at": "2026-11-25T18:43:46.142602+00:00", "step": "04", "event": "ghosttrace evidence rows", "count": 33}
+{"at": "2026-11-25T18:43:46.334235+00:00", "step": "04", "event": "ghosttrace evidence rows", "count": 33}
+{"at": "2026-11-25T18:43:46.335275+00:00", "step": "04", "event": "repeat-sync: PASS"}
+{"at": "2026-11-25T18:43:46.381052+00:00", "step": "05", "event": "ghosttrace evidence rows", "count": 33}
+{"at": "2026-11-25T18:43:46.538547+00:00", "step": "05", "event": "waiting for an upstream incident state change", "seconds": 120}
+{"at": "2026-11-25T18:45:46.653362+00:00", "step": "05", "event": "upstream state changes", "changed": {"9eebe53a-be1b-4631-af76-44a7514ada25": "acknowledged"}, "how": "LayerTrace public API POST /incidents/{id}:acknowledge"}
+{"at": "2026-11-25T18:45:46.933431+00:00", "step": "05", "event": "ghosttrace evidence rows", "count": 36}
+{"at": "2026-11-25T18:45:47.027374+00:00", "step": "05", "event": "ghosttrace evidence rows", "count": 36}
+{"at": "2026-11-25T18:45:47.030692+00:00", "step": "05", "event": "upstream-change: PASS"}
+{"at": "2026-11-25T18:45:47.081168+00:00", "step": "06", "event": "ghosttrace evidence rows", "count": 36}
+{"at": "2026-11-25T18:45:47.081386+00:00", "step": "06", "event": "hook lt-start-alt", "argv": ["bash", "scripts/layertrace_live/run_local.sh", "lt-start-alt"]}
+{"at": "2026-11-25T18:45:48.606715+00:00", "step": "06", "event": "hook lt-start-alt exited", "code": 0, "stdout": "layertrace control plane started (rotated token)\n", "stderr": "curl: (7) Failed to connect to 127.0.0.1 port 58000 after 0 ms: Couldn't connect to server\n"}
+{"at": "2026-11-25T18:45:48.709512+00:00", "step": "06", "event": "ghosttrace evidence rows", "count": 36}
+{"at": "2026-11-25T18:45:48.709702+00:00", "step": "06", "event": "hook lt-start", "argv": ["bash", "scripts/layertrace_live/run_local.sh", "lt-start"]}
+{"at": "2026-11-25T18:45:50.235205+00:00", "step": "06", "event": "hook lt-start exited", "code": 0, "stdout": "layertrace control plane started (configured token)\n", "stderr": "curl: (7) Failed to connect to 127.0.0.1 port 58000 after 0 ms: Couldn't connect to server\n"}
+{"at": "2026-11-25T18:45:50.588568+00:00", "step": "06", "event": "wrong-token: PASS"}
+{"at": "2026-11-25T18:45:50.642620+00:00", "step": "07", "event": "ghosttrace evidence rows", "count": 36}
+{"at": "2026-11-25T18:45:50.642817+00:00", "step": "07", "event": "hook lt-stop", "argv": ["bash", "scripts/layertrace_live/run_local.sh", "lt-stop"]}
+{"at": "2026-11-25T18:45:51.151248+00:00", "step": "07", "event": "hook lt-stop exited", "code": 0, "stdout": "layertrace control plane stopped\n", "stderr": ""}
+{"at": "2026-11-25T18:45:51.151433+00:00", "step": "07", "event": "outage begins"}
+{"at": "2026-11-25T18:45:51.226165+00:00", "step": "07", "event": "ghosttrace evidence rows", "count": 36}
+{"at": "2026-11-25T18:45:51.226992+00:00", "step": "07", "event": "outage: PASS"}
+{"at": "2026-11-25T18:48:06.293479+00:00", "step": "08", "event": "status before recovery", "status": "stale"}
+{"at": "2026-11-25T18:48:06.293673+00:00", "step": "08", "event": "hook lt-start", "argv": ["bash", "scripts/layertrace_live/run_local.sh", "lt-start"]}
+{"at": "2026-11-25T18:48:07.311052+00:00", "step": "08", "event": "hook lt-start exited", "code": 0, "stdout": "layertrace control plane started (configured token)\n", "stderr": "curl: (7) Failed to connect to 127.0.0.1 port 58000 after 0 ms: Couldn't connect to server\n"}
+{"at": "2026-11-25T18:48:07.312527+00:00", "step": "08", "event": "outage ends"}
+{"at": "2026-11-25T18:48:07.528572+00:00", "step": "08", "event": "recovery: PASS"}
