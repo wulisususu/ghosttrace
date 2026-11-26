@@ -7,6 +7,7 @@ import {
 import { JobStatus } from "../components/JobStatus";
 import { PageTitle, hasRole, useRoles } from "../components/Layout";
 import { RecoveryCard, type Recovery, type TransitionRow } from "../components/RecoveryCard";
+import { SecurityReviewCard } from "../components/SecurityReviewCard";
 import { Timeline } from "../components/Timeline";
 import { BaselineNotice } from "./Repair";
 import {
@@ -17,7 +18,7 @@ import { useI18n, type Key } from "../i18n";
 import { shortId, timestamp } from "../lib/format";
 
 const MAIN_FLOW = ["detected", "investigating", "reproduced", "patch_proposed", "verifying", "verified", "awaiting_approval", "resolved"];
-const WORKFLOW = [...MAIN_FLOW, "insufficient_evidence", "blocked", "failed", "cancelled"];
+const WORKFLOW = [...MAIN_FLOW, "insufficient_evidence", "blocked", "failed", "cancelled", "contained"];
 
 export function IncidentsPage() {
   const { t, ago, status, incidentTitle } = useI18n();
@@ -27,6 +28,7 @@ export function IncidentsPage() {
     severity: params.get("severity") ?? "",
     workflow_status: params.get("workflow_status") ?? "",
     q: params.get("q") ?? "",
+    kind: params.get("kind") ?? "",
   });
   const incidents = useIncidents(filters);
   return (
@@ -35,6 +37,8 @@ export function IncidentsPage() {
       <form className="flex flex-wrap items-end gap-4 border-t-[3px] border-line pt-4" onSubmit={(e) => e.preventDefault()} aria-label={t("incidents.filters")}>
         <Segmented label={t("incidents.colState")} value={filters.state} onChange={(v) => setFilters({ ...filters, state: v })}
           options={[{ value: "open", label: status("open") }, { value: "resolved", label: status("resolved") }, { value: "", label: t("common.all") }]} />
+        <Segmented label={t("incidents.kind")} value={filters.kind} onChange={(v) => setFilters({ ...filters, kind: v })}
+          options={[{ value: "business", label: t("incidents.kindBusiness") }, { value: "security", label: t("incidents.kindSecurity") }, { value: "", label: t("common.all") }]} />
         <Select label={t("incidents.severity")} value={filters.severity} onChange={(v) => setFilters({ ...filters, severity: v })}
           options={[{ value: "", label: t("common.any") }, ...["P1", "P2", "P3"].map((s) => ({ value: s, label: s }))]} />
         <Select label={t("incidents.workflow")} value={filters.workflow_status} onChange={(v) => setFilters({ ...filters, workflow_status: v })}
@@ -254,13 +258,14 @@ export function IncidentDetailPage() {
               <ConfirmButton label={t("incidents.runDiagnosis")} onConfirm={async () => setJob((await diagnose.mutateAsync({ use_llm: useLlm })).job_id)} />
               <ConfirmButton label={t("incidents.reproduce")} variant="danger" description={t("incidents.reproduceHint")}
                 onConfirm={async () => setJob((await reproduce.mutateAsync({ runs: 3 })).job_id)} />
-              {!["cancelled", "resolved"].includes(i.workflow_status) && (
+              {!["cancelled", "resolved", "contained"].includes(i.workflow_status) && (
                 <ConfirmButton label={t("incidents.cancelIncident")} variant="danger" onConfirm={() => transition.mutateAsync(
                   { to_status: "cancelled", reason: t("incidents.cancelReason"), expected_version: i.row_version })} />
               )}
             </> : null} />
           {job && <JobStatus jobId={job} />}
           {i.workflow_status === "awaiting_approval" && <AwaitingBaseline id={i.id} />}
+          {i.category === "security.blocked_tool" && <SecurityReviewCard incident={i} />}
           <FlowBar current={i.workflow_status} />
           {i.state === "resolved" && <RecoveryCard recovery={(i.recovery ?? {}) as Recovery} transitions={(i.transitions ?? []) as unknown as TransitionRow[]} />}
 

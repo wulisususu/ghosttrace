@@ -123,6 +123,8 @@ class IncidentSummary(Provenanced):
     target_id: uuid.UUID | None
     row_version: int
     data_reliability: dict[str, Any] = Field(default_factory=dict)
+    # Derived from the category, not stored: a security event (blocked tool call) vs a business fault.
+    kind: Literal["business", "security"] = "business"
 
 
 class EvidenceOut(BaseModel):
@@ -177,6 +179,13 @@ class TransitionIn(BaseModel):
 
 class AcknowledgeIn(BaseModel):
     expected_version: int
+
+
+class SecurityReviewIn(BaseModel):
+    """A person records that a blocked dangerous tool call stayed blocked (spec historical-alert-reconciliation)."""
+
+    expected_version: int
+    note: str = Field(min_length=3, max_length=1000)
 
 
 class SeverityIn(BaseModel):

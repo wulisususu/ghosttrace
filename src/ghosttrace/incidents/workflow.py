@@ -48,6 +48,12 @@ RECONCILE_ACTOR = "ghosttrace:reconcile"
 RECONCILE_FROM = {"reproduced", "patch_proposed", "verifying", "verified", "awaiting_approval"}
 RECONCILE_EDGES: dict[str, set[str]] = {status: {"resolved", "cancelled"} for status in RECONCILE_FROM}
 
+# Security disposition (spec historical-alert-reconciliation): only the security review reaches ``contained``, and only
+# a new block of the same fingerprint leaves it (back to investigating). Not in ``ALLOWED``: no manual or other path.
+SECURITY_CATEGORY = "security.blocked_tool"
+CONTAIN_FROM = {"detected", "investigating", "insufficient_evidence"}
+REOPEN_ACTOR = "ghosttrace:detector"
+
 
 class TransitionError(ValueError):
     pass
@@ -60,6 +66,22 @@ class ConcurrentModification(RuntimeError):
 def check(current: str, target: str) -> None:
     if target not in ALLOWED.get(current, set()):
         raise TransitionError(f"incident workflow does not allow {current} -> {target}")
+
+
+def check_security(incident: Incident, target: str, *, actor_id: str, security_review: bool) -> None:
+    """``contained`` is entered only by the security review of a security incident, and left only when the detector
+    sees the same fingerprint blocked again (``contained → investigating``)."""
+
+    if target == "contained":
+        if not security_review:
+            raise TransitionError("only the security review can contain an incident")
+        if incident.category != SECURITY_CATEGORY:
+            raise TransitionError(f"only {SECURITY_CATEGORY} incidents can be contained (this one is {incident.category})")
+        if incident.workflow_status not in CONTAIN_FROM:
+            raise TransitionError(f"incident workflow does not allow {incident.workflow_status} -> contained")
+        return
+    if target != "investigating" or actor_id != REOPEN_ACTOR:
+        raise TransitionError(f"a contained incident leaves only to investigating, by {REOPEN_ACTOR} (new block)")
 
 
 def check_resolution(incident: Incident, target: str) -> None:
@@ -81,12 +103,15 @@ async def transition(
     basis: Mapping[str, Any] | None = None,
     expected_version: int | None = None,
     reconcile: bool = False,
+    security_review: bool = False,
 ) -> Incident:
     if reconcile:
         if actor_id != RECONCILE_ACTOR:
             raise TransitionError(f"reconciliation transitions are made by {RECONCILE_ACTOR} only")
         if target not in RECONCILE_EDGES.get(incident.workflow_status, set()):
             raise TransitionError(f"reconciliation does not allow {incident.workflow_status} -> {target}")
+    elif target == "contained" or incident.workflow_status == "contained":
+        check_security(incident, target, actor_id=actor_id, security_review=security_review)
     else:
         check(incident.workflow_status, target)
     check_resolution(incident, target)

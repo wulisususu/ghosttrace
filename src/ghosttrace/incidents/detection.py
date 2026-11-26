@@ -179,6 +179,11 @@ async def detect_incidents(
         elif incident.workflow_status == "resolved" and incident.state == "open":
             await workflow.transition(session, incident, "investigating", actor_id="ghosttrace:detector",
                                       reason="same fingerprint fired again after resolution", basis=basis)
+        elif incident.workflow_status == "contained":
+            # A security review does not hide a new block: the vendored lifecycle keeps an acknowledged incident
+            # acknowledged (no reopen), so the new alert itself is the trigger (spec historical-alert-reconciliation 2.5).
+            await workflow.transition(session, incident, "investigating", actor_id="ghosttrace:detector",
+                                      reason="dangerous tool call blocked again after the security review", basis=basis)
         touched.append(incident)
     if touched:
         await session.flush()
@@ -355,7 +360,9 @@ async def sweep_incident_recovery(session: AsyncSession, *, now: datetime | None
                                       basis={"patch_id": str(applied[0])})
         elif incident.workflow_status == "detected":
             await workflow.transition(session, incident, "resolved", actor_id="ghosttrace:recovery",
-                                      reason="recovered on its own (transient); alerts resolved and stable, sources fresh")
+                                      reason="recovered without a repair: alerts resolved by successes of their own "
+                                             "operations; stable window passed, sources fresh",
+                                      basis=await _recovery_basis(session, incident))
         elif incident.workflow_status == "investigating":
             await _resolve_investigation(session, incident)
     # The gate can pass before the apply job reports back: the business-success spans come from the
@@ -380,6 +387,20 @@ async def sweep_incident_recovery(session: AsyncSession, *, now: datetime | None
         if await _resolve_investigation(session, incident):
             recovered.append(incident.id)
     return recovered
+
+
+async def _recovery_basis(session: AsyncSession, incident: Incident) -> dict[str, Any]:
+    """What closed each alert, and how long the incident lasted (an R12 from a deployment can be days old)."""
+
+    alerts = (await session.execute(select(Alert).where(Alert.project_id == incident.project_id,
+                                                        Alert.fingerprint == incident.fingerprint)
+                                    .order_by(Alert.starts_at))).scalars().all()
+    resolved_at = incident.resolved_at or datetime.now(UTC)
+    return {"alerts": [{"alert_id": str(a.id), "rule_id": a.rule_id,
+                        "recovery_event_id": (a.annotations or {}).get("recovery_event_id"),
+                        "recovery_operation": (a.annotations or {}).get("recovery_operation"),
+                        "ends_at": a.ends_at.isoformat() if a.ends_at else None} for a in alerts],
+            "duration_seconds": int((resolved_at - incident.first_seen).total_seconds())}
 
 
 async def _resolve_investigation(session: AsyncSession, incident: Incident) -> bool:

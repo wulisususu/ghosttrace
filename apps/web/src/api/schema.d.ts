@@ -295,6 +295,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/incidents/{incident_id}/security-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Security Review
+         * @description Contain a blocked dangerous tool call after checking the block held (never by running the tool).
+         */
+        post: operations["security_review_api_v1_incidents__incident_id__security_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/incidents/{incident_id}/severity": {
         parameters: {
             query?: never;
@@ -1851,6 +1871,12 @@ export interface components {
              */
             id: string;
             /**
+             * Kind
+             * @default business
+             * @enum {string}
+             */
+            kind: "business" | "security";
+            /**
              * Last Seen
              * Format: date-time
              */
@@ -1930,6 +1956,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Kind
+             * @default business
+             * @enum {string}
+             */
+            kind: "business" | "security";
             /**
              * Last Seen
              * Format: date-time
@@ -2587,6 +2619,16 @@ export interface components {
             /** Trace Id */
             trace_id: string | null;
         };
+        /**
+         * SecurityReviewIn
+         * @description A person records that a blocked dangerous tool call stayed blocked (spec historical-alert-reconciliation).
+         */
+        SecurityReviewIn: {
+            /** Expected Version */
+            expected_version: number;
+            /** Note */
+            note: string;
+        };
         /** SeverityIn */
         SeverityIn: {
             /** Expected Version */
@@ -3200,6 +3242,7 @@ export interface operations {
                 trace_id?: string | null;
                 q?: string | null;
                 since?: string | null;
+                kind?: ("business" | "security") | null;
                 limit?: number;
                 cursor?: string | null;
             };
@@ -3476,6 +3519,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    security_review_api_v1_incidents__incident_id__security_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecurityReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentSummary"];
                 };
             };
             /** @description Validation Error */

@@ -1244,6 +1244,15 @@
             "title": "Id",
             "type": "string"
           },
+          "kind": {
+            "default": "business",
+            "enum": [
+              "business",
+              "security"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "last_seen": {
             "format": "date-time",
             "title": "Last Seen",
@@ -1472,6 +1481,15 @@
           "id": {
             "format": "uuid",
             "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "default": "business",
+            "enum": [
+              "business",
+              "security"
+            ],
+            "title": "Kind",
             "type": "string"
           },
           "last_seen": {
@@ -3278,6 +3296,27 @@
         "title": "SecurityEventOut",
         "type": "object"
       },
+      "SecurityReviewIn": {
+        "description": "A person records that a blocked dangerous tool call stayed blocked (spec historical-alert-reconciliation).",
+        "properties": {
+          "expected_version": {
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "note": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "note"
+        ],
+        "title": "SecurityReviewIn",
+        "type": "object"
+      },
       "SeverityIn": {
         "properties": {
           "expected_version": {
@@ -4773,6 +4812,26 @@
           },
           {
             "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "business",
+                    "security"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -5262,6 +5321,65 @@
         "summary": "Request Reproduction",
         "tags": [
           "reproductions"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/security-review": {
+      "post": {
+        "description": "Contain a blocked dangerous tool call after checking the block held (never by running the tool).",
+        "operationId": "security_review_api_v1_incidents__incident_id__security_review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecurityReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Security Review",
+        "tags": [
+          "incidents"
         ]
       }
     },

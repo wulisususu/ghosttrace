@@ -30,7 +30,10 @@ export interface Accepted { job_id: string; status: string; resource_id?: string
 export type Overview = {
   generated_at: string;
   tasks: Record<string, number>;
-  incidents: { open: number; by_workflow: Record<string, number>; by_severity: Record<string, number> };
+  incidents: {
+    open: number; by_workflow: Record<string, number>; by_severity: Record<string, number>;
+    open_business?: number; security?: { total: number; contained: number; open: number };
+  };
   verified_fixes: number;
   simulated_verifications: number;
   patches: { proposed: number; applied_to_lab: number };
