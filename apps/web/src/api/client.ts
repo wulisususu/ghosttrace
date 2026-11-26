@@ -49,11 +49,19 @@ export async function api<T>(method: string, path: string, options: RequestOptio
   });
   if (response.status === 204) return undefined as T;
   const text = await response.text();
-  const data = text ? JSON.parse(text) : undefined;
+  // A reverse proxy answers 502/504 with an HTML page: never let that surface as a JSON SyntaxError.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the body's shape is checked by the caller's type
+  let data: any = undefined;
+  if (text) {
+    try { data = JSON.parse(text); } catch {
+      if (response.ok) throw new ApiError(response.status, "invalid_response", "the server answered with a body that is not JSON");
+    }
+  }
   if (!response.ok) {
     const err = (data && data.error) || {};
-    throw new ApiError(response.status, err.code || "http_error", err.message || response.statusText,
-      (data && data.request_id) || null, err.details);
+    throw new ApiError(response.status, err.code || "http_error",
+      err.message || `HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ""}`,
+      (data && data.request_id) || response.headers.get("X-Request-Id") || null, err.details);
   }
   return data as T;
 }

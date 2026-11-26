@@ -18,6 +18,19 @@ describe("App", () => {
     expect(await screen.findByText("Sign in to GhostTrace")).toBeInTheDocument();
   });
 
+  it("applies the stored theme on the login page too (it renders without the Layout)", async () => {
+    // A storage double: the stored choice is "dark" (the real browser case is covered by e2e/pages.spec.ts).
+    const store: Record<string, string> = { "gt-theme": "dark" };
+    vi.stubGlobal("localStorage", { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; },
+      removeItem: (k: string) => { delete store[k]; } });
+    document.documentElement.removeAttribute("data-theme");
+    mockFetch({ "/api/v1/session/me": { status: 401, body: { error: { code: "unauthorized", message: "no" } } } });
+    renderWithProviders(<App />);
+    expect(await screen.findByTestId("login")).toBeInTheDocument();
+    await waitFor(() => expect(document.documentElement.getAttribute("data-theme")).toBe("dark")); // passive effect
+    document.documentElement.removeAttribute("data-theme");
+  });
+
   it("shows an honest empty dashboard, never placeholder numbers", async () => {
     mockFetch({
       "/api/v1/session/me": { body: ME }, "/api/v1/overview": { body: OVERVIEW_EMPTY },

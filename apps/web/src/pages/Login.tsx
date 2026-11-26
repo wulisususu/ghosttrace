@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { post } from "../api/client";
-import { Logo } from "../components/Layout";
+import { Logo, applyTheme, storedTheme } from "../components/Layout";
 import { ErrorState, buttonClass } from "../components/ui";
 import { LanguageSwitch, useI18n } from "../i18n";
 
@@ -11,8 +11,10 @@ export function LoginPage() {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const client = useQueryClient();
+  // The login page renders without the Layout (and its theme select): still honour the stored choice.
+  useEffect(() => applyTheme(storedTheme()), []);
   return (
-    <div className="flex min-h-screen flex-wrap">
+    <div className="flex min-h-screen flex-wrap" data-testid="login">
       <div className="flex min-h-[360px] flex-[1_1_520px] flex-col justify-between gap-10 bg-fg p-8 text-bg sm:p-12">
         <Logo inverted />
         <div>

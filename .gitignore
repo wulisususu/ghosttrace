@@ -26,6 +26,9 @@ dist/
 node_modules/
 /apps/web/dist/
 /apps/web/coverage/
+/apps/web/playwright-report/
+/apps/web/playwright-report-live/
+/apps/web/test-results/
 
 # Local Claude Code session scratch
 /.claude/sessions/

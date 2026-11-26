@@ -24,6 +24,19 @@ describe("api client", () => {
     await expect(api("POST", "/api/v1/y")).rejects.toBeInstanceOf(ApiError);
   });
 
+  it("turns a proxy's HTML error page into a readable ApiError, never a SyntaxError", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html><body>502 Bad Gateway</body></html>",
+      { status: 502, statusText: "Bad Gateway", headers: { "Content-Type": "text/html" } })));
+    const err = await api("GET", "/api/v1/z").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 502, code: "http_error", message: "HTTP 502 Bad Gateway" });
+  });
+
+  it("refuses a success whose body is not JSON", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>login</html>", { status: 200 })));
+    await expect(api("GET", "/api/v1/z")).rejects.toMatchObject({ status: 200, code: "invalid_response" });
+  });
+
   it("creates unique idempotency keys", () => {
     expect(newIdempotencyKey()).not.toBe(newIdempotencyKey());
   });
