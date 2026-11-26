@@ -58,3 +58,30 @@ runner 任务接口归入「任务」：`claim` 在提交前把租约交给 runn
 5. **R-5 最小范围**：不改变 `get_session` 本身和其他路由的生命周期；只把关键写接口的会话依赖改为函数作用域，并删除同步路由里为此加的显式提交。
 6. **R-6 防回归**：有一个测试遍历真实路由表：关键写接口必须是函数作用域；其余写接口必须出现在「已审计、本次不改」清单中，新增写接口不能不经判断就沿用请求作用域。
 7. **R-7 先复现**：修复前先在当前代码上运行新测试，记录失败结果作为复现证据，再修复并记录通过结果。
+
+## 第二轮分类（2026-11-26，负责人：「只修复能够证明存在实际一致性风险的接口」）
+
+判定标准：GhostTrace 自带的客户端在收到 2xx 后**确实依赖这次写入已经生效**才算有风险。依赖有三种形式：
+- 删除本地数据；
+- 立即发起依赖这次写入的调用；
+- 把它当作安全状态已经改变。
+
+只是在理论上可能读到旧数据的，不算。
+
+| 路由 | 客户端在 2xx 之后做什么（代码位置） | 结论 |
+|---|---|---|
+| `POST /events:batch`、`/telemetry/events` | `EventEmitter.flush` 收到完整 ACK 的 202 后执行 `spool.acknowledge`，即删除 SQLite outbox（`_vendor/layertrace/workloads/demo_agent/events.py`）。被删的事件包括 `security.tool_blocked`（R14 的来源）和 `security.tool_decision` | **修复**：提交失败时数据永久丢失 |
+| `POST /otlp/v1/traces` | OTel `BatchSpanProcessor` 收到 200 后丢弃这批 span，只在 5xx 或连接错误时重试 | **修复**：同上 |
+| `POST /probes/{id}/events` | vm_probe `flush_outbox` 收到 202 后删除 outbox | **修复**：同上 |
+| `POST /probes/{id}:inventory` | 不删数据，下个周期重发 | 跟随修复：它与 `/events` 共用 `require_probe`，`require_probe` 改为函数作用域后，路由也必须同样改，否则同一请求会有两个会话 |
+| `POST /runners/enroll-challenge`、`/runners/register` | `RunnerAgent.register` 拿到 challenge 后立即 register，`run_once` 在 register 后立即 heartbeat 和 claim。runner 认证用独立会话（`authenticate_runner_token`），只能看到已提交的数据 | **修复**：register 先于 nonce 提交时返回 401，并把 nonce 置空；heartbeat 先于凭证提交时返回 401，runner 会丢掉凭证重新注册 |
+| `POST /probes:register` | vm_probe 注册后在同一轮循环里立即上传 inventory 和 events | **修复**：同 runner 注册，凭证未提交时返回 401 |
+| `POST /runners/{id}/revoke`、`/probes/{id}:revoke` | 控制台 `Operations.tsx` 在 200 后刷新列表，管理员认为凭证已吊销；提交前旧凭证仍能认证，提交失败时凭证一直有效 | **修复**：安全状态被报告为已改变，实际没有改变 |
+| `POST /identities:reassociate` | 带 Idempotency-Key（replay/remember）；控制台在成功后立即刷新 identities、sources、tasks | **修复**：与已修复的幂等路由属于同一类（同一个 key 立即重试返回 500，提交失败后幂等记录丢失） |
+| `POST /security/decide` | 系统内没有调用方：示例 agent 在进程内决定（`sdk/guard.py`），R14 来自 `security.tool_blocked` 事件而不是这里写的 `SecurityEvent` | **不改**：决定在响应里已经最终确定，提交失败只丢一条审计行，且没有调用方依赖它 |
+| `POST /runners`（provision） | 控制台没有调用方，只有管理员 API | **不改**：假成功会在随后 enroll 时以明确的 401 暴露，不会静默不一致 |
+| `POST /runner/heartbeat`、`/probes/{id}:heartbeat` | 周期上报 | **不改**：下一次心跳覆盖 |
+| `POST /targets` | 控制台没有调用方 | **不改**：假成功会在随后使用时以 404 暴露 |
+| `POST/DELETE /session`、`POST /security/scan` | 不访问数据库 | 不适用 |
+
+修复后：关键写接口 25 + 14 = 39 个（含 3 个隐藏的别名路由），保留请求作用域的写路由 9 个（其中 3 个不访问数据库）。
