@@ -29,6 +29,3 @@ node_modules/
 /apps/web/playwright-report/
 /apps/web/playwright-report-live/
 /apps/web/test-results/
-
-# Local Claude Code session scratch
-/.claude/sessions/

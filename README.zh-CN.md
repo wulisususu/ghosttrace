@@ -22,7 +22,7 @@ GhostTrace 是面向 AI Agent 系统的「证据驱动故障诊断、复现与�
 
 - 关联与诊断引擎 **built on LayerTrace**（`2c50073`，逐文件移植到 `src/ghosttrace/_vendor/layertrace/`，上游测试在本仓库运行）。
 - 工具执行安全 **integrates AI Aegis**（`ai-aegis==1.0.3` 依赖直调；审计哈希链与有界授权改写到 PostgreSQL）。
-- 逐项台账与沿用比例：[docs/upstream-integration.md](docs/upstream-integration.md)（`2aa2a83`：全树 60.1%，规则 §2.3 核心范围 68.0%，口径待规则负责人确认）。
+- 逐项台账与沿用比例：[docs/upstream-integration.md](docs/upstream-integration.md)（`3eb5e73`：全树 57.6%，规则 §2.3 核心范围 65.1%，已由负责人按实测接受，见 [ADR-0018](docs/adr/0018-reuse-ratio-accepted.md)）。
 
 ## 快速开始（无 Docker）
 
@@ -42,8 +42,10 @@ make preview      # http://127.0.0.1:8080，令牌文件路径会在启动时打
 | [docs/runbooks/local-development.md](docs/runbooks/local-development.md) | 本地开发与部署（无 Docker） |
 | [docs/runbooks/remote-lab.md](docs/runbooks/remote-lab.md) | 远程 Docker Lab 接入手册 |
 | [docs/api/README.md](docs/api/README.md) | API 约定与端点（OpenAPI：`docs/api/openapi.json`） |
-| [docs/adr/](docs/adr/) | 架构决策记录 ADR-0001…0016 |
+| [docs/adr/](docs/adr/) | 架构决策记录 ADR-0001…0018 |
 | [docs/plan/development-progress.md](docs/plan/development-progress.md) | 各里程碑进展与测试记录 |
 | [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md) | 真机 Lab 验收清单与结果（唯一事实来源） |
 | [docs/plan/final-delivery-report.zh-CN.md](docs/plan/final-delivery-report.zh-CN.md) | 2026-11-08 交付报告（无 Docker 阶段的快照） |
 | [docs/kiro-usage.md](docs/kiro-usage.md) | Kiro 使用记录（全部开发与提交均由 Kiro IDE 完成） |
+| [docs/showcase/self-correcting-patch.md](docs/showcase/self-correcting-patch.md) | Kiroween 核心展示场景：AI 补丁被真实验证拒绝后自纠偏 |
+| [docs/submission/](docs/submission/) | Kiroween 2026 Devpost 英文提交文案、评委导览、发布说明与视频脚本 |

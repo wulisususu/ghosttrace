@@ -17,7 +17,6 @@ apps/web/coverage/
 ai-aegis/
 LayerTrace/
 evidence/
-.claude/
 # The fault oracle is for independent acceptance tests only and never enters
 # the platform image (the control plane reads scenario.yaml only).
 examples/customer-support-agent/faults/**/expected.yaml

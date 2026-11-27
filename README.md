@@ -19,6 +19,33 @@ sandbox, and applies it to the lab only after a human approves.
 > `336aff8` (`3bf1f5a` on today's `main`, see [commit-id map](docs/evidence/commit-id-map-2026-11-26.md)) on 2026-11-26, together with a GT-F004 smoke. One model, two faults. RL-05 and RL-12 are still
 > NOT_RUN; RL-04 (live LayerTrace adapter) passed on the lab host on 2026-11-26. Per-item results: [docs/plan/remote-lab-pending.md](docs/plan/remote-lab-pending.md).
 
+## Live demo & judge quick tour (Kiroween 2026 · Frankenstein)
+
+- **Live console (read-only judge access):** [https://gt.wulisu.top](https://gt.wulisu.top)
+  — sign in with the `judge-viewer` read-only token provided in the Devpost
+  testing instructions (never committed to Git). Verified read-only on
+  2026-11-26 (`pnpm e2e:live`, 4/4 PASS across desktop 1440×900 and mobile
+  390×844: zero write buttons, zero non-GET requests, audit log unchanged).
+- **Judges' guide:** [docs/submission/judges.md](docs/submission/judges.md)
+- **Devpost write-up draft & release notes:** [docs/submission/devpost.md](docs/submission/devpost.md), [docs/submission/release-notes-v1.0.0.md](docs/submission/release-notes-v1.0.0.md)
+- **Demo video (< 3 min, English):** _YouTube URL to be added before Devpost
+  submission freeze_ (script: [docs/submission/video-script.md](docs/submission/video-script.md)).
+
+**Suggested 3-minute walkthrough after signing in as `judge-viewer`:**
+
+1. **Overview (`/`)** — inspect real service/source freshness and resolved lab runs (no synthetic metrics).
+2. **Guided Demo (`/guide`)** — follow the end-to-end evidence chain (`Inject → Incident → Diagnosis → Reproduction → Patch → Verification → Approval → Apply → Recovery`), with every verified run clearly labelled `real run` and `verified`.
+3. **Core Showcase — Self-Correcting Patch** ([docs/showcase/self-correcting-patch.md](docs/showcase/self-correcting-patch.md)) — inspect GT-F001 run 10 where the LLM's first patch (`482c6ef4-19ba-429a-84bd-ece4f22dafe9`) renamed a public response field and **failed real sandbox regression** (`45790a67-a972-42b2-8315-ab21adbcf5b0`), then the regenerated patch v2 (`beeeba01-0d92-4706-832d-0a7a19c8fa89`), fed that real failure, passed verification, was approved by the owner, and restored the business endpoint.
+4. **Security & Audit (`/security`, `/settings`)** — check AI Aegis tool-boundary decisions, reviewed R14 prompt-injection incidents (`contained`, `export_customer_data` executed 0 times), and the SHA-256 audit hash chain verifier (`ok=true`, 2245 rows after the final smokes).
+
+## How Kiro was used
+
+All Kiro configuration is committed at the repository root under [`.kiro/`](.kiro/) and logged with commit IDs and CI runs in [docs/kiro-usage.md](docs/kiro-usage.md):
+
+- **Specs (`.kiro/specs/`, 17 specs):** `.kiro/specs/ghosttrace/` captures the system baseline (reconstructed from git history on 2026-11-09 and honestly labelled as such). Subsequent feature, reliability, bugfix, and release specs — including `lab-reliability`, `llm-rca-empty-output-fix`, `rca-causal-evidence`, `llm-diagnosis-driven-patch`, `mcp-config-repair`, `mcp-recovery-evidence`, `console-approval-clarity`, `guided-demo`, `incident-workflow-reconciliation`, `historical-alert-reconciliation`, `playwright-console-acceptance`, `layertrace-live-acceptance`, `transaction-commit-before-response`, and `final-delivery` — were written and committed **spec-first** before implementation.
+- **Steering (`.kiro/steering/`, 5 files):** `product.md`, `architecture.md`, `security.md`, `quality.md`, and `git.md` enforce fail-closed security, no-fabrication rules, upstream provenance headers, and commit discipline.
+- **Agent Hooks (`.kiro/hooks/`, 3 hooks):** `deny-vendor-edit.json` (`PreToolUse`, blocks edits to `src/ghosttrace/_vendor/`), `ruff-on-save.json` (`PostFileSave`, lints saved Python files with CI rules), and `status-docs-sync.json` (`Stop`, checks that status docs stay aligned).
+
 ## Built on
 
 GhostTrace reuses real upstream code (Apache-2.0); see [NOTICE](NOTICE),
@@ -225,11 +252,12 @@ rules/ policies/           GhostTrace diagnostic rules (LayerTrace schema) and t
 apps/web/                  web console (React + TypeScript)
 examples/customer-support-agent/   lab target and fault catalogue (not part of the engine)
 deploy/                    Dockerfiles, compose files, lab-host files
-docs/                      API, ADRs, runbooks, plan, limitations, upstream ledger
-tests/                     backend tests
+docs/                      API, ADRs, runbooks, plan, limitations, upstream ledger, showcase, submission
+.kiro/                     Kiro specs (17), steering docs (5), and agent hooks (3)
+tests/                     backend tests (incl. 143 ported LayerTrace upstream tests)
 ```
 
-API reference: [docs/api/README.md](docs/api/README.md) (OpenAPI: `docs/api/openapi.json`, live at `/docs`).
+API reference: [docs/api/README.md](docs/api/README.md) (OpenAPI: `docs/api/openapi.json`, live at `/docs`). Public user/judge documentation and the default console UI are in English; internal planning reports under `docs/plan/*.zh-CN.md` and `docs/project-rules.zh-CN.md` are Chinese development records.
 
 ## License
 
